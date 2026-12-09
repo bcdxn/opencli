@@ -69,10 +69,35 @@ func getSpecOcliGenDocsCmd() *spec.CommandItem {
 			{Name: "path-to-spec", Summary: "Path to the OpenCLI Spec document"},
 		},
 		Flags: []spec.FlagItem{
-			{Name: "format", Summary: "The format of the documentation to generate"},
-			{Name: "out", Summary: "The path to the directory where the generated docs will be written"},
-			{Name: "no-footer", Summary: "Do not include the footer in the docs"},
-			{Name: "no-badge", Summary: "Do not include the OpenCLI badge"},
+			{
+				Name:     "format",
+				Summary:  "The format of the documentation to generate",
+				Type:     "string",
+				Variadic: false,
+				Aliases:  []string{"f"},
+			},
+			{
+				Name:     "out",
+				Summary:  "The path to the directory where the generated docs will be written",
+				Type:     "string",
+				Variadic: false,
+				Aliases:  []string{"o"},
+				Default:  "./docs",
+			},
+			{
+				Name:     "no-footer",
+				Summary:  "Do not include the footer in the docs",
+				Type:     "boolean",
+				Variadic: false,
+				Default:  false,
+			},
+			{
+				Name:     "no-badge",
+				Summary:  "Do not include the OpenCLI badge",
+				Type:     "boolean",
+				Variadic: false,
+				Default:  false,
+			},
 		},
 	}
 }

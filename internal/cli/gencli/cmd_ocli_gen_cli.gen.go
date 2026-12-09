@@ -63,8 +63,20 @@ func getSpecOcliGenCliCmd() *spec.CommandItem {
 			{Name: "path-to-spec", Summary: "The spec used to generate the code"},
 		},
 		Flags: []spec.FlagItem{
-			{Name: "out", Summary: "The path to the directory where the generated code will be output"},
-			{Name: "framework", Summary: "The framework of the CLI boilerplate to generate"},
+			{
+				Name:     "out",
+				Summary:  "The path to the directory where the generated code will be output",
+				Type:     "string",
+				Variadic: false,
+				Aliases:  []string{"o"},
+			},
+			{
+				Name:     "framework",
+				Summary:  "The framework of the CLI boilerplate to generate",
+				Type:     "string",
+				Variadic: false,
+				Aliases:  []string{"f"},
+			},
 		},
 	}
 }

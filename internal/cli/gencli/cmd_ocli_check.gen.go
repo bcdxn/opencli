@@ -55,7 +55,13 @@ func getSpecOcliCheckCmd() *spec.CommandItem {
 			{Name: "path-to-spec", Summary: "The path to the OpenCLI Spec document to check"},
 		},
 		Flags: []spec.FlagItem{
-			{Name: "fail-on-err", Summary: "Return a non-zero exit code if validation fails"},
+			{
+				Name:     "fail-on-err",
+				Summary:  "Return a non-zero exit code if validation fails",
+				Type:     "boolean",
+				Variadic: false,
+				Default:  true,
+			},
 		},
 	}
 }
