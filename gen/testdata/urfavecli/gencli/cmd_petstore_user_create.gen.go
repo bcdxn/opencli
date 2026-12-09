@@ -12,7 +12,10 @@ func NewCmdPetstoreUserCreate(a ActionsInterface) *cli.Command {
 		Name:        "create",
 		Usage:       "Create a user",
 		Description: "Create a new user using a JSON payload or explicit flags.",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstoreUserCreateCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstoreUserCreateCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			cmdArgs := PetstoreUserCreateArgs{}
 			if len(c.Args().Slice()) > 0 {

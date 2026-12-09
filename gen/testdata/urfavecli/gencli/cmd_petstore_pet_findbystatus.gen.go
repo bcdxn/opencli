@@ -12,7 +12,10 @@ func NewCmdPetstorePetFindByStatus(a ActionsInterface) *cli.Command {
 		Name:        "find-by-status",
 		Usage:       "Find pets by status",
 		Description: "",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstorePetFindByStatusCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstorePetFindByStatusCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			cmdFlags := PetstorePetFindByStatusFlags{
 				Status: PetstorePetFindByStatusStatus(c.String("status")),

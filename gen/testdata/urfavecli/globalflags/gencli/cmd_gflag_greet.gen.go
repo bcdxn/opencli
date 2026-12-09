@@ -12,7 +12,10 @@ func NewCmdGflagGreet(a ActionsInterface) *cli.Command {
 		Name:        "greet",
 		Usage:       "Greet someone by name",
 		Description: "",
-		Metadata:    map[string]any{"spec_cmd": getSpecGflagGreetCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecGflagGreetCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			cmdFlags := GflagGreetFlags{
 				Name: GflagGreetName(resolveStringFlag(c.IsSet("name"), c.String("name"), []AltSource{{Type: "$ENV", Property: "GFLAG_NAME"}, {Type: "$FILE", Property: "$.greeting.name"}})),

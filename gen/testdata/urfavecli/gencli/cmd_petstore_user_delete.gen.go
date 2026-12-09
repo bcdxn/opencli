@@ -12,7 +12,10 @@ func NewCmdPetstoreUserDelete(a ActionsInterface) *cli.Command {
 		Name:        "delete",
 		Usage:       "Delete a user",
 		Description: "",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstoreUserDeleteCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstoreUserDeleteCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			cmdFlags := PetstoreUserDeleteFlags{
 				Username: c.String("username"),

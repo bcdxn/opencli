@@ -8,12 +8,15 @@ import (
 )
 
 func NewCmdGflag(a ActionsInterface) *cli.Command {
-	setupUrfaveHelpPrinter(a)
+	setupUrfaveHelpPrinter()
 	cmd := &cli.Command{
 		Name:        "gflag",
 		Usage:       "A minimal spec that declares real (non-help/version) global flags to exercise the context/accessor codegen paths for every framework.",
 		Description: "`gflag` is a tiny fixture whose only purpose is to declare genuine global flags so\ngenerated output exercises the `GlobalFlagsFromContext` / `setGlobalFlags` /\n`getGlobalFlags` helpers and their call sites in each command handler.\n\nIt also declares one leaf per return-branch shape (args+flags, args-only,\nflags-only, neither) so all four action-call forms appear in the goldens.\n",
-		Metadata:    map[string]any{"spec_cmd": getSpecGflagCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecGflagCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			return BadUserInput("subcommand is required", func() error {
 				return a.UsageFunc(getSpecGflagCmd())

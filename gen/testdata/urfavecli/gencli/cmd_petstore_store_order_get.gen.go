@@ -12,7 +12,10 @@ func NewCmdPetstoreStoreOrderGet(a ActionsInterface) *cli.Command {
 		Name:        "get",
 		Usage:       "Find purchase order by ID",
 		Description: "",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstoreStoreOrderGetCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstoreStoreOrderGetCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			cmdFlags := PetstoreStoreOrderGetFlags{
 				Id: c.Int64("id"),

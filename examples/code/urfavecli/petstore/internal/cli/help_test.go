@@ -12,14 +12,16 @@ import (
 )
 
 const customHelpMessage = "custom help output"
+const secondCustomHelpMessage = "second custom help output"
 
 type helpOverrideActions struct {
 	*Actions
 	streams gencli.IOStreams
+	message string
 }
 
 func (a helpOverrideActions) HelpFunc(*spec.CommandItem) {
-	fmt.Fprintln(a.streams.Out(), customHelpMessage)
+	fmt.Fprintln(a.streams.Out(), a.message)
 }
 
 func (a helpOverrideActions) IOStreams() gencli.IOStreams {
@@ -28,7 +30,7 @@ func (a helpOverrideActions) IOStreams() gencli.IOStreams {
 
 var _ gencli.ActionsInterface = helpOverrideActions{}
 
-func TestGeneratedUrfaveHelpUsesCustomHelpFunc(t *testing.T) {
+func TestGeneratedUrfaveHelpUsesCommandSpecificHelpFunc(t *testing.T) {
 	originalHelpPrinter := cli.HelpPrinter
 	originalRootCommandHelpTemplate := cli.RootCommandHelpTemplate
 	originalCommandHelpTemplate := cli.CommandHelpTemplate
@@ -40,18 +42,34 @@ func TestGeneratedUrfaveHelpUsesCustomHelpFunc(t *testing.T) {
 		cli.SubcommandHelpTemplate = originalSubcommandHelpTemplate
 	})
 
-	streams, _, out, _ := gencli.TestIOS()
-	actions := helpOverrideActions{
+	firstStreams, _, firstOut, _ := gencli.TestIOS()
+	firstActions := helpOverrideActions{
 		Actions: NewActions("test"),
-		streams: streams,
+		streams: firstStreams,
+		message: customHelpMessage,
 	}
 
-	rootCmd := gencli.NewCmdPetstore(actions)
-	if err := rootCmd.Run(context.Background(), []string{"petstore", "pet", "add", "--help"}); err != nil {
+	firstRootCmd := gencli.NewCmdPetstore(firstActions)
+
+	secondStreams, _, secondOut, _ := gencli.TestIOS()
+	secondActions := helpOverrideActions{
+		Actions: NewActions("test"),
+		streams: secondStreams,
+		message: secondCustomHelpMessage,
+	}
+	secondRootCmd := gencli.NewCmdPetstore(secondActions)
+
+	if err := firstRootCmd.Run(context.Background(), []string{"petstore", "pet", "add", "--help"}); err != nil {
 		t.Fatalf("executing help command failed: %v", err)
 	}
+	if got := strings.TrimSpace(firstOut.String()); got != customHelpMessage {
+		t.Fatalf("first command: expected help output %q, got %q", customHelpMessage, got)
+	}
 
-	if got := strings.TrimSpace(out.String()); got != customHelpMessage {
-		t.Fatalf("expected custom help output %q, got %q", customHelpMessage, got)
+	if err := secondRootCmd.Run(context.Background(), []string{"petstore", "pet", "add", "--help"}); err != nil {
+		t.Fatalf("executing second help command failed: %v", err)
+	}
+	if got := strings.TrimSpace(secondOut.String()); got != secondCustomHelpMessage {
+		t.Fatalf("second command: expected help output %q, got %q", secondCustomHelpMessage, got)
 	}
 }

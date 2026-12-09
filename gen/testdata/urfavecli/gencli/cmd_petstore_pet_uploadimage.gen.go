@@ -12,7 +12,10 @@ func NewCmdPetstorePetUploadImage(a ActionsInterface) *cli.Command {
 		Name:        "upload-image",
 		Usage:       "Upload an image for a pet",
 		Description: "Upload a binary image file for the specified pet.",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstorePetUploadImageCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstorePetUploadImageCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			cmdArgs := PetstorePetUploadImageArgs{}
 			if len(c.Args().Slice()) > 0 {

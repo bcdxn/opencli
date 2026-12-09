@@ -12,7 +12,10 @@ func NewCmdGflagSend(a ActionsInterface) *cli.Command {
 		Name:        "send",
 		Usage:       "Send a message the given number of times",
 		Description: "",
-		Metadata:    map[string]any{"spec_cmd": getSpecGflagSendCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecGflagSendCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			cmdArgs := GflagSendArgs{}
 			if len(c.Args().Slice()) > 0 {

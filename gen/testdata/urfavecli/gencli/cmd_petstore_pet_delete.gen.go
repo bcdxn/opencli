@@ -12,7 +12,10 @@ func NewCmdPetstorePetDelete(a ActionsInterface) *cli.Command {
 		Name:        "delete",
 		Usage:       "Delete a pet",
 		Description: "",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstorePetDeleteCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstorePetDeleteCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			cmdFlags := PetstorePetDeleteFlags{
 				Id:     c.Int64("id"),

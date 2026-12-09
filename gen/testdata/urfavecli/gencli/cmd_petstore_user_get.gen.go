@@ -12,7 +12,10 @@ func NewCmdPetstoreUserGet(a ActionsInterface) *cli.Command {
 		Name:        "get",
 		Usage:       "Get user by username",
 		Description: "",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstoreUserGetCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstoreUserGetCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			cmdFlags := PetstoreUserGetFlags{
 				Username: c.String("username"),
