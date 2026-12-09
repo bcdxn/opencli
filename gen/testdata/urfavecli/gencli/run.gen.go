@@ -13,9 +13,6 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 	// Load config file from disk (JSON/YAML/TOML) for $FILE alternative sources
 	loadConfig()
 
-	// Setup custom help printer with glamour/lipgloss rendering
-	SetupUrfaveHelpPrinter(actions)
-
 	// Instantiate root command
 	rootCmd := NewCmdPetstore(actions)
 	// Add version for `--version` flag

@@ -8,6 +8,7 @@ import (
 )
 
 func NewCmdGflag(a ActionsInterface) *cli.Command {
+	setupUrfaveHelpPrinter(a)
 	cmd := &cli.Command{
 		Name:        "gflag",
 		Usage:       "A minimal spec that declares real (non-help/version) global flags to exercise the context/accessor codegen paths for every framework.",

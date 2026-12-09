@@ -8,6 +8,7 @@ import (
 )
 
 func NewCmdPetstore(a ActionsInterface) *cli.Command {
+	setupUrfaveHelpPrinter(a)
 	cmd := &cli.Command{
 		Name:        "petstore",
 		Usage:       "An example CLI Document describing operations a petstore CLI may provide.",

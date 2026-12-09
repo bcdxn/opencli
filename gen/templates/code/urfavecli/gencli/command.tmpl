@@ -8,6 +8,9 @@ import (
 )
 
 func {{.FuncName}}(a ActionsInterface) *cli.Command {
+{{- if .IsRoot}}
+	setupUrfaveHelpPrinter(a)
+{{- end}}
 	cmd := &cli.Command{
 		Name:        {{goString .Segment}},
 		Usage:       {{goString .Summary}},

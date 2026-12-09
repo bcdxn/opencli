@@ -481,10 +481,10 @@ FLAGS:{{"{{"}}range .VisibleFlags{{"}"}}}
 {{"{{"}}end{{"}"}}}
 {{"{{"}}end{{"}"}}}`
 
-// SetupUrfaveHelpPrinter overrides the urfave/cli HelpPrinter to use our custom
-// help rendering pipeline. The override captures the ActionsInterface and delegates
-// to HelpFunc when a spec.CommandItem is available in the command's metadata.
-func SetupUrfaveHelpPrinter(a ActionsInterface) {
+// setupUrfaveHelpPrinter overrides the urfave/cli HelpPrinter to use our custom
+// help rendering pipeline. It is called by the generated root command constructor
+// and delegates to HelpFunc when a spec.CommandItem is available in command metadata.
+func setupUrfaveHelpPrinter(a ActionsInterface) {
 	cli.RootCommandHelpTemplate = urfaveHelpTemplate
 	cli.CommandHelpTemplate = urfaveHelpTemplate
 	cli.SubcommandHelpTemplate = urfaveHelpTemplate
