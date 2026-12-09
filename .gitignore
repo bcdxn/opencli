@@ -4,6 +4,11 @@ out/
 build/
 # Go code coverage
 coverage.txt
+# Examples
+examples/**/internal/gencli
+examples/**/go.sum
+examples/**/package-lock.json
+examples/**/src/gencli
 
 .vscode
 

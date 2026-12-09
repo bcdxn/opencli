@@ -54,13 +54,25 @@ gen-examples: generate
 		--out ./examples/code/yargs/pleasantries/src \
 		./examples/pleasantries-cli.ocs.yaml
 	@go run cmd/ocli/main.go gen cli \
+		--framework yargs \
+		--out ./examples/code/yargs/petstore/src \
+		./examples/petstore-cli.ocs.yaml
+	@go run cmd/ocli/main.go gen cli \
 		--framework cobra \
 		--out ./examples/code/cobra/pleasantries/internal \
 		./examples/pleasantries-cli.ocs.yaml
 	@go run cmd/ocli/main.go gen cli \
+		--framework cobra \
+		--out ./examples/code/cobra/petstore/internal \
+		./examples/petstore-cli.ocs.yaml
+	@go run cmd/ocli/main.go gen cli \
 		--framework urfavecli \
 		--out ./examples/code/urfavecli/pleasantries/internal \
 		./examples/pleasantries-cli.ocs.yaml
+	@go run cmd/ocli/main.go gen cli \
+		--framework urfavecli \
+		--out ./examples/code/urfavecli/petstore/internal \
+		./examples/petstore-cli.ocs.yaml
 
 .PHONY: gen-ocli
 gen-ocli:
