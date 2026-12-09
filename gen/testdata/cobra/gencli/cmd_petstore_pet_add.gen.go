@@ -69,8 +69,8 @@ func getSpecPetstorePetAddCmd() *spec.CommandItem {
 			{Name: "path-to-req-body", Summary: "The path to a JSON file containing the new pet payload"},
 		},
 		Flags: []spec.FlagItem{
-			{Name: "name", Summary: "The name of the pet"},
-			{Name: "photo-urls", Summary: "A list of photo URLs to display for the pet"},
+			{Name: "name", Summary: "The name of the pet", Aliases: []string{"n"}},
+			{Name: "photo-urls", Summary: "A list of photo URLs to display for the pet", Aliases: []string{"p"}},
 			{Name: "status", Summary: "The pet status in the store"},
 			{Name: "tag", Summary: "Tag to assign to the pet for grouping/sorting"},
 		},

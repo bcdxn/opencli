@@ -142,7 +142,7 @@ func {{.SpecFuncName}}() *spec.CommandItem {
 {{- if .SpecFlags}}
 		Flags: []spec.FlagItem{
 {{- range .SpecFlags}}
-			{Name: {{goString .Name}}, Summary: {{goString .Summary}}},
+			{Name: {{goString .Name}}, Summary: {{goString .Summary}}{{if .Aliases}}, Aliases: []string{ {{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{goString $a}}{{end}} }{{end}}},
 {{- end}}
 		},
 {{- end}}
