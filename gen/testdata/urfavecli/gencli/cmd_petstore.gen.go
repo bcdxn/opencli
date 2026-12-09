@@ -8,11 +8,15 @@ import (
 )
 
 func NewCmdPetstore(a ActionsInterface) *cli.Command {
+	setupUrfaveHelpPrinter()
 	cmd := &cli.Command{
 		Name:        "petstore",
 		Usage:       "An example CLI Document describing operations a petstore CLI may provide.",
 		Description: "`petstore` is an example command line interface designed to make working with the\n[PetStore API](https://petstore3.swagger.io) easier. It provides a number of\ncapabilities, including:\n\n- validating request parameters\n- executing API requests\n- parsing the API response\n- handling API errors\n\nThe commands are documented below. You can also find out more about each\ncommand using the contextual `--help` flag. e.g.:\n\n```sh\npetstore --help\n```\n",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstoreCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstoreCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			return BadUserInput("subcommand is required", func() error {
 				return a.UsageFunc(getSpecPetstoreCmd())

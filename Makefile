@@ -14,9 +14,10 @@ update-schema-version:
 	$(MAKE) generate
 
 .PHONY: test
-test: generate
+test: gen-examples
 	@echo Running tests...
 	@go test ./...
+	@$(MAKE) test-generated-examples
 
 
 version = $(shell git describe --tags HEAD)
@@ -73,6 +74,11 @@ gen-examples: generate
 		--framework urfavecli \
 		--out ./examples/code/urfavecli/petstore/internal \
 		./examples/petstore-cli.ocs.yaml
+
+.PHONY: test-generated-examples
+test-generated-examples:
+	@cd ./examples/code/cobra/petstore && go mod tidy && GOWORK=off go test ./...
+	@cd ./examples/code/urfavecli/petstore && go mod tidy && GOWORK=off go test ./...
 
 .PHONY: gen-ocli
 gen-ocli:

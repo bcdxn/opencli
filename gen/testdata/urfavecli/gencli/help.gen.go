@@ -115,6 +115,11 @@ var noPadding = []byte(`{
 
 var bold = lipgloss.NewStyle().Bold(true)
 
+const (
+	specCommandMetadataKey  = "spec_cmd"
+	specHelpFuncMetadataKey = "spec_help_func"
+)
+
 func markdownTheme(a ActionsInterface) []byte {
 	if a.IOStreams().TerminalTheme() == "dark" {
 		return darkTheme
@@ -481,11 +486,9 @@ FLAGS:{{range .VisibleFlags}}
 {{end}}
 {{end}}`
 
-// SetupUrfaveHelpPrinter overrides the urfave/cli HelpPrinter to use our custom
-// glamour-based help rendering pipeline. The override captures the ActionsInterface
-// and delegates to DefaultHelpFunc for styled output when a spec.CommandItem is
-// available in the command's metadata.
-func SetupUrfaveHelpPrinter(a ActionsInterface) {
+// setupUrfaveHelpPrinter installs the urfave/cli HelpPrinter that dispatches through
+// the help callback stored in each generated command's metadata.
+func setupUrfaveHelpPrinter() {
 	cli.RootCommandHelpTemplate = urfaveHelpTemplate
 	cli.CommandHelpTemplate = urfaveHelpTemplate
 	cli.SubcommandHelpTemplate = urfaveHelpTemplate
@@ -497,9 +500,10 @@ func SetupUrfaveHelpPrinter(a ActionsInterface) {
 			return
 		}
 
-		// Extract the spec.CommandItem from metadata and render with our custom help function
-		if specCmd, ok := cmd.Metadata["spec_cmd"].(*spec.CommandItem); ok {
-			DefaultHelpFunc(a, specCmd)
+		specCmd, hasSpec := cmd.Metadata[specCommandMetadataKey].(*spec.CommandItem)
+		helpFunc, hasHelpFunc := cmd.Metadata[specHelpFuncMetadataKey].(func(*spec.CommandItem))
+		if hasSpec && hasHelpFunc {
+			helpFunc(specCmd)
 			return
 		}
 

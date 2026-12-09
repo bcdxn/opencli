@@ -12,7 +12,10 @@ func NewCmdPetstoreUserLogout(a ActionsInterface) *cli.Command {
 		Name:        "logout",
 		Usage:       "Log out the current user",
 		Description: "",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstoreUserLogoutCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstoreUserLogoutCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			return a.PetstoreUserLogout(ctx)
 		},

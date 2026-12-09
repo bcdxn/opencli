@@ -12,7 +12,10 @@ func NewCmdPetstoreStoreOrder(a ActionsInterface) *cli.Command {
 		Name:        "order",
 		Usage:       "A collection of commands for purchase orders",
 		Description: "",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstoreStoreOrderCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstoreStoreOrderCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			return BadUserInput("subcommand is required", func() error {
 				return a.UsageFunc(getSpecPetstoreStoreOrderCmd())

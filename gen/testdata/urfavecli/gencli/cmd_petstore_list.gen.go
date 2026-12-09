@@ -12,7 +12,10 @@ func NewCmdPetstoreList(a ActionsInterface) *cli.Command {
 		Name:        "list",
 		Usage:       "List all endpoints available",
 		Description: "",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstoreListCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstoreListCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			cmdArgs := PetstoreListArgs{}
 			if len(c.Args().Slice()) > 0 {

@@ -12,7 +12,10 @@ func NewCmdPetstoreUserCreateWithList(a ActionsInterface) *cli.Command {
 		Name:        "create-with-list",
 		Usage:       "Create multiple users with a list",
 		Description: "Create multiple users using a JSON array payload.",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstoreUserCreateWithListCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstoreUserCreateWithListCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			cmdArgs := PetstoreUserCreateWithListArgs{}
 			if len(c.Args().Slice()) > 0 {

@@ -12,7 +12,10 @@ func NewCmdPetstoreStoreOrderPlace(a ActionsInterface) *cli.Command {
 		Name:        "place",
 		Usage:       "Place an order for a pet",
 		Description: "Create a purchase order using a JSON payload or explicit flags.",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstoreStoreOrderPlaceCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstoreStoreOrderPlaceCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			cmdArgs := PetstoreStoreOrderPlaceArgs{}
 			if len(c.Args().Slice()) > 0 {

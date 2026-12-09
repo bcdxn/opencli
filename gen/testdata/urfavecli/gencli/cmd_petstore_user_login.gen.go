@@ -12,7 +12,10 @@ func NewCmdPetstoreUserLogin(a ActionsInterface) *cli.Command {
 		Name:        "login",
 		Usage:       "Log in a user",
 		Description: "",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstoreUserLoginCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstoreUserLoginCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			cmdFlags := PetstoreUserLoginFlags{
 				Username: resolveStringFlag(c.IsSet("username"), c.String("username"), []AltSource{{Type: "$ENV", Property: "PETSTORE_USER"}, {Type: "$FILE", Property: "$.auth.user"}}),

@@ -12,7 +12,10 @@ func NewCmdGflagEcho(a ActionsInterface) *cli.Command {
 		Name:        "echo",
 		Usage:       "Echo a single argument back",
 		Description: "",
-		Metadata:    map[string]any{"spec_cmd": getSpecGflagEchoCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecGflagEchoCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			cmdArgs := GflagEchoArgs{}
 			if len(c.Args().Slice()) > 0 {

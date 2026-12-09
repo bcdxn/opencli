@@ -12,7 +12,10 @@ func NewCmdGflagPing(a ActionsInterface) *cli.Command {
 		Name:        "ping",
 		Usage:       "Report that the CLI is alive",
 		Description: "",
-		Metadata:    map[string]any{"spec_cmd": getSpecGflagPingCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecGflagPingCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			globalFlags := GlobalFlags{
 				Debug:        c.Bool("debug"),

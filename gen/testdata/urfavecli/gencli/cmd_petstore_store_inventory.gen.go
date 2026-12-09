@@ -12,7 +12,10 @@ func NewCmdPetstoreStoreInventory(a ActionsInterface) *cli.Command {
 		Name:        "inventory",
 		Usage:       "Returns pet inventories by status",
 		Description: "",
-		Metadata:    map[string]any{"spec_cmd": getSpecPetstoreStoreInventoryCmd()},
+		Metadata: map[string]any{
+			specCommandMetadataKey:  getSpecPetstoreStoreInventoryCmd(),
+			specHelpFuncMetadataKey: a.HelpFunc,
+		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			return a.PetstoreStoreInventory(ctx)
 		},
