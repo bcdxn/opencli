@@ -359,7 +359,15 @@ func walkCmdTree(
 			flagTypeName = methodName + toPascalCase(flag.Name)
 		}
 		shorthand, extraAliases := splitAliases(flag.Aliases)
-		specFlags = append(specFlags, specFlagEntry{Name: flag.Name, Summary: flag.Summary})
+		specFlags = append(specFlags, specFlagEntry{
+			Name:       flag.Name,
+			Summary:    flag.Summary,
+			Aliases:    flag.Aliases,
+			Type:       flag.Type,
+			Variadic:   flag.Variadic,
+			Default:    cobraDefaultVal(flag.Default, flag.Type, flag.Variadic),
+			HasDefault: flag.Default != nil,
+		})
 		cobraFlags = append(cobraFlags, cobraFlagEntry{
 			FieldName:    toPascalCase(flag.Name),
 			VarName:      "flag" + toPascalCase(flag.Name),

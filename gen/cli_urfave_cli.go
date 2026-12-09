@@ -335,9 +335,13 @@ func walkUrfaveCliCmdTree(
 			flagTypeName = methodName + toPascalCase(flag.Name)
 		}
 		specFlags = append(specFlags, specFlagEntry{
-			Name:    flag.Name,
-			Summary: flag.Summary,
-			Aliases: flag.Aliases,
+			Name:       flag.Name,
+			Summary:    flag.Summary,
+			Aliases:    flag.Aliases,
+			Type:       flag.Type,
+			Variadic:   flag.Variadic,
+			Default:    urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
+			HasDefault: flag.Default != nil,
 		})
 		urfaveFlags = append(urfaveFlags, urfaveCliFlagEntry{
 			FieldName:  toPascalCase(flag.Name),

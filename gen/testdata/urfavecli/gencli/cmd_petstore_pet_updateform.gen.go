@@ -59,9 +59,24 @@ func getSpecPetstorePetUpdateFormCmd() *spec.CommandItem {
 			"[flags]",
 		},
 		Flags: []spec.FlagItem{
-			{Name: "id", Summary: "The ID of the pet to update"},
-			{Name: "name", Summary: "The new name for the pet"},
-			{Name: "status", Summary: "The new status for the pet"},
+			{
+				Name:     "id",
+				Summary:  "The ID of the pet to update",
+				Type:     "integer",
+				Variadic: false,
+			},
+			{
+				Name:     "name",
+				Summary:  "The new name for the pet",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "status",
+				Summary:  "The new status for the pet",
+				Type:     "string",
+				Variadic: false,
+			},
 		},
 	}
 }

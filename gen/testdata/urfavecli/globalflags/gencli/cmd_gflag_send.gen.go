@@ -63,7 +63,13 @@ func getSpecGflagSendCmd() *spec.CommandItem {
 			{Name: "recipient", Summary: "who to send to"},
 		},
 		Flags: []spec.FlagItem{
-			{Name: "count", Summary: "how many times to send"},
+			{
+				Name:     "count",
+				Summary:  "how many times to send",
+				Type:     "integer",
+				Variadic: false,
+				Default:  1,
+			},
 		},
 	}
 }

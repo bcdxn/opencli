@@ -88,13 +88,48 @@ func getSpecPetstoreUserCreateCmd() *spec.CommandItem {
 			{Name: "path-to-user-body", Summary: "The path to a JSON file containing the user payload"},
 		},
 		Flags: []spec.FlagItem{
-			{Name: "username", Summary: "The user's username"},
-			{Name: "firstName", Summary: "The user's first name"},
-			{Name: "lastName", Summary: "The user's last name"},
-			{Name: "email", Summary: "The user's email address"},
-			{Name: "password", Summary: "The user's password"},
-			{Name: "phone", Summary: "The user's phone number"},
-			{Name: "status", Summary: "The user's status"},
+			{
+				Name:     "username",
+				Summary:  "The user's username",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "firstName",
+				Summary:  "The user's first name",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "lastName",
+				Summary:  "The user's last name",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "email",
+				Summary:  "The user's email address",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "password",
+				Summary:  "The user's password",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "phone",
+				Summary:  "The user's phone number",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "status",
+				Summary:  "The user's status",
+				Type:     "integer",
+				Variadic: false,
+			},
 		},
 	}
 }

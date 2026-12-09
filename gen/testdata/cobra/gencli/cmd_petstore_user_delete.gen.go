@@ -46,7 +46,12 @@ func getSpecPetstoreUserDeleteCmd() *spec.CommandItem {
 			"[flags]",
 		},
 		Flags: []spec.FlagItem{
-			{Name: "username", Summary: "The username of the user to delete"},
+			{
+				Name:     "username",
+				Summary:  "The username of the user to delete",
+				Type:     "string",
+				Variadic: false,
+			},
 		},
 	}
 }

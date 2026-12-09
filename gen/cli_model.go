@@ -10,9 +10,13 @@ type specArgEntry struct {
 
 // specFlagEntry holds the minimal spec data for a flag (used in getSpec*Cmd()).
 type specFlagEntry struct {
-	Name    string
-	Summary string
-	Aliases []string
+	Name       string
+	Summary    string
+	Aliases    []string
+	Type       string
+	Variadic   bool
+	Default    string
+	HasDefault bool
 }
 
 // commandFileCoreTmplData is the shared template data used across framework command files.

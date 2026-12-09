@@ -42,7 +42,12 @@ func getSpecPetstoreUserGetCmd() *spec.CommandItem {
 			"[flags]",
 		},
 		Flags: []spec.FlagItem{
-			{Name: "username", Summary: "The username to look up"},
+			{
+				Name:     "username",
+				Summary:  "The username to look up",
+				Type:     "string",
+				Variadic: false,
+			},
 		},
 	}
 }

@@ -78,13 +78,48 @@ func getSpecPetstoreUserUpdateCmd() *spec.CommandItem {
 			"[flags]",
 		},
 		Flags: []spec.FlagItem{
-			{Name: "username", Summary: "The username of the user to update"},
-			{Name: "firstName", Summary: "The user's first name"},
-			{Name: "lastName", Summary: "The user's last name"},
-			{Name: "email", Summary: "The user's email address"},
-			{Name: "password", Summary: "The user's password"},
-			{Name: "phone", Summary: "The user's phone number"},
-			{Name: "userStatus", Summary: "The user's status"},
+			{
+				Name:     "username",
+				Summary:  "The username of the user to update",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "firstName",
+				Summary:  "The user's first name",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "lastName",
+				Summary:  "The user's last name",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "email",
+				Summary:  "The user's email address",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "password",
+				Summary:  "The user's password",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "phone",
+				Summary:  "The user's phone number",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "userStatus",
+				Summary:  "The user's status",
+				Type:     "integer",
+				Variadic: false,
+			},
 		},
 	}
 }
