@@ -29,6 +29,7 @@ export function newPleasantriesGreetCmd(
           demandOption: true,
         })
         .option("language", {
+          aliases: ["l"],
           type: "string",
           choices: ["english", "spanish"],
           default: "english",
@@ -96,7 +97,7 @@ function getPleasantriesGreetCmdHelpData(): CommandPrintData {
       { name: "name", summary: "A name to include in the greeting", isRequired: false },
     ],
     flags: [
-      { name: "language", summary: "The language of the greeting", aliases: [] },
+      { name: "language", summary: "The language of the greeting", aliases: ["l"] },
     ],
   };
 }

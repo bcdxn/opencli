@@ -30,7 +30,7 @@ func NewCmdPleasantriesGreet(a ActionsInterface) *cobra.Command {
 	}
 	command.SilenceErrors = true
 	command.SilenceUsage = true
-	command.Flags().StringVarP(&flagLanguage, "language", "", "english", "The language of the greeting")
+	command.Flags().StringVarP(&flagLanguage, "language", "l", "english", "The language of the greeting")
 	command.SetHelpFunc(func(_ *cobra.Command, _ []string) {
 		a.HelpFunc(getSpecPleasantriesGreetCmd())
 	})

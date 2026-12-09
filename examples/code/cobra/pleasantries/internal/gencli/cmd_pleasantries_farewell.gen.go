@@ -30,7 +30,7 @@ func NewCmdPleasantriesFarewell(a ActionsInterface) *cobra.Command {
 	}
 	command.SilenceErrors = true
 	command.SilenceUsage = true
-	command.Flags().StringVarP(&flagLanguage, "language", "", "english", "The language of the farewell")
+	command.Flags().StringVarP(&flagLanguage, "language", "l", "english", "The language of the farewell")
 	command.SetHelpFunc(func(_ *cobra.Command, _ []string) {
 		a.HelpFunc(getSpecPleasantriesFarewellCmd())
 	})

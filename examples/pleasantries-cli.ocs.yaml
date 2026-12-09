@@ -25,6 +25,8 @@ commands:
           - value: "english"
           - value: "spanish"
         default: "english"
+        aliases:
+          - "l"
     examples:
       - title: "greet the user"
         content: |
@@ -46,6 +48,8 @@ commands:
           - value: "english"
           - value: "spanish"
         default: "english"
+        aliases:
+          - "l"
     examples:
       - title: "bid farewell to the user"
         content: |

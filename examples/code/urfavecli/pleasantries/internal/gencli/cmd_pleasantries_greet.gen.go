@@ -30,9 +30,10 @@ func NewCmdPleasantriesGreet(a ActionsInterface) *cli.Command {
 		},
 	}
 	cmd.Flags = append(cmd.Flags, &cli.StringFlag{
-		Name:  "language",
-		Value: "english",
-		Usage: "The language of the greeting",
+		Name:    "language",
+		Aliases: []string{"l"},
+		Value:   "english",
+		Usage:   "The language of the greeting",
 	})
 
 	return cmd

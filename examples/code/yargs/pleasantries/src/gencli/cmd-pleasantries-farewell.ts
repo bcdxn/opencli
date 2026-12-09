@@ -29,6 +29,7 @@ export function newPleasantriesFarewellCmd(
           demandOption: true,
         })
         .option("language", {
+          aliases: ["l"],
           type: "string",
           choices: ["english", "spanish"],
           default: "english",
@@ -96,7 +97,7 @@ function getPleasantriesFarewellCmdHelpData(): CommandPrintData {
       { name: "name", summary: "A name to include in the farewell", isRequired: false },
     ],
     flags: [
-      { name: "language", summary: "The language of the farewell", aliases: [] },
+      { name: "language", summary: "The language of the farewell", aliases: ["l"] },
     ],
   };
 }
