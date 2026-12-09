@@ -134,6 +134,12 @@ commands:
         default: "english"
 ```
 
+### Detailed Examples
+
+You can find more extensive examples in the `/examples` directory at the root of this repository. Both generated documentation files as well as fully generated CLIs based off of the included example OpenCLI spec files.
+
+Look at the `/examples/README.md` file for more information on running the examples
+
 #### Generating Documentation
 
 Currenly supported formats include:

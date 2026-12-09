@@ -12,22 +12,50 @@ You will see the examples for each supported framework:
 
 #### Cobra (Go)
 
+##### Pleasantries CLI (simple)
+
 ```sh
 $ cd ./examples/code/cobra/pleasantries
 $ GOWORK=off go run main.go --help
 ```
 
+##### Petstore CLI (advanced)
+
+```sh
+$ cd ./examples/code/cobra/petstore
+$ GOWORK=off go run main.go --help
+```
+
 #### urfave/cli (Go)
+
+##### Pleasantries CLI (simple)
 
 ```sh
 $ cd ./examples/code/urfavecli/pleasantries
 $ GOWORK=off go run main.go --help
 ```
 
+##### Petstore CLI (advanced)
+
+```sh
+$ cd ./examples/code/urfavecli/petstore
+$ GOWORK=off go run main.go --help
+```
+
 #### Yargs (Typescript)
+
+##### Pleasantries CLI (simple)
 
 ```sh
 $ cd ./examples/code/yargs/pleasantries
+$ npm i
+$ npm run dev -- --help
+```
+
+##### Petstore CLI (advanced)
+
+```sh
+$ cd ./examples/code/yargs/petstore
 $ npm i
 $ npm run dev -- --help
 ```
