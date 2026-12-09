@@ -1,6 +1,6 @@
 module pleasantriescli
 
-go 1.26.6
+go 1.26.4
 
 require (
 	charm.land/glamour/v2 v2.1.0
