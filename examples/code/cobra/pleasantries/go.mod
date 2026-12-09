@@ -7,8 +7,10 @@ require (
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/bcdxn/opencli v1.3.0
 	github.com/spf13/cobra v1.10.2
-	golang.org/x/term v0.48.0
+	golang.org/x/term v0.49.0
 )
+
+replace github.com/bcdxn/opencli => ../../../../
 
 require (
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
@@ -41,5 +43,5 @@ require (
 	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 )
