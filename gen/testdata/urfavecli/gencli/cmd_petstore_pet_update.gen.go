@@ -77,10 +77,32 @@ func getSpecPetstorePetUpdateCmd() *spec.CommandItem {
 			{Name: "path-to-req-body", Summary: "The path to a JSON file containing the updated pet payload"},
 		},
 		Flags: []spec.FlagItem{
-			{Name: "name", Summary: "The updated name of the pet", Aliases: []string{"n"}},
-			{Name: "status", Summary: "The updated pet status"},
-			{Name: "photo-urls", Summary: "A list of photo URLs to display for the pet", Aliases: []string{"p"}},
-			{Name: "tags", Summary: "Tags to assign to the pet"},
+			{
+				Name:     "name",
+				Summary:  "The updated name of the pet",
+				Type:     "string",
+				Variadic: false,
+				Aliases:  []string{"n"},
+			},
+			{
+				Name:     "status",
+				Summary:  "The updated pet status",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "photo-urls",
+				Summary:  "A list of photo URLs to display for the pet",
+				Type:     "string",
+				Variadic: true,
+				Aliases:  []string{"p"},
+			},
+			{
+				Name:     "tags",
+				Summary:  "Tags to assign to the pet",
+				Type:     "string",
+				Variadic: true,
+			},
 		},
 	}
 }

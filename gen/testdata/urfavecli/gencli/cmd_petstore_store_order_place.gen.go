@@ -75,10 +75,30 @@ func getSpecPetstoreStoreOrderPlaceCmd() *spec.CommandItem {
 			{Name: "path-to-order-body", Summary: "The path to a JSON file containing the order payload"},
 		},
 		Flags: []spec.FlagItem{
-			{Name: "pet-id", Summary: "The ID of the pet to order"},
-			{Name: "quantity", Summary: "How many pets to order"},
-			{Name: "status", Summary: "The order status"},
-			{Name: "complete", Summary: "Whether the order has been completed"},
+			{
+				Name:     "pet-id",
+				Summary:  "The ID of the pet to order",
+				Type:     "integer",
+				Variadic: false,
+			},
+			{
+				Name:     "quantity",
+				Summary:  "How many pets to order",
+				Type:     "integer",
+				Variadic: false,
+			},
+			{
+				Name:     "status",
+				Summary:  "The order status",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "complete",
+				Summary:  "Whether the order has been completed",
+				Type:     "boolean",
+				Variadic: false,
+			},
 		},
 	}
 }

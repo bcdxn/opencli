@@ -58,8 +58,18 @@ func getSpecPetstorePetUploadImageCmd() *spec.CommandItem {
 			{Name: "path-to-file", Summary: "The path to the file to upload"},
 		},
 		Flags: []spec.FlagItem{
-			{Name: "id", Summary: "The ID of the pet"},
-			{Name: "additionalMetadata", Summary: "Additional metadata to store with the uploaded image"},
+			{
+				Name:     "id",
+				Summary:  "The ID of the pet",
+				Type:     "integer",
+				Variadic: false,
+			},
+			{
+				Name:     "additionalMetadata",
+				Summary:  "Additional metadata to store with the uploaded image",
+				Type:     "string",
+				Variadic: false,
+			},
 		},
 	}
 }

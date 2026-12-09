@@ -170,7 +170,18 @@ func {{.SpecFuncName}}() *spec.CommandItem {
 {{- if .SpecFlags}}
 		Flags: []spec.FlagItem{
 {{- range .SpecFlags}}
-			{Name: {{goString .Name}}, Summary: {{goString .Summary}}{{if .Aliases}}, Aliases: []string{ {{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{goString $a}}{{end}} }{{end}}},
+			{
+				Name: {{goString .Name}},
+				Summary: {{goString .Summary}},
+				Type: {{goString .Type}},
+				Variadic: {{.Variadic}},
+{{- if .Aliases}}
+				Aliases: []string{ {{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{goString $a}}{{end}} },
+{{- end}}
+{{- if .HasDefault}}
+				Default: {{.Default}},
+{{- end}}
+			},
 {{- end}}
 		},
 {{- end}}

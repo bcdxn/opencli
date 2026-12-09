@@ -48,8 +48,18 @@ func getSpecPetstorePetDeleteCmd() *spec.CommandItem {
 			"[flags]",
 		},
 		Flags: []spec.FlagItem{
-			{Name: "id", Summary: "The ID of the pet to delete"},
-			{Name: "api-key", Summary: "API key header used to authorize the delete request"},
+			{
+				Name:     "id",
+				Summary:  "The ID of the pet to delete",
+				Type:     "integer",
+				Variadic: false,
+			},
+			{
+				Name:     "api-key",
+				Summary:  "API key header used to authorize the delete request",
+				Type:     "string",
+				Variadic: false,
+			},
 		},
 	}
 }

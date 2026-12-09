@@ -48,8 +48,18 @@ func getSpecPetstoreUserLoginCmd() *spec.CommandItem {
 			"[flags]",
 		},
 		Flags: []spec.FlagItem{
-			{Name: "username", Summary: "The user's username"},
-			{Name: "password", Summary: "The user's password"},
+			{
+				Name:     "username",
+				Summary:  "The user's username",
+				Type:     "string",
+				Variadic: false,
+			},
+			{
+				Name:     "password",
+				Summary:  "The user's password",
+				Type:     "string",
+				Variadic: false,
+			},
 		},
 	}
 }

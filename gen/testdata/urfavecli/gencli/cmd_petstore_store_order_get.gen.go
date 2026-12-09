@@ -42,7 +42,12 @@ func getSpecPetstoreStoreOrderGetCmd() *spec.CommandItem {
 			"[flags]",
 		},
 		Flags: []spec.FlagItem{
-			{Name: "id", Summary: "The ID of the order to retrieve"},
+			{
+				Name:     "id",
+				Summary:  "The ID of the order to retrieve",
+				Type:     "integer",
+				Variadic: false,
+			},
 		},
 	}
 }

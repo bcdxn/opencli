@@ -50,7 +50,12 @@ func getSpecPetstorePetFindByStatusCmd() *spec.CommandItem {
 			"[flags]",
 		},
 		Flags: []spec.FlagItem{
-			{Name: "status", Summary: "The status to filter pets by"},
+			{
+				Name:     "status",
+				Summary:  "The status to filter pets by",
+				Type:     "string",
+				Variadic: false,
+			},
 		},
 	}
 }

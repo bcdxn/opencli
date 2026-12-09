@@ -58,7 +58,12 @@ func getSpecGflagGreetCmd() *spec.CommandItem {
 			"[flags]",
 		},
 		Flags: []spec.FlagItem{
-			{Name: "name", Summary: "who to greet (only alice or bob)"},
+			{
+				Name:     "name",
+				Summary:  "who to greet (only alice or bob)",
+				Type:     "string",
+				Variadic: false,
+			},
 		},
 	}
 }

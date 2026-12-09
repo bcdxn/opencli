@@ -45,7 +45,12 @@ func getSpecPetstorePetGetCmd() *spec.CommandItem {
 			"[flags]",
 		},
 		Flags: []spec.FlagItem{
-			{Name: "id", Summary: "The ID of the pet to retrieve"},
+			{
+				Name:     "id",
+				Summary:  "The ID of the pet to retrieve",
+				Type:     "integer",
+				Variadic: false,
+			},
 		},
 	}
 }

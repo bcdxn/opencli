@@ -42,7 +42,12 @@ func getSpecPetstorePetFindByTagsCmd() *spec.CommandItem {
 			"[flags]",
 		},
 		Flags: []spec.FlagItem{
-			{Name: "tags", Summary: "The tags to filter pets by"},
+			{
+				Name:     "tags",
+				Summary:  "The tags to filter pets by",
+				Type:     "string",
+				Variadic: true,
+			},
 		},
 	}
 }

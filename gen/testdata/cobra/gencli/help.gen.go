@@ -156,7 +156,7 @@ func DefaultHelpFunc(a ActionsInterface, cmd *spec.CommandItem) {
 	}
 
 	if cmd.VisibleFlags {
-		lipgloss.Fprintf(stdout, "\n\n%s\n", bold.Render("FLAGS"))
+		lipgloss.Fprintf(stdout, "\n\n%s\n", bold.Render("FLAGS:"))
 		lipgloss.Fprint(stdout, availableFlags(a, cmd))
 	}
 }
@@ -179,7 +179,7 @@ func DefaultUsageFunc(a ActionsInterface, cmd *spec.CommandItem) error {
 	}
 
 	if cmd.VisibleFlags {
-		lipgloss.Fprintf(stdout, "\n\n%s\n", bold.Render("FLAGS"))
+		lipgloss.Fprintf(stdout, "\n\n%s\n", bold.Render("FLAGS:"))
 		lipgloss.Fprint(stdout, availableFlags(a, cmd))
 		lipgloss.Fprint(stdout, "\n")
 	}
@@ -311,18 +311,41 @@ func availableFlags(a ActionsInterface, cmd *spec.CommandItem) string {
 		w = maxWidth
 	}
 
-	names := []string{}
-	for _, flag := range cmd.Flags {
-		names = append(names, flagNameWithAliases(flag))
+	aliases := make([]string, len(cmd.Flags))
+	names := make([]string, len(cmd.Flags))
+	types := make([]string, len(cmd.Flags))
+	for i, flag := range cmd.Flags {
+		aliases[i] = flagAliases(flag)
+		if aliases[i] != "" {
+			aliases[i] += ", "
+		}
+		names[i] = fmt.Sprintf("--%s", flag.Name)
+		types[i] = flagValueType(flag)
+		if flag.Variadic {
+			types[i] += "..."
+		}
 	}
 
-	leftColWidth := columnWidth(names) + 3
+	aliasWidth := columnWidth(aliases)
+	nameWidth := columnWidth(names)
+	typeWidth := columnWidth(types)
+	leftColWidth := aliasWidth + nameWidth + typeWidth + 6
 
 	r, err := glamour.NewTermRenderer(
 		glamour.WithStylesFromJSONBytes(mdFormatting),
 		glamour.WithStylesFromJSONBytes(markdownTheme(a)),
 		glamour.WithStylesFromJSONBytes(noPadding),
 		glamour.WithWordWrap(w-leftColWidth),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	typeRenderer, err := glamour.NewTermRenderer(
+		glamour.WithStylesFromJSONBytes(mdFormatting),
+		glamour.WithStylesFromJSONBytes(markdownTheme(a)),
+		glamour.WithStylesFromJSONBytes(noPadding),
+		glamour.WithWordWrap(typeWidth),
 	)
 	if err != nil {
 		panic(err)
@@ -338,8 +361,23 @@ func availableFlags(a ActionsInterface, cmd *spec.CommandItem) string {
 
 	rows := []string{}
 	for _, flag := range cmd.Flags {
-		formattedName := leftStyle.Render(flagNameWithAliases(flag))
-		formattedSummary, err := r.Render(flag.Summary)
+		alias := flagAliases(flag)
+		if alias != "" {
+			alias += ", "
+		}
+		alias += strings.Repeat(" ", aliasWidth-len(alias))
+
+		name := fmt.Sprintf("--%s", flag.Name)
+		name += strings.Repeat(" ", nameWidth-len(name))
+
+		formattedType, err := typeRenderer.Render(fmt.Sprintf("`%s`", flagValueType(flag)+variadicSuffix(flag)))
+		if err != nil {
+			panic(err)
+		}
+		formattedType = strings.TrimSuffix(formattedType, "\n")
+		formattedName := leftStyle.Render(alias + name + " " + formattedType)
+
+		formattedSummary, err := r.Render(flagSummary(flag))
 		if err != nil {
 			panic(err)
 		}
@@ -356,12 +394,47 @@ func availableFlags(a ActionsInterface, cmd *spec.CommandItem) string {
 	return lipgloss.JoinVertical(lipgloss.Top, rows...)
 }
 
-func flagNameWithAliases(flag spec.FlagItem) string {
-	flagWithAliases := []string{fmt.Sprintf("--%s", flag.Name)}
+func flagAliases(flag spec.FlagItem) string {
+	aliases := make([]string, 0, len(flag.Aliases))
 	for _, alias := range flag.Aliases {
-		flagWithAliases = append(flagWithAliases, fmt.Sprintf("-%s", alias))
+		aliases = append(aliases, fmt.Sprintf("-%s", alias))
 	}
-	return strings.Join(flagWithAliases, " ")
+	return strings.Join(aliases, ", ")
+}
+
+func flagValueType(flag spec.FlagItem) string {
+	switch flag.Type {
+	case "integer":
+		return "int64"
+	case "number":
+		return "float64"
+	case "boolean":
+		return "bool"
+	default:
+		return "string"
+	}
+}
+
+func variadicSuffix(flag spec.FlagItem) string {
+	if flag.Variadic {
+		return "..."
+	}
+	return ""
+}
+
+func flagSummary(flag spec.FlagItem) string {
+	if flag.Default == nil {
+		return flag.Summary
+	}
+
+	defaultValue := fmt.Sprintf("%v", flag.Default)
+	if value, ok := flag.Default.(string); ok {
+		defaultValue = fmt.Sprintf("%q", value)
+	}
+	if flag.Summary == "" {
+		return fmt.Sprintf("(default %s)", defaultValue)
+	}
+	return fmt.Sprintf("%s (default %s)", flag.Summary, defaultValue)
 }
 
 func columnWidth(rows []string) int {
