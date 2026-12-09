@@ -288,7 +288,7 @@ function GeneratingGoCodePage() {
               `  --out ./internal \\`,
               `  ./petstore-cli.ocs.yaml`,
               `# → Reading spec:       ./petstore-cli.ocs.yaml`,
-              `# → Generating CLI code:    framework=cobra, output=./internal`,
+              `# → Generating CLI code:    framework=urfavecli, output=./internal`,
               `# ✓ CLI Code written to: ./internal`,
             ]}
           />
@@ -317,7 +317,7 @@ function GeneratingGoCodePage() {
               `    \u251c\u2500\u2500 iostreams.gen.go  Standard I/O streams abstraction`,
               `    \u251c\u2500\u2500 params.gen.go     Command flags & parameter types`,
               `    \u251c\u2500\u2500 run.gen.go        CLI entry point (Run function)`,
-              `    \u2514\u2500\u2500 cmd_...           Generated Cobra command definitions`,
+              `    \u2514\u2500\u2500 cmd_...           Generated command definitions for the selected framework`,
             ]}
           />
 
@@ -345,14 +345,13 @@ function GeneratingGoCodePage() {
             lines={[
               `// internal/gencli/actions.gen.go`,
               `type ActionsInterface interface {`,
-              `  // ...`,
-              `  func NewCmdPetstorePetAdd(`,
-              `    ctx context.Context,`,
-              `    args PetstorePetAddArgs,`,
-              `    flags PetstorePetAddFlags,`,
-              `  ) error {`,
-              `    // ...`,
-              `  }`,
+              `  PetstoreList(ctx context.Context, args PetstoreListArgs) error`,
+              `  PetstorePetAdd(ctx context.Context, args PetstorePetAddArgs, flags PetstorePetAddFlags) error`,
+              `  // ... other command methods ...`,
+              `  HelpFunc(cmd *spec.CommandItem)`,
+              `  UsageFunc(cmd *spec.CommandItem) error`,
+              `  IOStreams() IOStreams`,
+              `  Version() string`,
               `}`,
             ]}
           />
@@ -489,7 +488,7 @@ function GeneratingGoCodePage() {
           <HighlightedCodeBlock
             language="go"
             lines={[
-              `func (a Actions) PetstoreList(ctx context.Context) error {`,
+              `func (a Actions) PetstoreList(ctx context.Context, args gencli.PetstoreListArgs) error {`,
               `  fmt.Println("listing all resources...")`,
               `  return nil`,
               `}`,
@@ -574,9 +573,15 @@ function GeneratingGoCodePage() {
           </div>
 
           <p>
-            Finally, wire up the helper methods using sensible defaults provided
-            by the generated code (or replace them with custom implementations
-            if you need tailored behavior):
+            Finally, implement the helper methods. The shared{" "}
+            <span className="guide-inline-code">HelpFunc</span> is called for
+            generated help requests by both Cobra and urfave/cli, so you can
+            replace the default implementation without framework-specific setup.{" "}
+            <span className="guide-inline-code">UsageFunc</span> handles
+            generated usage and validation errors. You can simply use the
+            default implementations of these functions provided by the
+            <span className="guide-inline-code">gencli</span> package (as shown
+            below) or you can write your own implementations.
           </p>
 
           <HighlightedCodeBlock
