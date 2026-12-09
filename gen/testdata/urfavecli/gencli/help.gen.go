@@ -147,19 +147,27 @@ func DefaultHelpFunc(a ActionsInterface, cmd *spec.CommandItem) {
 	lipgloss.Fprint(stdout, bold.Render("USAGE:"))
 	lipgloss.Fprint(stdout, useLine(cmd))
 
+	lastSection := ""
 	if cmd.VisibleChildren {
 		lipgloss.Fprintf(stdout, "\n%s\n", bold.Render("AVAILABLE COMMANDS"))
-		lipgloss.Fprint(stdout, availableCommands(a, cmd))
+		lastSection = availableCommands(a, cmd)
+		lipgloss.Fprint(stdout, lastSection)
 	}
 
 	if cmd.VisibleArgs {
 		lipgloss.Fprintf(stdout, "\n\n%s\n", bold.Render("ARGUMENTS"))
-		lipgloss.Fprint(a.IOStreams().Out(), availableArgs(a, cmd))
+		lastSection = availableArgs(a, cmd)
+		lipgloss.Fprint(stdout, lastSection)
 	}
 
 	if cmd.VisibleFlags {
 		lipgloss.Fprintf(stdout, "\n\n%s\n", bold.Render("FLAGS:"))
-		lipgloss.Fprint(stdout, availableFlags(a, cmd))
+		lastSection = availableFlags(a, cmd)
+		lipgloss.Fprint(stdout, lastSection)
+	}
+
+	if lastSection != "" && !strings.HasSuffix(lastSection, "\n") {
+		lipgloss.Fprint(stdout, "\n")
 	}
 }
 
