@@ -30,7 +30,7 @@ const messages: Record<Locale, Record<string, string>> = {
     "landing.description":
       "OpenCLI is an open document specification for command-line tools. Author verifiable, human-readable CLI definitions. Generate documentation and code deterministically from a single spec.",
     "landing.cta.editor": "Open Live Editor",
-    "landing.cta.docs": "View CLI Docs",
+    "landing.cta.docs": "View CLI Reference",
     "landing.tag.contract": "contract-first",
     "landing.tag.framework": "framework-agnostic",
     "landing.tag.agent": "agent-ready",
