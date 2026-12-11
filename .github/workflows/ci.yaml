@@ -28,7 +28,7 @@ jobs:
           cache: true
 
       - name: Go Generate
-        run: make gen-examples
+        run: make generate
 
       - name: Test
         run: go test -v -race -covermode=atomic -coverprofile=coverage.txt $(go list ./... | grep -v /web/) 
