@@ -1,30 +1,6 @@
-.PHONY: generate
-generate:
-	go generate ./...
-	cp ./spec.schema.json ./validate/spec.schema.json
-	cp ./spec.schema.json ./web/src/spec.schema.json
-
-.PHONY: update-schema-version
-update-schema-version:
-	go run ./internal/genschema \
-		-schema ./spec.schema.json \
-		-out ./spec/schema_version_gen.go \
-		-update-documents \
-		-document-root .
-	$(MAKE) generate
-
-.PHONY: test
-test: gen-examples
-	@echo Running tests...
-	@go test ./...
-	@$(MAKE) test-generated-examples
-
-
-version = $(shell git describe --tags HEAD)
-
-
+# Generation Helpers
 .PHONY: gen-docs
-gen-docs: generate
+gen-docs:
 	@go run cmd/ocli/main.go gen docs \
 		--format markdown \
 		--out ./docs \
@@ -39,9 +15,8 @@ gen-docs: generate
 		ocli.ocs.yaml
 	mkdir -p build && mv docs/ocli.ocs.1 build/ocli.1
 
-
 .PHONY: gen-examples
-gen-examples: generate
+gen-examples:
 	@go run cmd/ocli/main.go gen docs \
 		--format markdown \
 		--out ./examples/docs \
@@ -75,11 +50,38 @@ gen-examples: generate
 		--out ./examples/code/urfavecli/petstore/internal \
 		./examples/petstore-cli.ocs.yaml
 
+# Generate all of the code in the repo; typically a good idea to run this right after go mod tidy
+.PHONY: generate
+generate:
+	go generate ./...
+	cp ./spec.schema.json ./validate/spec.schema.json
+	cp ./spec.schema.json ./web/src/spec.schema.json
+	$(MAKE) gen-docs
+	$(MAKE) gen-examples
+
 .PHONY: test-generated-examples
 test-generated-examples:
 	@cd ./examples/code/cobra/petstore && go mod tidy && GOWORK=off go test ./...
 	@cd ./examples/code/urfavecli/petstore && go mod tidy && GOWORK=off go test ./...
 
+version = $(shell git describe --tags HEAD)
+
+.PHONY: update-schema-version
+update-schema-version:
+	go run ./internal/genschema \
+		-schema ./spec.schema.json \
+		-out ./spec/schema_version_gen.go \
+		-update-documents \
+		-document-root .
+	$(MAKE) generate
+
+.PHONY: test
+test: gen-examples
+	@echo Running tests...
+	@go test ./...
+	@$(MAKE) test-generated-examples
+
+# Generate the ocli CLI using latest ocli CLI code and OCS yaml file
 .PHONY: gen-ocli
 gen-ocli:
 	@go run cmd/ocli/main.go gen cli \

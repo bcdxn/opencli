@@ -16,10 +16,13 @@ Once a 1.0.0 release candidate for the spec and initial tooling has been release
 - [x] Generate a documentation from a spec-compliant file
   - [x] Markdown documentation
   - [x] HTML documentation
-- [ ] Generate CLI boilerplate from a spec-compliant file
-  - [ ] [urfave/cli](https://cli.urfave.org)
-  - [x] [cobra](https://cobra.dev)
-  - [x] [yargs](https://yargs.js.org)
+- [x] Generate CLI boilerplate from a spec-compliant file
+  - [x] [urfave/cli](https://cli.urfave.org)
+  - [x] [Cobra](https://cobra.dev)
+  - [x] [Yargs](https://yargs.js.org)
+  - [ ] [Commander.js](https://github.com/tj/commander.js#readme)
+  - [ ] [Click](https://click.palletsprojects.com/en/stable/)
+  - [ ] [clap](https://docs.rs/clap/latest/clap/)
 - [x] Generate a static docs site
 
 ## Testing and Building
@@ -32,7 +35,7 @@ Some files rely on copied/generated files that must be in place before tests can
 Ensure those prerequesites are taken care of by using the Makefile targets
 
 ```sh
-go generate ./...
+make generate
 ```
 
 #### Run Tests
@@ -45,12 +48,6 @@ make test
 
 ```sh
 make build-ui
-```
-
-#### Release
-
-```sh
-make release
 ```
 
 ## Style Guidelines
