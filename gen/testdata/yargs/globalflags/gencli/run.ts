@@ -30,7 +30,7 @@ export async function run(
     .command(newGflagSendCmd(actions))
     .option("debug", {
       describe: "enable verbose debug output",
-      aliases: ["v"],
+      alias: ["v"],
       type: "boolean",
     })
     .option("timeout", {

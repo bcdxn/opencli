@@ -7,6 +7,7 @@ import (
 	"fmt"
 )
 
+var flagVerbose int // global flag, bound to the root command's persistent flags in Run()
 // Run executes the root cobra command and returns an exit code.
 func Run(ctx context.Context, actions ActionsInterface) int {
 	// Load config file from disk (JSON/YAML/TOML) for $FILE alternative sources
@@ -15,6 +16,8 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 	rootCmd := NewCmdPetstore(actions)
 	// Add version for `--version` flag
 	rootCmd.Version = actions.Version()
+	// Global Flags
+	rootCmd.PersistentFlags().CountVarP(&flagVerbose, "verbose", "v", "increase output verbosity")
 
 	// Run the CLI
 	if _, err := rootCmd.ExecuteContextC(ctx); err != nil {

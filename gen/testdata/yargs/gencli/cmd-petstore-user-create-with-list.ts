@@ -3,12 +3,15 @@ import yargs from "yargs";
 import { ActionsInterface } from "./actions";
 import {
   PetstoreUserCreateWithListArgs,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreUserCreateWithListArgs {
   "path-to-users-body": string;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -62,6 +65,9 @@ export function newPetstoreUserCreateWithListCmd(
       const cmdArgs: PetstoreUserCreateWithListArgs = {
         pathToUsersBody: argv.pathToUsersBody,
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstoreUserCreateWithList(cmdArgs);
     },
   };

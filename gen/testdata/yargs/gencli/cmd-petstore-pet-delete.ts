@@ -3,6 +3,8 @@ import yargs from "yargs";
 import { ActionsInterface } from "./actions";
 import {
   PetstorePetDeleteFlags,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
@@ -10,6 +12,7 @@ import { CliError, ExitCode, createBadUserInputError } from "./errors";
 interface petstorePetDeleteArgs {
   "id": number;
   "apiKey"?: string;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -66,6 +69,9 @@ export function newPetstorePetDeleteCmd(
         id: argv.id as number,
         apiKey: argv.apiKey as string,
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstorePetDelete(cmdFlags);
     },
   };

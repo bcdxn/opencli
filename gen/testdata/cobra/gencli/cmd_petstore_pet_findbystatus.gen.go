@@ -21,7 +21,12 @@ func NewCmdPetstorePetFindByStatus(a ActionsInterface) *cobra.Command {
 					return a.UsageFunc(getSpecPetstorePetFindByStatusCmd())
 				})
 			}
-			return a.PetstorePetFindByStatus(c.Context(), cmdFlags)
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstorePetFindByStatus(ctx, cmdFlags)
 		},
 	}
 	command.SilenceErrors = true

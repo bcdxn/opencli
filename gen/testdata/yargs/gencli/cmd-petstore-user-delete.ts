@@ -3,12 +3,15 @@ import yargs from "yargs";
 import { ActionsInterface } from "./actions";
 import {
   PetstoreUserDeleteFlags,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreUserDeleteArgs {
   "username": string;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -61,6 +64,9 @@ export function newPetstoreUserDeleteCmd(
       const cmdFlags: PetstoreUserDeleteFlags = {
         username: argv.username as string,
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstoreUserDelete(cmdFlags);
     },
   };

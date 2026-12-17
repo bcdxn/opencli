@@ -11,6 +11,11 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- if .IsRoot}}
 	setupUrfaveHelpPrinter()
 {{- end}}
+{{- range .UrfaveFlags}}
+{{- if .IsCount}}
+	var {{.CountVar}} int // incremented once per occurrence of --{{.FlagName}}
+{{- end}}
+{{- end}}
 	cmd := &cli.Command{
 		Name:        {{goString .Segment}},
 		Usage:       {{goString .Summary}},
@@ -21,6 +26,9 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 		},
 {{- if .Aliases}}
 		Aliases: []string{ {{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{goString $a}}{{end}} },
+{{- end}}
+{{- if .UseShortOptionHandling}}
+		UseShortOptionHandling: true,
 {{- end}}
 {{- if .IsGroup}}
 		Action: func(ctx context.Context, c *cli.Command) error {
@@ -100,7 +108,11 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- if .Aliases}}
 		Aliases: []string{ {{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{goString $a}}{{end}} },
 {{- end}}
+{{- if .IsCount}}
+		Config: cli.BoolConfig{Count: &{{.CountVar}}},
+{{- else}}
 		Value: {{.Default}},
+{{- end}}
 		Usage: {{goString .Summary}},
 	})
 {{- end}}

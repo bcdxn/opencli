@@ -20,6 +20,9 @@ func NewCmdPetstoreUserGet(a ActionsInterface) *cli.Command {
 			cmdFlags := PetstoreUserGetFlags{
 				Username: c.String("username"),
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstoreUserGet(ctx, cmdFlags)
 		},
 	}

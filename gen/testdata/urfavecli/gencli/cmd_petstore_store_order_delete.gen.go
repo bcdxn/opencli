@@ -21,6 +21,9 @@ func NewCmdPetstoreStoreOrderDelete(a ActionsInterface) *cli.Command {
 			if len(c.Args().Slice()) > 0 {
 				cmdArgs.Id = c.Args().Slice()[0]
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstoreStoreOrderDelete(ctx, cmdArgs)
 		},
 	}

@@ -21,6 +21,9 @@ func NewCmdPetstoreUserLogin(a ActionsInterface) *cli.Command {
 				Username: resolveStringFlag(c.IsSet("username"), c.String("username"), []AltSource{{Type: "$ENV", Property: "PETSTORE_USER"}, {Type: "$FILE", Property: "$.auth.user"}}),
 				Password: resolveStringFlag(c.IsSet("password"), c.String("password"), []AltSource{{Type: "$ENV", Property: "PETSTORE_PASS"}, {Type: "$FILE", Property: "$.auth.pass"}}),
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstoreUserLogin(ctx, cmdFlags)
 		},
 	}

@@ -62,7 +62,7 @@ func TestValidateYAML_LogicalValidationErrors(t *testing.T) {
 			name: "group command with flags",
 			input: replaceOnce(t, petstoreYAML,
 				"  petstore {command} <arguments> [flags]:\n    kind: group",
-				"  petstore {command} <arguments> [flags]:\n    kind: group\n    flags:\n    - name: verbose\n      type: boolean"),
+				"  petstore {command} <arguments> [flags]:\n    kind: group\n    flags:\n    - name: quiet\n      type: boolean"),
 			wantErr: "group command cannot have flags",
 		},
 		{
@@ -77,7 +77,8 @@ func TestValidateYAML_LogicalValidationErrors(t *testing.T) {
 			input: replaceOnce(t, pleasantriesYAML,
 				"      - name: \"name\"\n        summary: \"A name to include in the greeting\"\n        required: true\n        type: \"string\"",
 				"      - name: \"name\"\n        summary: \"A name to include in the greeting\"\n        required: true\n        type: \"string\"\n        minItems: 1"),
-			wantErr: "argument 'name' has minItems but is not variadic",
+			// the JSON Schema rejects minItems/maxItems without variadic before the logical pass runs
+			wantErr: "args/0/minItems",
 		},
 		{
 			name: "duplicate flag alias",
@@ -128,7 +129,7 @@ func TestValidateYAML_InvalidYAML(t *testing.T) {
 func TestValidationError_PathFormatting(t *testing.T) {
 	err := validate.ValidateYAML(replaceOnce(t, petstoreYAML,
 		"  petstore {command} <arguments> [flags]:\n    kind: group",
-		"  petstore {command} <arguments> [flags]:\n    kind: group\n    flags:\n    - name: verbose\n      type: boolean"))
+		"  petstore {command} <arguments> [flags]:\n    kind: group\n    flags:\n    - name: quiet\n      type: boolean"))
 	if err == nil {
 		t.Fatal("expected validation error")
 	}
@@ -179,8 +180,8 @@ func TestValidateYAML_ArgMaxItemsWithoutVariadic(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected validation error")
 	}
-	if !strings.Contains(err.Error(), "maxItems but is not variadic") {
-		t.Fatalf("expected maxItems without variadic error, got: %v", err)
+	if !strings.Contains(err.Error(), "args/0/maxItems") {
+		t.Fatalf("expected the schema to reject maxItems without variadic, got: %v", err)
 	}
 }
 
@@ -208,27 +209,23 @@ func TestValidateYAML_DuplicateFlagAliasAcrossFlags(t *testing.T) {
 	}
 }
 
-func TestValidateYAML_FlagMinItemsWithoutVariadic(t *testing.T) {
-	err := validate.ValidateYAML(replaceOnce(t, pleasantriesYAML,
-		"      - name: \"name\"\n        summary: \"A name to include in the greeting\"\n        required: true\n        type: \"string\"",
-		"      - name: \"name\"\n        summary: \"A name to include in the greeting\"\n        required: true\n        type: \"string\"\n        minItems: 1"))
-	if err == nil {
-		t.Fatal("expected validation error")
+func TestValidateYAML_FlagMinMaxItemsWithoutVariadic(t *testing.T) {
+	for _, field := range []string{"minItems: 1", "maxItems: 3"} {
+		t.Run(field, func(t *testing.T) {
+			// the JSON Schema rejects minItems/maxItems without variadic before the logical pass runs
+			err := validate.ValidateYAML(countFlagYAMLWith("string", "        "+field))
+			if err == nil {
+				t.Fatalf("expected %q on a non-variadic flag to be rejected", field)
+			}
+			if !strings.Contains(err.Error(), "flags/0/"+strings.Split(field, ":")[0]) {
+				t.Fatalf("expected error to point at the flag's %s, got: %v", field, err)
+			}
+		})
 	}
-	if !strings.Contains(err.Error(), "minItems but is not variadic") {
-		t.Fatalf("expected flag minItems without variadic error, got: %v", err)
-	}
-}
 
-func TestValidateYAML_FlagMaxItemsWithoutVariadic(t *testing.T) {
-	err := validate.ValidateYAML(replaceOnce(t, pleasantriesYAML,
-		"      - name: \"name\"\n        summary: \"A name to include in the greeting\"\n        required: true\n        type: \"string\"",
-		"      - name: \"name\"\n        summary: \"A name to include in the greeting\"\n        required: true\n        type: \"string\"\n        maxItems: 3"))
-	if err == nil {
-		t.Fatal("expected validation error")
-	}
-	if !strings.Contains(err.Error(), "maxItems but is not variadic") {
-		t.Fatalf("expected flag maxItems without variadic error, got: %v", err)
+	// the same properties are fine on a variadic flag
+	if err := validate.ValidateYAML(countFlagYAMLWith("string", "        variadic: true\n        minItems: 1\n        maxItems: 3")); err != nil {
+		t.Fatalf("variadic flag with minItems/maxItems should validate, got: %v", err)
 	}
 }
 
@@ -282,5 +279,253 @@ func TestValidateYAML_RequiredVariadicFlag(t *testing.T) {
 		"      variadic: true\n      required: true")
 	if err := validate.ValidateYAML(input); err != nil {
 		t.Fatalf("required variadic flag should validate, got: %v", err)
+	}
+}
+
+const countFlagDoc = `opencliVersion: ` + "%VERSION%" + `
+info:
+  title: Test CLI
+  version: "1.0.0"
+  binary: test
+commands:
+  test [flags]:
+    flags:
+      - name: verbose
+        type: count
+%EXTRA%`
+
+func countFlagYAML(extra string) []byte {
+	out := strings.Replace(countFlagDoc, "%VERSION%", spec.SchemaVersion, 1)
+	return []byte(strings.Replace(out, "%EXTRA%", extra, 1))
+}
+
+// countFlagYAMLWith renders a document whose `verbose` flag has the given type and extra properties.
+func countFlagYAMLWith(typ, extra string) []byte {
+	return []byte(strings.Replace(string(countFlagYAML(extra)), "type: count", "type: "+typ, 1))
+}
+
+func TestValidateYAML_CountFlag(t *testing.T) {
+	if err := validate.ValidateYAML(countFlagYAML("        aliases:\n          - v\n        variadic: false")); err != nil {
+		t.Fatalf("count flag should validate, got: %v", err)
+	}
+}
+
+func TestValidateJSON_CountFlag(t *testing.T) {
+	doc := `{"opencliVersion":"` + spec.SchemaVersion + `","info":{"title":"t","binary":"test","version":"1"},` +
+		`"commands":{"test [flags]":{"flags":[{"name":"verbose","type":"count"}]}}}`
+	if err := validate.ValidateJSON([]byte(doc)); err != nil {
+		t.Fatalf("count flag should validate, got: %v", err)
+	}
+}
+
+func TestValidateYAML_CountFlagInvalidCombinations(t *testing.T) {
+	tests := []struct {
+		name  string
+		extra string
+	}{
+		{"variadic", "        variadic: true"},
+		{"choices", "        choices:\n          - value: 1"},
+		{"minItems", "        minItems: 1"},
+		{"maxItems", "        maxItems: 3"},
+		{"default", "        default: 2"},
+		{"alternativeSources", "        alternativeSources:\n          - type: $ENV\n            property: VERBOSE"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := validate.ValidateYAML(countFlagYAML(tt.extra)); err == nil {
+				t.Fatalf("expected count flag with %s to be rejected", tt.name)
+			}
+		})
+	}
+}
+
+func TestValidateYAML_CountArgumentRejected(t *testing.T) {
+	doc := `opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: Test CLI
+  version: "1.0.0"
+  binary: test
+commands:
+  test <name>:
+    args:
+      - name: name
+        type: count`
+	if err := validate.ValidateYAML([]byte(doc)); err == nil {
+		t.Fatal("expected count argument type to be rejected")
+	}
+}
+
+func flagAliasYAML(aliases string) []byte {
+	return []byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: Test CLI
+  version: "1.0.0"
+  binary: test
+commands:
+  test [flags]:
+    flags:
+      - name: verbose
+        type: boolean
+        aliases: ` + aliases)
+}
+
+func TestValidateYAML_FlagAliasPattern(t *testing.T) {
+	valid := []string{`["v"]`, `["v", "V"]`, `["v", "verb", "loud-mode", "loud_mode"]`, `["1"]`, `["v2"]`, `["_v"]`}
+	for _, aliases := range valid {
+		if err := validate.ValidateYAML(flagAliasYAML(aliases)); err != nil {
+			t.Errorf("aliases %s should validate, got: %v", aliases, err)
+		}
+	}
+
+	invalid := []string{
+		`["-v"]`,        // leading dash (short form)
+		`["--verbose"]`, // leading dashes (long form)
+		`[""]`,          // empty
+		`["v v"]`,       // whitespace
+		`["-"]`,         // dash only
+		`["é"]`,         // non-ASCII
+		`["v=1"]`,       // illegal character
+		`["v", "v"]`,    // duplicate
+	}
+	for _, aliases := range invalid {
+		if err := validate.ValidateYAML(flagAliasYAML(aliases)); err == nil {
+			t.Errorf("aliases %s should be rejected", aliases)
+		}
+	}
+}
+
+func globalFlagClashYAML(commandFlags string) []byte {
+	return []byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: Test CLI
+  version: "1.0.0"
+  binary: test
+global:
+  flags:
+    - name: verbose
+      type: count
+      aliases: [v, loud]
+commands:
+  test [flags]:
+    flags:
+` + commandFlags)
+}
+
+// Global flags are available on every command, so a command may not reuse their names or aliases.
+func TestValidateYAML_GlobalFlagClashes(t *testing.T) {
+	tests := []struct {
+		name    string
+		flags   string
+		wantErr string
+	}{
+		{"same name", "      - name: verbose\n        type: boolean", "flag name 'verbose' conflicts with global flag 'verbose'"},
+		{"name equals global alias", "      - name: loud\n        type: boolean", "flag name 'loud' conflicts with global flag 'verbose'"},
+		{"short alias equals global short alias", "      - name: output\n        type: string\n        aliases: [v]", "flag alias 'v' conflicts with global flag 'verbose'"},
+		{"long alias equals global long alias", "      - name: output\n        type: string\n        aliases: [o, loud]", "flag alias 'loud' conflicts with global flag 'verbose'"},
+		{"alias equals global name", "      - name: output\n        type: string\n        aliases: [verbose]", "flag alias 'verbose' conflicts with global flag 'verbose'"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validate.ValidateYAML(globalFlagClashYAML(tt.flags))
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("expected error containing %q, got: %v", tt.wantErr, err)
+			}
+		})
+	}
+
+	// Distinct names and aliases are fine.
+	ok := "      - name: output\n        type: string\n        aliases: [o, out]"
+	if err := validate.ValidateYAML(globalFlagClashYAML(ok)); err != nil {
+		t.Fatalf("non-clashing flags should validate, got: %v", err)
+	}
+}
+
+func TestValidateYAML_DuplicateGlobalFlags(t *testing.T) {
+	doc := `opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: Test CLI
+  version: "1.0.0"
+  binary: test
+global:
+  flags:
+    - name: verbose
+      type: count
+      aliases: [v]
+    - name: version-info
+      type: boolean
+      aliases: [v]
+commands:
+  test:
+    summary: x`
+	err := validate.ValidateYAML([]byte(doc))
+	if err == nil || !strings.Contains(err.Error(), "duplicate flag alias 'v'") {
+		t.Fatalf("expected duplicate global alias error, got: %v", err)
+	}
+}
+
+func argsYAML(args string) []byte {
+	return []byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: Test CLI
+  version: "1.0.0"
+  binary: test
+commands:
+  test <args>:
+    args:
+` + args)
+}
+
+func TestValidateYAML_VariadicArgumentRules(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    string
+		wantErr string
+	}{
+		{"variadic last", "      - name: a\n        type: string\n      - name: rest\n        type: string\n        variadic: true", ""},
+		{"variadic only", "      - name: rest\n        type: string\n        variadic: true", ""},
+		{"passthrough may follow variadic", "      - name: rest\n        type: string\n        variadic: true\n      - name: extra\n        type: string\n        passthrough: true", ""},
+		{"variadic not last", "      - name: rest\n        type: string\n        variadic: true\n      - name: b\n        type: string", "variadic argument 'rest' must be the last positional argument"},
+		{"two variadics", "      - name: one\n        type: string\n        variadic: true\n      - name: two\n        type: string\n        variadic: true", "only one variadic argument may be declared"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validate.ValidateYAML(argsYAML(tt.args))
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("expected no error, got: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("expected error containing %q, got: %v", tt.wantErr, err)
+			}
+		})
+	}
+}
+
+// Properties the schema forbids by conditional rules are reported in plain words instead of the
+// validator's generic "false schema".
+func TestValidateYAML_ConditionalRuleMessages(t *testing.T) {
+	tests := []struct {
+		name  string
+		input []byte
+		want  string
+	}{
+		{"flag minItems", countFlagYAMLWith("string", "        minItems: 1"), "'minItems' is only allowed when 'variadic' is true"},
+		{"flag maxItems", countFlagYAMLWith("string", "        maxItems: 2"), "'maxItems' is only allowed when 'variadic' is true"},
+		{"count default", countFlagYAML("        default: 2"), "'default' is not allowed on a 'count' flag"},
+		{"count choices", countFlagYAML("        choices:\n          - value: 1"), "'choices' is not allowed on a 'count' flag"},
+		{"count alternativeSources", countFlagYAML("        alternativeSources:\n          - type: $ENV\n            property: V"), "'alternativeSources' is not allowed on a 'count' flag"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validate.ValidateYAML(tt.input)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("expected error containing %q, got: %v", tt.want, err)
+			}
+			if strings.Contains(err.Error(), "false schema") {
+				t.Errorf("error must not expose the validator's 'false schema' wording: %v", err)
+			}
+		})
 	}
 }

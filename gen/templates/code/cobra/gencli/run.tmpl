@@ -26,7 +26,11 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 	rootCmd.Version = actions.Version()
 {{- range .GlobalFlags}}
 	// Global Flags
+{{- if .IsCount}}
+	rootCmd.PersistentFlags().{{.CobraBindFn}}(&{{.VarName}}, {{goString .FlagName}}, {{goString .Shorthand}}, {{goString .Summary}})
+{{- else}}
 	rootCmd.PersistentFlags().{{.CobraBindFn}}(&{{.VarName}}, {{goString .FlagName}}, {{goString .Shorthand}}, {{.Default}}, {{goString .Summary}})
+{{- end}}
 {{- end}}
 {{- if hasExtraAliases .GlobalFlags}}
 	rootCmd.PersistentFlags().SetNormalizeFunc(func(_ *pflag.FlagSet, name string) pflag.NormalizedName {

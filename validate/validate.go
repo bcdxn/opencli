@@ -81,11 +81,33 @@ func writeSchemaError(sb *strings.Builder, e *jsonschema.ValidationError, depth 
 	if len(e.InstanceLocation) > 0 {
 		fmt.Fprintf(sb, "at '/%s': ", strings.Join(e.InstanceLocation, "/"))
 	}
-	sb.WriteString(e.ErrorKind.LocalizedString(schemaPrinter))
+	if _, ok := e.ErrorKind.(*kind.FalseSchema); ok {
+		sb.WriteString(falseSchemaMessage(e.InstanceLocation))
+	} else {
+		sb.WriteString(e.ErrorKind.LocalizedString(schemaPrinter))
+	}
 
 	for _, cause := range e.Causes {
 		writeSchemaError(sb, cause, depth+1)
 	}
+}
+
+// falseSchemaMessage explains a property the schema forbids in this context. The schema only uses
+// `false` subschemas for conditional rules (e.g.: `minItems` requires `variadic`, and `count` flags
+// cannot be variadic or have choices, defaults or alternative sources), where the library's own
+// "false schema" wording says nothing useful.
+func falseSchemaMessage(location []string) string {
+	if len(location) == 0 {
+		return "not allowed here"
+	}
+	property := location[len(location)-1]
+	switch property {
+	case "minItems", "maxItems":
+		return fmt.Sprintf("'%s' is only allowed when 'variadic' is true, and never on a 'count' flag", property)
+	case "choices", "default", "alternativeSources":
+		return fmt.Sprintf("'%s' is not allowed on a 'count' flag", property)
+	}
+	return fmt.Sprintf("'%s' is not allowed here", property)
 }
 
 // wrapSchemaError converts a *jsonschema.ValidationError into the cleaner
@@ -209,9 +231,26 @@ func runLogicalValidations(doc *spec.Document) error {
 		}
 	}
 
+	// Validate global flags and record the names/aliases they reserve for every command
+	globalFlagNames := make(map[string]string)
+	if doc.Global != nil {
+		err := validateFlagList(doc.Global.Flags, func(i int) string {
+			return fmt.Sprintf("global.flags[%d]", i)
+		}, nil)
+		if err != nil {
+			return err
+		}
+		for _, flag := range doc.Global.Flags {
+			globalFlagNames[flag.Name] = flag.Name
+			for _, alias := range flag.Aliases {
+				globalFlagNames[alias] = flag.Name
+			}
+		}
+	}
+
 	// Validate all commands recursively
 	if doc.Commands != nil {
-		if err := validateCommandTree(doc.Commands, definedConfigFiles); err != nil {
+		if err := validateCommandTree(doc.Commands, definedConfigFiles, globalFlagNames); err != nil {
 			return err
 		}
 	}
@@ -220,16 +259,16 @@ func runLogicalValidations(doc *spec.Document) error {
 }
 
 // validateCommandTree recursively validates a command and its subcommands
-func validateCommandTree(cmd *spec.CommandItem, definedConfigFiles map[string]bool) error {
+func validateCommandTree(cmd *spec.CommandItem, definedConfigFiles map[string]bool, globalFlagNames map[string]string) error {
 	// Validate this command
-	if err := validateCommand(cmd, definedConfigFiles); err != nil {
+	if err := validateCommand(cmd, definedConfigFiles, globalFlagNames); err != nil {
 		return err
 	}
 
 	// Validate all subcommands
 	if cmd.Commands != nil {
 		for _, subcmd := range cmd.Commands {
-			if err := validateCommandTree(subcmd, definedConfigFiles); err != nil {
+			if err := validateCommandTree(subcmd, definedConfigFiles, globalFlagNames); err != nil {
 				return err
 			}
 		}
@@ -239,7 +278,7 @@ func validateCommandTree(cmd *spec.CommandItem, definedConfigFiles map[string]bo
 }
 
 // validateCommand performs validations on a single command
-func validateCommand(cmd *spec.CommandItem, definedConfigFiles map[string]bool) error {
+func validateCommand(cmd *spec.CommandItem, definedConfigFiles map[string]bool, globalFlagNames map[string]string) error {
 	// Validate positional arguments ordering
 	if len(cmd.Args) > 0 {
 		if err := validateArgumentOrdering(cmd); err != nil {
@@ -254,7 +293,7 @@ func validateCommand(cmd *spec.CommandItem, definedConfigFiles map[string]bool) 
 		if err := validateFlagFileReferences(cmd, definedConfigFiles); err != nil {
 			return err
 		}
-		if err := validateFlagConstraints(cmd); err != nil {
+		if err := validateFlagConstraints(cmd, globalFlagNames); err != nil {
 			return err
 		}
 	}
@@ -301,8 +340,35 @@ func validateArgumentOrdering(cmd *spec.CommandItem) error {
 	return nil
 }
 
-// validateArgumentConstraints checks that minItems/maxItems are only used with variadic args
+// validateArgumentConstraints checks that minItems/maxItems are only used with variadic args and
+// that at most one positional argument is variadic and it is the last one. Passthrough arguments
+// (those after `--`) form a separate group and are exempt from the ordering rules.
 func validateArgumentConstraints(cmd *spec.CommandItem) error {
+	variadicIdx := -1
+	lastPositionalIdx := -1
+	for i, arg := range cmd.Args {
+		if arg.Passthrough {
+			continue
+		}
+		lastPositionalIdx = i
+		if !arg.Variadic {
+			continue
+		}
+		if variadicIdx >= 0 {
+			return &ValidationError{
+				Message: fmt.Sprintf("argument '%s' is variadic but '%s' is already variadic; only one variadic argument may be declared", arg.Name, cmd.Args[variadicIdx].Name),
+				Path:    fmt.Sprintf("command '%s', args[%d]", cmd.CommandLine, i),
+			}
+		}
+		variadicIdx = i
+	}
+	if variadicIdx >= 0 && variadicIdx != lastPositionalIdx {
+		return &ValidationError{
+			Message: fmt.Sprintf("variadic argument '%s' must be the last positional argument", cmd.Args[variadicIdx].Name),
+			Path:    fmt.Sprintf("command '%s', args[%d]", cmd.CommandLine, variadicIdx),
+		}
+	}
+
 	for i, arg := range cmd.Args {
 		// Check minItems/maxItems are only used with variadic
 		if (arg.MinItems > 0 || arg.MaxItems > 0) && !arg.Variadic {
@@ -355,12 +421,27 @@ func validateFileReferences(cmdLine, itemName, itemType string, index int, altSo
 	return nil
 }
 
-// validateFlagConstraints checks for duplicate flag names/aliases and minItems/maxItems constraints
-func validateFlagConstraints(cmd *spec.CommandItem) error {
-	// Check for duplicate flag names and aliases
+// validateFlagConstraints validates the flags of a command, including that none of them reuse a name
+// or alias reserved by a global flag (global flags are inherited by every command).
+func validateFlagConstraints(cmd *spec.CommandItem, globalFlagNames map[string]string) error {
+	return validateFlagList(cmd.Flags, func(i int) string {
+		return fmt.Sprintf("command '%s', flags[%d]", cmd.CommandLine, i)
+	}, globalFlagNames)
+}
+
+// validateFlagList checks one scope of flags (the global flags, or the flags of one command):
+//   - names and aliases are unique within the scope
+//   - nothing collides with a name or alias of a global flag (`globalFlagNames`, nil for the global
+//     scope itself), since global flags are available on every command
+//   - minItems/maxItems are only used with variadic flags, and minItems <= maxItems
+//   - type-specific rules, e.g.: count flags cannot be variadic or define choices
+//
+// location renders the error path prefix for the flag at the given index.
+func validateFlagList(flags []spec.FlagItem, location func(i int) string, globalFlagNames map[string]string) error {
+	// seen holds every name and alias in this scope; names and aliases share one namespace
 	seen := make(map[string]int)
 
-	for i, flag := range cmd.Flags {
+	for i, flag := range flags {
 		flagName := flag.Name
 		if flagName == "" {
 			continue
@@ -369,7 +450,13 @@ func validateFlagConstraints(cmd *spec.CommandItem) error {
 		if prevIdx, exists := seen[flagName]; exists {
 			return &ValidationError{
 				Message: fmt.Sprintf("duplicate flag name '%s' (also defined at index %d)", flagName, prevIdx),
-				Path:    fmt.Sprintf("command '%s', flags[%d]", cmd.CommandLine, i),
+				Path:    location(i),
+			}
+		}
+		if owner, exists := globalFlagNames[flagName]; exists {
+			return &ValidationError{
+				Message: fmt.Sprintf("flag name '%s' conflicts with global flag '%s'", flagName, owner),
+				Path:    location(i),
 			}
 		}
 		seen[flagName] = i
@@ -383,10 +470,24 @@ func validateFlagConstraints(cmd *spec.CommandItem) error {
 			if prevIdx, exists := seen[alias]; exists {
 				return &ValidationError{
 					Message: fmt.Sprintf("duplicate flag alias '%s' (already defined at index %d)", alias, prevIdx),
-					Path:    fmt.Sprintf("command '%s', flags[%d].aliases", cmd.CommandLine, i),
+					Path:    location(i) + ".aliases",
+				}
+			}
+			if owner, exists := globalFlagNames[alias]; exists {
+				return &ValidationError{
+					Message: fmt.Sprintf("flag alias '%s' conflicts with global flag '%s'", alias, owner),
+					Path:    location(i) + ".aliases",
 				}
 			}
 			seen[alias] = i
+		}
+
+		// Check type-specific rules (e.g.: count flags cannot be variadic or define choices)
+		if err := flag.Validate(); err != nil {
+			return &ValidationError{
+				Message: err.Error(),
+				Path:    location(i),
+			}
 		}
 
 		// Check minItems/maxItems are only used with variadic
@@ -399,7 +500,7 @@ func validateFlagConstraints(cmd *spec.CommandItem) error {
 			}
 			return &ValidationError{
 				Message: fmt.Sprintf("flag '%s' has %s but is not variadic", flagName, field),
-				Path:    fmt.Sprintf("command '%s', flags[%d]", cmd.CommandLine, i),
+				Path:    location(i),
 			}
 		}
 
@@ -407,7 +508,7 @@ func validateFlagConstraints(cmd *spec.CommandItem) error {
 		if flag.Variadic && flag.MinItems > 0 && flag.MaxItems > 0 && flag.MinItems > flag.MaxItems {
 			return &ValidationError{
 				Message: fmt.Sprintf("flag '%s' has minItems (%d) greater than maxItems (%d)", flagName, flag.MinItems, flag.MaxItems),
-				Path:    fmt.Sprintf("command '%s', flags[%d]", cmd.CommandLine, i),
+				Path:    location(i),
 			}
 		}
 	}

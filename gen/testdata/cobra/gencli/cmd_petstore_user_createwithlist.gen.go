@@ -16,7 +16,12 @@ func NewCmdPetstoreUserCreateWithList(a ActionsInterface) *cobra.Command {
 			if len(args) > 0 {
 				cmdArgs.PathToUsersBody = args[0]
 			}
-			return a.PetstoreUserCreateWithList(c.Context(), cmdArgs)
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstoreUserCreateWithList(ctx, cmdArgs)
 		},
 	}
 	command.SilenceErrors = true

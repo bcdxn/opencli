@@ -28,6 +28,11 @@ export async function run(
     .command(newPetstorePetCmd(actions))
     .command(newPetstoreStoreCmd(actions))
     .command(newPetstoreUserCmd(actions))
+    .option("verbose", {
+      describe: "increase output verbosity",
+      alias: ["v"],
+      type: "count",
+    })
     .demandCommand(1)
     .option("help", {
       alias: "h",

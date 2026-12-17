@@ -26,6 +26,9 @@ func NewCmdPetstoreUserUpdate(a ActionsInterface) *cli.Command {
 				Phone:      c.String("phone"),
 				UserStatus: c.Int64("userStatus"),
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstoreUserUpdate(ctx, cmdFlags)
 		},
 	}

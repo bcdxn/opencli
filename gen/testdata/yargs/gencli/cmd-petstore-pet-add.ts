@@ -5,6 +5,8 @@ import {
   PetstorePetAddArgs,
   PetstorePetAddFlags,
   PetstorePetAddStatus,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
@@ -15,6 +17,7 @@ interface petstorePetAddArgs {
   "photoUrls"?: string[] | undefined;
   "status"?: string;
   "tag"?: string[] | undefined;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -31,11 +34,11 @@ export function newPetstorePetAddCmd(
           type: "string",
         })
         .option("name", {
-          aliases: ["n"],
+          alias: ["n"],
           type: "string",
         })
         .option("photo-urls", {
-          aliases: ["p"],
+          alias: ["p"],
           type: "array",
           string: true,
         })
@@ -91,6 +94,9 @@ export function newPetstorePetAddCmd(
         status: argv.status as PetstorePetAddStatus,
         tag: argv.tag as string[],
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstorePetAdd(cmdArgs, cmdFlags);
     },
   };

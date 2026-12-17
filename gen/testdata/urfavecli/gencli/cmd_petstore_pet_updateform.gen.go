@@ -27,6 +27,9 @@ func NewCmdPetstorePetUpdateForm(a ActionsInterface) *cli.Command {
 					return a.UsageFunc(getSpecPetstorePetUpdateFormCmd())
 				})
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstorePetUpdateForm(ctx, cmdFlags)
 		},
 	}

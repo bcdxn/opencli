@@ -58,6 +58,14 @@ global:
   - name: version
     type: boolean
     summary: print the version of the CLI
+  - name: verbose
+    aliases:
+    - v
+    type: count
+    summary: increase output verbosity
+    description: |
+      Repeat the flag for more detail: `-v` prints progress, `-vv` adds request details and
+      `-vvv` adds full request and response bodies. Short flags may be combined (`-vvv`).
 commands:
   petstore {command} <arguments> [flags]:
     kind: group

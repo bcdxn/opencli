@@ -20,6 +20,9 @@ func NewCmdPetstorePetGet(a ActionsInterface) *cli.Command {
 			cmdFlags := PetstorePetGetFlags{
 				Id: c.Int64("id"),
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstorePetGet(ctx, cmdFlags)
 		},
 	}

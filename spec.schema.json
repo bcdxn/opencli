@@ -300,7 +300,7 @@
         },
         "type": {
           "description": "The type of the argument. Codegen tools MAY use this field to coerce argument types before passing them to the command handler implementations.",
-          "$ref": "#/$defs/Type"
+          "$ref": "#/$defs/ArgumentType"
         },
         "variadic": {
           "type": "boolean",
@@ -362,7 +362,27 @@
         "^x-": {}
       },
       "required": ["name"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "not": {
+              "properties": {
+                "variadic": {
+                  "const": true
+                }
+              },
+              "required": ["variadic"]
+            }
+          },
+          "then": {
+            "properties": {
+              "minItems": false,
+              "maxItems": false
+            }
+          }
+        }
+      ]
     },
     "FlagItemObject": {
       "type": "object",
@@ -374,14 +394,15 @@
         },
         "aliases": {
           "type": "array",
-          "description": "The single character short flag.",
+          "description": "Alternative names for the flag. Aliases are bare names without leading dashes. An alias of exactly one character is a short flag (e.g.: `v` is passed as `-v`); an alias of two or more characters is a long flag (e.g.: `verbose` is passed as `--verbose`). A flag may define any number of short and long aliases.",
           "items": {
-            "type": "string"
-          }
+            "$ref": "#/$defs/FlagAlias"
+          },
+          "uniqueItems": true
         },
         "type": {
-          "description": "The type of the flag. Codegen tools WILL use this field to coerce flag types before passing them to the command handler implementations.",
-          "$ref": "#/$defs/Type"
+          "description": "The type of the flag. Codegen tools WILL use this field to coerce flag types before passing them to the command handler implementations. The `count` type is only available for flags; see `FlagType`.",
+          "$ref": "#/$defs/FlagType"
         },
         "variadic": {
           "type": "boolean",
@@ -469,7 +490,49 @@
         "^x-": {}
       },
       "required": ["name", "type"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "count"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "variadic": {
+                "const": false
+              },
+              "minItems": false,
+              "maxItems": false,
+              "choices": false,
+              "default": false,
+              "alternativeSources": false
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "properties": {
+                "variadic": {
+                  "const": true
+                }
+              },
+              "required": ["variadic"]
+            }
+          },
+          "then": {
+            "properties": {
+              "minItems": false,
+              "maxItems": false
+            }
+          }
+        }
+      ]
     },
     "AlternativeSource": {
       "type": "object",
@@ -527,10 +590,20 @@
       "required": ["code", "status", "summary"],
       "additionalProperties": false
     },
-    "Type": {
+    "ArgumentType": {
       "type": "string",
       "description": "The types available to specify for arguments and flags.",
       "enum": ["string", "number", "integer", "boolean"],
+      "default": "string"
+    },
+    "FlagAlias": {
+      "type": "string",
+      "description": "A bare flag alias (no leading dashes). Must start with an ASCII letter, digit or underscore and may contain ASCII letters, digits, hyphens and underscores.",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]*$"
+    },
+    "FlagType": {
+      "description": "The types available to specify for flags. Includes every type in `ArgumentType` plus `count`. A `count` flag resolves to a non-negative integer (0 when the flag is absent). It is repeatable by nature: each occurrence increments the count by one, e.g. `-vvv` or `--verbose --verbose --verbose` both resolve to 3. Unlike `variadic` flags, which resolve to a list of values, a `count` flag resolves to a single integer. `count` flags cannot be set from alternativeSources.",
+      "enum": ["string", "number", "integer", "boolean", "count"],
       "default": "string"
     }
   }

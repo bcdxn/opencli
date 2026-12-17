@@ -5,6 +5,8 @@ import {
   PetstorePetUpdateArgs,
   PetstorePetUpdateFlags,
   PetstorePetUpdateStatus,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
@@ -15,6 +17,7 @@ interface petstorePetUpdateArgs {
   "status"?: string;
   "photoUrls"?: string[] | undefined;
   "tags"?: string[] | undefined;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -31,7 +34,7 @@ export function newPetstorePetUpdateCmd(
           type: "string",
         })
         .option("name", {
-          aliases: ["n"],
+          alias: ["n"],
           type: "string",
         })
         .option("status", {
@@ -39,7 +42,7 @@ export function newPetstorePetUpdateCmd(
           choices: ["available", "pending", "sold"],
         })
         .option("photo-urls", {
-          aliases: ["p"],
+          alias: ["p"],
           type: "array",
           string: true,
         })
@@ -90,6 +93,9 @@ export function newPetstorePetUpdateCmd(
         photoUrls: argv.photoUrls as string[],
         tags: argv.tags as string[],
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstorePetUpdate(cmdArgs, cmdFlags);
     },
   };
