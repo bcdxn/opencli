@@ -25,6 +25,9 @@ func NewCmdPetstorePetUploadImage(a ActionsInterface) *cli.Command {
 				Id:                 c.Int64("id"),
 				AdditionalMetadata: c.String("additionalMetadata"),
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstorePetUploadImage(ctx, cmdArgs, cmdFlags)
 		},
 	}

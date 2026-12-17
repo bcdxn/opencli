@@ -389,6 +389,11 @@ func isVariadicFlag(f cli.Flag) bool {
 
 // resolveFlagType maps a urfave/cli Flag to an OpenCLI type string.
 func resolveFlagType(f cli.Flag) string {
+	// urfave/cli has no count flag type; a BoolFlag with Config.Count set counts occurrences.
+	if bf, ok := f.(*cli.BoolFlag); ok && bf.Config.Count != nil {
+		return spec.TypeCount
+	}
+
 	// For slice/array flags, use SchemaItemsType to get the element type
 	if sf, ok := f.(interface{ SchemaItemsType() string }); ok && sf.SchemaItemsType() != "" {
 		return mapSchemaType(sf.SchemaItemsType())
@@ -448,6 +453,9 @@ func parseDefaultValue(f cli.Flag, val string) any {
 		if val == "true" {
 			return true
 		}
+		return nil
+	case spec.TypeCount:
+		// count flags always start at zero; the spec does not allow a default for them
 		return nil
 	}
 

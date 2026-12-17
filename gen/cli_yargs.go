@@ -108,6 +108,7 @@ type yargsFlagEntry struct {
 	Summary        string // flag summary (used for global option registration)
 	VariadicCoerce string // pre-rendered JS arrow coercing array elements for non-string variadics ("" otherwise)
 	AltSources     []spec.AlternativeSource
+	IsCount        bool // `count` flag: registered with yargs' native counting (`-vvv` => 3)
 }
 
 //go:embed templates/code/yargs
@@ -177,6 +178,7 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 				Default:        yargsDefaultVal(flag.Default),
 				Summary:        flag.Summary,
 				AltSources:     flag.AltSources,
+				IsCount:        flag.IsCount(),
 			})
 		}
 	}
@@ -440,6 +442,7 @@ func walkYargsCmdTree(
 			ExtraAliases:   extraAliases,
 			Default:        yargsDefaultVal(flag.Default),
 			AltSources:     flag.AltSources,
+			IsCount:        flag.IsCount(),
 		})
 	}
 

@@ -82,9 +82,11 @@ export function {{.FuncName}}(
 {{- range .YargsFlags}}
         .option({{tsString .RawName}}, {
 {{- if .ExtraAliases}}
-          aliases: [{{range $i, $a := .ExtraAliases}}{{if $i}}, {{end}}{{tsString $a}}{{end}}],
+          alias: [{{range $i, $a := .ExtraAliases}}{{if $i}}, {{end}}{{tsString $a}}{{end}}],
 {{- end}}
-{{- if .IsVariadic}}
+{{- if .IsCount}}
+          type: "count",
+{{- else if .IsVariadic}}
           type: "array",
           {{if .VariadicCoerce}}coerce: {{.VariadicCoerce}},{{else}}string: true,{{end}}
 {{- else}}

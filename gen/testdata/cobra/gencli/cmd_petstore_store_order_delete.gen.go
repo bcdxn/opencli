@@ -16,7 +16,12 @@ func NewCmdPetstoreStoreOrderDelete(a ActionsInterface) *cobra.Command {
 			if len(args) > 0 {
 				cmdArgs.Id = args[0]
 			}
-			return a.PetstoreStoreOrderDelete(c.Context(), cmdArgs)
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstoreStoreOrderDelete(ctx, cmdArgs)
 		},
 	}
 	command.SilenceErrors = true

@@ -64,6 +64,11 @@ test-generated-examples:
 	@cd ./examples/code/cobra/petstore && go mod tidy && GOWORK=off go test ./...
 	@cd ./examples/code/urfavecli/petstore && go mod tidy && GOWORK=off go test ./...
 
+# The yargs example is TypeScript, so it needs Node (and `make generate` first, like the Go examples).
+.PHONY: test-generated-examples-yargs
+test-generated-examples-yargs:
+	@cd ./examples/code/yargs/petstore && npm install && npm test
+
 version = $(shell git describe --tags HEAD)
 
 .PHONY: update-schema-version
@@ -80,6 +85,7 @@ test: gen-examples
 	@echo Running tests...
 	@go test ./...
 	@$(MAKE) test-generated-examples
+	@$(MAKE) test-generated-examples-yargs
 
 # Generate the ocli CLI using latest ocli CLI code and OCS yaml file
 .PHONY: gen-ocli

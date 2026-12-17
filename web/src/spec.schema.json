@@ -300,7 +300,7 @@
         },
         "type": {
           "description": "The type of the argument. Codegen tools MAY use this field to coerce argument types before passing them to the command handler implementations.",
-          "$ref": "#/$defs/Type"
+          "$ref": "#/$defs/ArgumentType"
         },
         "variadic": {
           "type": "boolean",

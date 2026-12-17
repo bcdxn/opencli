@@ -370,7 +370,7 @@ commands:
 }
 
 func TestValidateYAML_FlagAliasPattern(t *testing.T) {
-	valid := []string{`["v"]`, `["v", "V"]`, `["v", "verb", "loud-mode", "loud_mode"]`, `["1"]`, `["v2"]`}
+	valid := []string{`["v"]`, `["v", "V"]`, `["v", "verb", "loud-mode", "loud_mode"]`, `["1"]`, `["v2"]`, `["_v"]`}
 	for _, aliases := range valid {
 		if err := validate.ValidateYAML(flagAliasYAML(aliases)); err != nil {
 			t.Errorf("aliases %s should validate, got: %v", aliases, err)
@@ -383,7 +383,6 @@ func TestValidateYAML_FlagAliasPattern(t *testing.T) {
 		`[""]`,          // empty
 		`["v v"]`,       // whitespace
 		`["-"]`,         // dash only
-		`["_v"]`,        // leading underscore
 		`["é"]`,         // non-ASCII
 		`["v=1"]`,       // illegal character
 		`["v", "v"]`,    // duplicate

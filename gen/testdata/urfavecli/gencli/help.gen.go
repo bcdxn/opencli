@@ -419,6 +419,8 @@ func flagAliases(flag spec.FlagItem) string {
 
 func flagValueType(flag spec.FlagItem) string {
 	switch flag.Type {
+	case "count":
+		return "count"
 	case "integer":
 		return "int64"
 	case "number":

@@ -3,12 +3,15 @@ import yargs from "yargs";
 import { ActionsInterface } from "./actions";
 import {
   PetstorePetGetFlags,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstorePetGetArgs {
   "id": number;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -61,6 +64,9 @@ export function newPetstorePetGetCmd(
       const cmdFlags: PetstorePetGetFlags = {
         id: argv.id as number,
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstorePetGet(cmdFlags);
     },
   };

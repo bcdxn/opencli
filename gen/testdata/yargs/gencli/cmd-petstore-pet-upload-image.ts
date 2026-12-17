@@ -4,6 +4,8 @@ import { ActionsInterface } from "./actions";
 import {
   PetstorePetUploadImageArgs,
   PetstorePetUploadImageFlags,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
@@ -12,6 +14,7 @@ interface petstorePetUploadImageArgs {
   "path-to-file": string;
   "id": number;
   "additionalMetadata"?: string;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -76,6 +79,9 @@ export function newPetstorePetUploadImageCmd(
         id: argv.id as number,
         additionalMetadata: argv.additionalMetadata as string,
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstorePetUploadImage(cmdArgs, cmdFlags);
     },
   };

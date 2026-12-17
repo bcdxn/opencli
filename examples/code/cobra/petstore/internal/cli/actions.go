@@ -22,103 +22,121 @@ type Actions struct {
 	version string
 }
 
+// invoked reports that a command ran. It demonstrates the global, count-typed `--verbose` flag:
+// every repetition of -v (or --verbose) raises the verbosity the action observes.
+func (a Actions) invoked(ctx context.Context, command string) {
+	out := a.IOS.Out()
+	fmt.Fprintf(out, "%s invoked\n", command)
+
+	verbosity := gencli.GlobalFlagsFromContext(ctx).Verbose
+	if verbosity >= 1 {
+		fmt.Fprintf(out, "verbosity: %d\n", verbosity)
+	}
+	if verbosity >= 2 {
+		fmt.Fprintln(out, "request details enabled")
+	}
+	if verbosity >= 3 {
+		fmt.Fprintln(out, "request and response bodies enabled")
+	}
+}
+
 func (a Actions) PetstoreList(ctx context.Context, args gencli.PetstoreListArgs) error {
-	fmt.Println("petstore list invoked")
+	a.invoked(ctx, "petstore list")
 	return nil
 }
 
 func (a Actions) PetstorePetAdd(ctx context.Context, args gencli.PetstorePetAddArgs, flags gencli.PetstorePetAddFlags) error {
-	fmt.Println("petstore pet add invoked")
+	a.invoked(ctx, "petstore pet add")
 	return nil
 }
 
 func (a Actions) PetstorePetUpdate(ctx context.Context, args gencli.PetstorePetUpdateArgs, flags gencli.PetstorePetUpdateFlags) error {
-	fmt.Println("petstore pet update invoked")
+	a.invoked(ctx, "petstore pet update")
 	return nil
 }
 
 func (a Actions) PetstorePetFindByStatus(ctx context.Context, flags gencli.PetstorePetFindByStatusFlags) error {
-	fmt.Println("petstore pet find-by-status invoked")
+	a.invoked(ctx, "petstore pet find-by-status")
 	return nil
 }
 
 func (a Actions) PetstorePetFindByTags(ctx context.Context, flags gencli.PetstorePetFindByTagsFlags) error {
-	fmt.Println("petstore pet find-by-tags invoked")
+	a.invoked(ctx, "petstore pet find-by-tags")
 	return nil
 }
 
 func (a Actions) PetstorePetGet(ctx context.Context, flags gencli.PetstorePetGetFlags) error {
-	fmt.Println("petstore pet get invoked")
+	a.invoked(ctx, "petstore pet get")
 	return nil
 }
 
 func (a Actions) PetstorePetUpdateForm(ctx context.Context, flags gencli.PetstorePetUpdateFormFlags) error {
-	fmt.Println("petstore pet update-form invoked")
+	a.invoked(ctx, "petstore pet update-form")
 	return nil
 }
 
 func (a Actions) PetstorePetDelete(ctx context.Context, flags gencli.PetstorePetDeleteFlags) error {
-	fmt.Println("petstore pet delete invoked")
+	a.invoked(ctx, "petstore pet delete")
 	return nil
 }
 
 func (a Actions) PetstorePetUploadImage(ctx context.Context, args gencli.PetstorePetUploadImageArgs, flags gencli.PetstorePetUploadImageFlags) error {
-	fmt.Println("petstore pet upload-image invoked")
+	a.invoked(ctx, "petstore pet upload-image")
 	return nil
 }
 
 func (a Actions) PetstoreStoreInventory(ctx context.Context) error {
-	fmt.Println("petstore store inventory invoked")
+	a.invoked(ctx, "petstore store inventory")
 	return nil
 }
 
 func (a Actions) PetstoreStoreOrderPlace(ctx context.Context, args gencli.PetstoreStoreOrderPlaceArgs, flags gencli.PetstoreStoreOrderPlaceFlags) error {
-	fmt.Println("petstore store order place invoked")
+	a.invoked(ctx, "petstore store order place")
 	return nil
 }
 
 func (a Actions) PetstoreStoreOrderGet(ctx context.Context, flags gencli.PetstoreStoreOrderGetFlags) error {
-	fmt.Println("petstore store order get invoked")
+	a.invoked(ctx, "petstore store order get")
 	return nil
 }
 
 func (a Actions) PetstoreStoreOrderDelete(ctx context.Context, args gencli.PetstoreStoreOrderDeleteArgs) error {
-	fmt.Println("petstore store order delete invoked")
+	a.invoked(ctx, "petstore store order delete")
 	return nil
 }
 
 func (a Actions) PetstoreUserCreate(ctx context.Context, args gencli.PetstoreUserCreateArgs, flags gencli.PetstoreUserCreateFlags) error {
-	fmt.Println("petstore user create invoked")
+	a.invoked(ctx, "petstore user create")
 	return nil
 }
 
 func (a Actions) PetstoreUserCreateWithList(ctx context.Context, args gencli.PetstoreUserCreateWithListArgs) error {
-	fmt.Println("petstore user create-with-list invoked")
+	a.invoked(ctx, "petstore user create-with-list")
 	return nil
 }
 
 func (a Actions) PetstoreUserLogin(ctx context.Context, flags gencli.PetstoreUserLoginFlags) error {
-	fmt.Println("petstore user login invoked")
+	a.invoked(ctx, "petstore user login")
 	return nil
 }
 
 func (a Actions) PetstoreUserLogout(ctx context.Context) error {
-	fmt.Println("petstore user logout invoked")
+	a.invoked(ctx, "petstore user logout")
 	return nil
 }
 
 func (a Actions) PetstoreUserGet(ctx context.Context, flags gencli.PetstoreUserGetFlags) error {
-	fmt.Println("petstore user get invoked")
+	a.invoked(ctx, "petstore user get")
 	return nil
 }
 
 func (a Actions) PetstoreUserUpdate(ctx context.Context, flags gencli.PetstoreUserUpdateFlags) error {
-	fmt.Println("petstore user update invoked")
+	a.invoked(ctx, "petstore user update")
 	return nil
 }
 
 func (a Actions) PetstoreUserDelete(ctx context.Context, flags gencli.PetstoreUserDeleteFlags) error {
-	fmt.Println("petstore user delete invoked")
+	a.invoked(ctx, "petstore user delete")
 	return nil
 }
 

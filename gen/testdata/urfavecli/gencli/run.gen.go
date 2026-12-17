@@ -6,10 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"os"
+
+	"github.com/urfave/cli/v3"
 )
+
+var globalFlagVerboseCount int // global count flag --verbose, written by the flag's Config.Count
 
 // Run executes the root urfave command and returns an exit code.
 func Run(ctx context.Context, actions ActionsInterface) int {
+	globalFlagVerboseCount = 0 // counting flags only ever increment; start from zero on every run
 	// Load config file from disk (JSON/YAML/TOML) for $FILE alternative sources
 	loadConfig()
 
@@ -17,6 +22,13 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 	rootCmd := NewCmdPetstore(actions)
 	// Add version for `--version` flag
 	rootCmd.Version = actions.Version()
+	// Global Flags
+	rootCmd.Flags = append(rootCmd.Flags, &cli.BoolFlag{
+		Name:    "verbose",
+		Aliases: []string{"v"},
+		Config:  cli.BoolConfig{Count: &globalFlagVerboseCount},
+		Usage:   "increase output verbosity",
+	})
 
 	// Run the CLI
 	if err := rootCmd.Run(ctx, os.Args); err != nil {

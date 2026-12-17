@@ -18,7 +18,12 @@ func NewCmdPetstorePetDelete(a ActionsInterface) *cobra.Command {
 				Id:     flagId,
 				ApiKey: flagApiKey,
 			}
-			return a.PetstorePetDelete(c.Context(), cmdFlags)
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstorePetDelete(ctx, cmdFlags)
 		},
 	}
 	command.SilenceErrors = true

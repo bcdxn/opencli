@@ -30,6 +30,9 @@ func NewCmdPetstoreUserCreate(a ActionsInterface) *cli.Command {
 				Phone:     c.String("phone"),
 				Status:    c.Int64("status"),
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstoreUserCreate(ctx, cmdArgs, cmdFlags)
 		},
 	}

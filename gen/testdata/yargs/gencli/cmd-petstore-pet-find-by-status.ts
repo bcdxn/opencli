@@ -4,12 +4,15 @@ import { ActionsInterface } from "./actions";
 import {
   PetstorePetFindByStatusFlags,
   PetstorePetFindByStatusStatus,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstorePetFindByStatusArgs {
   "status": string;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -63,6 +66,9 @@ export function newPetstorePetFindByStatusCmd(
       const cmdFlags: PetstorePetFindByStatusFlags = {
         status: argv.status as PetstorePetFindByStatusStatus,
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstorePetFindByStatus(cmdFlags);
     },
   };

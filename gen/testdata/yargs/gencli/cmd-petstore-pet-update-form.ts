@@ -4,6 +4,8 @@ import { ActionsInterface } from "./actions";
 import {
   PetstorePetUpdateFormFlags,
   PetstorePetUpdateFormStatus,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
@@ -12,6 +14,7 @@ interface petstorePetUpdateFormArgs {
   "id": number;
   "name"?: string;
   "status"?: string;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -73,6 +76,9 @@ export function newPetstorePetUpdateFormCmd(
         name: argv.name as string,
         status: argv.status as PetstorePetUpdateFormStatus,
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstorePetUpdateForm(cmdFlags);
     },
   };

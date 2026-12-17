@@ -28,7 +28,12 @@ func NewCmdPetstoreUserUpdate(a ActionsInterface) *cobra.Command {
 				Phone:      flagPhone,
 				UserStatus: flagUserStatus,
 			}
-			return a.PetstoreUserUpdate(c.Context(), cmdFlags)
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstoreUserUpdate(ctx, cmdFlags)
 		},
 	}
 	command.SilenceErrors = true

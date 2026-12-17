@@ -31,7 +31,12 @@ func NewCmdPetstoreStoreOrderPlace(a ActionsInterface) *cobra.Command {
 					return a.UsageFunc(getSpecPetstoreStoreOrderPlaceCmd())
 				})
 			}
-			return a.PetstoreStoreOrderPlace(c.Context(), cmdArgs, cmdFlags)
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstoreStoreOrderPlace(ctx, cmdArgs, cmdFlags)
 		},
 	}
 	command.SilenceErrors = true

@@ -3,12 +3,15 @@ import yargs from "yargs";
 import { ActionsInterface } from "./actions";
 import {
   PetstoreUserGetFlags,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreUserGetArgs {
   "username": string;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -61,6 +64,9 @@ export function newPetstoreUserGetCmd(
       const cmdFlags: PetstoreUserGetFlags = {
         username: argv.username as string,
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstoreUserGet(cmdFlags);
     },
   };

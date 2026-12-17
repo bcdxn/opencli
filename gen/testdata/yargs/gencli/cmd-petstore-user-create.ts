@@ -4,6 +4,8 @@ import { ActionsInterface } from "./actions";
 import {
   PetstoreUserCreateArgs,
   PetstoreUserCreateFlags,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
@@ -17,6 +19,7 @@ interface petstoreUserCreateArgs {
   "password"?: string;
   "phone"?: string;
   "status"?: number;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -99,6 +102,9 @@ export function newPetstoreUserCreateCmd(
         phone: argv.phone as string,
         status: argv.status as number,
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstoreUserCreate(cmdArgs, cmdFlags);
     },
   };

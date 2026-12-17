@@ -16,7 +16,12 @@ func NewCmdPetstoreUserDelete(a ActionsInterface) *cobra.Command {
 			cmdFlags := PetstoreUserDeleteFlags{
 				Username: flagUsername,
 			}
-			return a.PetstoreUserDelete(c.Context(), cmdFlags)
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstoreUserDelete(ctx, cmdFlags)
 		},
 	}
 	command.SilenceErrors = true

@@ -17,6 +17,7 @@ func NewCmdPetstore(a ActionsInterface) *cli.Command {
 			specCommandMetadataKey:  getSpecPetstoreCmd(),
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
+		UseShortOptionHandling: true,
 		Action: func(ctx context.Context, c *cli.Command) error {
 			return BadUserInput("subcommand is required", func() error {
 				return a.UsageFunc(getSpecPetstoreCmd())

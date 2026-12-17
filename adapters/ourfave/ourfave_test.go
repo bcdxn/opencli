@@ -437,3 +437,40 @@ func TestGenerateDocument_NonLocalRootFlagNoDuplication(t *testing.T) {
 		}
 	}
 }
+
+func TestGenerateDocument_CountFlag(t *testing.T) {
+	var count int
+	cmd := &cli.Command{
+		Name: "test",
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			return nil
+		},
+		Flags: []cli.Flag{
+			&cli.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Local: true, Config: cli.BoolConfig{Count: &count}},
+			&cli.BoolFlag{Name: "plain", Local: true},
+		},
+	}
+
+	doc := GenerateDocument(cmd)
+	flags := map[string]spec.FlagItem{}
+	for _, f := range doc.Commands.Flags {
+		flags[f.Name] = f
+	}
+
+	verbose, ok := flags["verbose"]
+	if !ok {
+		t.Fatal("missing 'verbose' flag")
+	}
+	if verbose.Type != spec.TypeCount {
+		t.Errorf("expected type %q, got %q", spec.TypeCount, verbose.Type)
+	}
+	if verbose.Default != nil {
+		t.Errorf("count flags must not carry a default, got %v", verbose.Default)
+	}
+	if err := verbose.Validate(); err != nil {
+		t.Errorf("generated count flag must satisfy the spec rules: %v", err)
+	}
+	if flags["plain"].Type != "boolean" {
+		t.Errorf("a plain BoolFlag must stay boolean, got %q", flags["plain"].Type)
+	}
+}

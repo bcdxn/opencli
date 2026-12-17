@@ -12,7 +12,12 @@ func NewCmdPetstoreUserLogout(a ActionsInterface) *cobra.Command {
 		Short: "Log out the current user",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
-			return a.PetstoreUserLogout(c.Context())
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstoreUserLogout(ctx)
 		},
 	}
 	command.SilenceErrors = true

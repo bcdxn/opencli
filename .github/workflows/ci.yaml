@@ -50,6 +50,9 @@ jobs:
           cache: npm
           cache-dependency-path: ./web/package-lock.json
 
+      - name: Test generated yargs example
+        run: make test-generated-examples-yargs
+
       - name: Build
         run: make build-ui
 

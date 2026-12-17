@@ -5,6 +5,8 @@ import {
   PetstoreStoreOrderPlaceArgs,
   PetstoreStoreOrderPlaceFlags,
   PetstoreStoreOrderPlaceStatus,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
@@ -15,6 +17,7 @@ interface petstoreStoreOrderPlaceArgs {
   "quantity"?: number;
   "status"?: string;
   "complete"?: boolean;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -86,6 +89,9 @@ export function newPetstoreStoreOrderPlaceCmd(
         status: argv.status as PetstoreStoreOrderPlaceStatus,
         complete: argv.complete as boolean,
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstoreStoreOrderPlace(cmdArgs, cmdFlags);
     },
   };

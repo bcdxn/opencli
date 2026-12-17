@@ -20,6 +20,9 @@ func NewCmdPetstorePetFindByTags(a ActionsInterface) *cli.Command {
 			cmdFlags := PetstorePetFindByTagsFlags{
 				Tags: c.StringSlice("tags"),
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstorePetFindByTags(ctx, cmdFlags)
 		},
 	}

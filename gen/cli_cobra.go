@@ -96,6 +96,8 @@ type cobraFlagEntry struct {
 	Shorthand    string   // first single-char alias, or empty string
 	ExtraAliases []string // aliases not used as shorthand; mapped via SetNormalizeFunc
 	AltSources   []spec.AlternativeSource
+	// IsCount is true for `count` flags, which pflag binds with CountVarP (no default argument).
+	IsCount bool
 }
 
 //go:embed templates/code/cobra
@@ -165,6 +167,7 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 				Shorthand:    shorthand,
 				ExtraAliases: extraAliases,
 				AltSources:   flag.AltSources,
+				IsCount:      flag.IsCount(),
 			})
 		}
 	}
@@ -380,6 +383,7 @@ func walkCmdTree(
 			Shorthand:    shorthand,
 			ExtraAliases: extraAliases,
 			AltSources:   flag.AltSources,
+			IsCount:      flag.IsCount(),
 		})
 	}
 
@@ -534,6 +538,8 @@ func cobraBindFn(t string, variadic bool) string {
 		return "Int64VarP"
 	case "boolean":
 		return "BoolVarP"
+	case "count":
+		return "CountVarP"
 	case "number":
 		return "Float64VarP"
 	default:
@@ -594,7 +600,7 @@ func cobraDefaultVal(val any, t string, variadic bool) string {
 	}
 
 	switch t {
-	case "integer":
+	case "integer", "count":
 		return "0"
 	case "boolean":
 		return "false"

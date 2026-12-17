@@ -61,6 +61,13 @@
         "name": "version",
         "summary": "print the version of the CLI",
         "type": "boolean"
+      },
+      {
+        "name": "verbose",
+        "aliases": ["v"],
+        "summary": "increase output verbosity",
+        "description": "Repeat the flag for more detail: `-v` prints progress, `-vv` adds request details and\n`-vvv` adds full request and response bodies. Short flags may be combined (`-vvv`).\n",
+        "type": "count"
       }
     ]
   },

@@ -21,6 +21,9 @@ func NewCmdPetstoreUserCreateWithList(a ActionsInterface) *cli.Command {
 			if len(c.Args().Slice()) > 0 {
 				cmdArgs.PathToUsersBody = c.Args().Slice()[0]
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstoreUserCreateWithList(ctx, cmdArgs)
 		},
 	}

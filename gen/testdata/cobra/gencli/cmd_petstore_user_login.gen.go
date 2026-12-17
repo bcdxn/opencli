@@ -18,7 +18,12 @@ func NewCmdPetstoreUserLogin(a ActionsInterface) *cobra.Command {
 				Username: resolveStringFlag(c.Flags(), "username", []AltSource{{Type: "$ENV", Property: "PETSTORE_USER"}, {Type: "$FILE", Property: "$.auth.user"}}),
 				Password: resolveStringFlag(c.Flags(), "password", []AltSource{{Type: "$ENV", Property: "PETSTORE_PASS"}, {Type: "$FILE", Property: "$.auth.pass"}}),
 			}
-			return a.PetstoreUserLogin(c.Context(), cmdFlags)
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstoreUserLogin(ctx, cmdFlags)
 		},
 	}
 	command.SilenceErrors = true

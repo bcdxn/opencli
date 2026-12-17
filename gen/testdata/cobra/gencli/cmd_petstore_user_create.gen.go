@@ -32,7 +32,12 @@ func NewCmdPetstoreUserCreate(a ActionsInterface) *cobra.Command {
 				Phone:     flagPhone,
 				Status:    flagStatus,
 			}
-			return a.PetstoreUserCreate(c.Context(), cmdArgs, cmdFlags)
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstoreUserCreate(ctx, cmdArgs, cmdFlags)
 		},
 	}
 	command.SilenceErrors = true

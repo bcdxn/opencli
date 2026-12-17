@@ -33,6 +33,16 @@ type urfaveCliAllCommandsTmplData struct {
 	HasFileAltSource bool
 }
 
+// hasCountFlag reports whether any of the flags is a count flag.
+func hasCountFlag(flags []urfaveCliFlagEntry) bool {
+	for _, f := range flags {
+		if f.IsCount {
+			return true
+		}
+	}
+	return false
+}
+
 // urfaveCliCommandFileTmplData is the template data passed to command.tmpl.
 // All generated urfave files belong to package gencli, so no cross-package imports are needed.
 type urfaveCliCommandFileTmplData struct {
@@ -42,6 +52,9 @@ type urfaveCliCommandFileTmplData struct {
 	UrfaveArgs   []urfaveCliArgEntry
 	UrfaveFlags  []urfaveCliFlagEntry
 	GlobalFlags  []urfaveCliFlagEntry // non-help/version global flags, shared by all leaf commands
+	// UseShortOptionHandling is set on the root command when any flag is a count flag. urfave/cli only
+	// splits clustered short flags such as `-vvv` when the root command opts in.
+	UseShortOptionHandling bool
 }
 
 // urfaveCliArgEntry describes how to bind a positional argument in an urfave command.
@@ -66,6 +79,10 @@ type urfaveCliFlagEntry struct {
 	Aliases    []string // all aliases (urfave uses Aliases []string, not separate shorthand)
 	Accessor   string   // e.g. "String", "Int64", "Bool", "Float64", "StringSlice", etc.
 	AltSources []spec.AlternativeSource
+	// IsCount is true for `count` flags. urfave/cli has no count flag type; a BoolFlag with
+	// Config.Count increments the variable named by CountVar on every occurrence (`-vvv`).
+	IsCount  bool
+	CountVar string // Go variable the count is written to; package-level for global flags
 }
 
 //go:embed templates/code/urfavecli
@@ -133,6 +150,8 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 				Aliases:    flag.Aliases,
 				Accessor:   urfaveCliAccessor(flag.Type, flag.Variadic),
 				AltSources: flag.AltSources,
+				IsCount:    flag.IsCount(),
+				CountVar:   "globalFlag" + toPascalCase(flag.Name) + "Count",
 			})
 		}
 	}
@@ -141,11 +160,14 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 	// gencli/config.gen.go (and call loadConfig from run.tmpl). A $FILE source
 	// additionally requires the generated config code to import a JSONPath library.
 	hasAltSources, hasFileAltSource := scanUrfaveCliAltSources(globalFlags)
+	anyCountFlag := hasCountFlag(globalFlags)
 	for i := range cmdFiles {
 		cmdHasAlt, cmdHasFile := scanUrfaveCliAltSources(cmdFiles[i].UrfaveFlags)
 		hasAltSources = hasAltSources || cmdHasAlt
 		hasFileAltSource = hasFileAltSource || cmdHasFile
+		anyCountFlag = anyCountFlag || hasCountFlag(cmdFiles[i].UrfaveFlags)
 	}
+	cmdFiles[0].UseShortOptionHandling = anyCountFlag
 
 	allCmdsData := urfaveCliAllCommandsTmplData{
 		ModuleVersion:    opts.ModuleVersion,
@@ -354,6 +376,8 @@ func walkUrfaveCliCmdTree(
 			Aliases:    flag.Aliases,
 			Accessor:   urfaveCliAccessor(flag.Type, flag.Variadic),
 			AltSources: flag.AltSources,
+			IsCount:    flag.IsCount(),
+			CountVar:   "flag" + toPascalCase(flag.Name) + "Count",
 		})
 	}
 
@@ -432,6 +456,10 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 			return false
 		},
 		"resolveFlagValue": func(f urfaveCliFlagEntry) string {
+			// Count flags are written to a variable by the flag's Config.Count.
+			if f.IsCount {
+				return f.CountVar
+			}
 			// No alternative sources — read the value straight from the CLI.
 			if len(f.AltSources) == 0 {
 				if f.TypeName != "" {
@@ -488,7 +516,7 @@ func urfaveCliFlagStruct(t string, variadic bool) string {
 	switch t {
 	case "integer":
 		return "cli.Int64Flag"
-	case "boolean":
+	case "boolean", "count":
 		return "cli.BoolFlag"
 	case "number":
 		return "cli.Float64Flag"
@@ -514,7 +542,7 @@ func urfaveCliAccessor(t string, variadic bool) string {
 	switch t {
 	case "integer":
 		return "Int64"
-	case "boolean":
+	case "boolean", "count":
 		return "Bool"
 	case "number":
 		return "Float64"

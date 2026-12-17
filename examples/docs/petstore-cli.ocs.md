@@ -75,6 +75,15 @@ print the version of the CLI
 
 `boolean`
 
+##### `--verbose`
+
+increase output verbosity
+
+Repeat the flag for more detail: `-v` prints progress, `-vv` adds request details and
+`-vvv` adds full request and response bodies. Short flags may be combined (`-vvv`).
+
+`count`
+
 ---
 
 ## Commands
