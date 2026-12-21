@@ -91,7 +91,7 @@ type CommandItem struct {
 
 type ArgumentItem struct {
 	Name        string   `json:"name" yaml:"name"`
-	Type        string   `json:"type,omitempty" yaml:"type,omitempty"` // `count` is not a valid argument type
+	Type        string   `json:"type,omitempty" yaml:"type,omitempty"`
 	Variadic    bool     `json:"variadic,omitempty" yaml:"variadic,omitempty"`
 	MinItems    int      `json:"minItems,omitempty" yaml:"minItems,omitempty"`
 	MaxItems    int      `json:"maxItems,omitempty" yaml:"maxItems,omitempty"`
