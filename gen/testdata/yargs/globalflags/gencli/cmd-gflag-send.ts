@@ -110,7 +110,7 @@ function getGflagSendCmdHelpData(): CommandPrintData {
       { name: "recipient", summary: "who to send to", isRequired: false },
     ],
     flags: [
-      { name: "count", summary: "how many times to send", aliases: [] },
+      { name: "count", summary: "how many times to send", aliases: [], type: Number },
     ],
   };
 }

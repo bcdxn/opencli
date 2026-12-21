@@ -5,7 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-{{- if hasExtraAliases .GlobalFlags}}
+{{- if or (hasExtraAliases .GlobalFlags) .HasShortAliases}}
 	"github.com/spf13/pflag"
 {{- end}}
 )
@@ -30,6 +30,12 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 	rootCmd.PersistentFlags().{{.CobraBindFn}}(&{{.VarName}}, {{goString .FlagName}}, {{goString .Shorthand}}, {{goString .Summary}})
 {{- else}}
 	rootCmd.PersistentFlags().{{.CobraBindFn}}(&{{.VarName}}, {{goString .FlagName}}, {{goString .Shorthand}}, {{.Default}}, {{goString .Summary}})
+{{- end}}
+{{- end}}
+{{- range .GlobalFlags}}
+{{- $flagName := .FlagName}}
+{{- range .ExtraShorts}}
+	bindShortAlias(rootCmd.PersistentFlags(), {{goString $flagName}}, {{goString .}})
 {{- end}}
 {{- end}}
 {{- if hasExtraAliases .GlobalFlags}}
@@ -61,3 +67,31 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 
 	return ExitCodeOK
 }
+{{- if .HasShortAliases}}
+
+// shortAliasValue lets an additional shorthand share the value of the flag it aliases. pflag
+// supports a single shorthand per flag, so each further single-character alias is registered as a
+// hidden flag that writes through to the original. Setting it also marks the original flag as
+// changed so that "was this flag provided" checks (e.g.: alternative-source resolution) hold.
+type shortAliasValue struct {
+	pflag.Value
+	target *pflag.Flag
+}
+
+func (v *shortAliasValue) Set(s string) error {
+	if err := v.Value.Set(s); err != nil {
+		return err
+	}
+	v.target.Changed = true
+	return nil
+}
+
+// bindShortAlias registers `-{short}` as an additional shorthand for the flag named `name`.
+func bindShortAlias(fs *pflag.FlagSet, name, short string) {
+	target := fs.Lookup(name)
+	fs.VarPF(&shortAliasValue{Value: target.Value, target: target}, short, short, target.Usage)
+	alias := fs.Lookup(short)
+	alias.NoOptDefVal = target.NoOptDefVal
+	alias.Hidden = true
+}
+{{- end}}

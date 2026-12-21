@@ -428,7 +428,7 @@ func walkYargsCmdTree(
 			}
 			extraAliases = append(extraAliases, a)
 		}
-		specFlags = append(specFlags, specFlagEntry{Name: flag.Name, Summary: flag.Summary, Aliases: extraAliases})
+		specFlags = append(specFlags, specFlagEntry{Name: flag.Name, Summary: flag.Summary, Aliases: extraAliases, Type: flag.Type, Variadic: flag.Variadic})
 		yargsFlags = append(yargsFlags, yargsFlagEntry{
 			FieldName:      toCamelCase(flag.Name),
 			RawName:        flag.Name,
@@ -501,8 +501,24 @@ func renderYargsTemplate(tmplPath string, funcMap template.FuncMap, data any) ([
 	return buf.Bytes(), nil
 }
 
+// yargsHelpType returns the JS constructor name (String, Number or Boolean) describing a flag's
+// value in generated help. Count flags are rendered like booleans: they take no value.
+func yargsHelpType(t string) string {
+	switch t {
+	case "boolean", "count":
+		return "Boolean"
+	case "integer", "number":
+		return "Number"
+	default:
+		return "String"
+	}
+}
+
 func yargsTemplateFuncMap() template.FuncMap {
 	return template.FuncMap{
+		// tsHelpType maps a spec flag type to the JS constructor command-line-usage uses to decide
+		// how to label a flag in help. Boolean (and count) flags take no value, so they get no label.
+		"tsHelpType": yargsHelpType,
 		"tsString": func(s string) string {
 			return fmt.Sprintf("%q", s)
 		},

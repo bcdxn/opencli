@@ -106,8 +106,8 @@ function getPetstorePetUploadImageCmdHelpData(): CommandPrintData {
       { name: "path-to-file", summary: "The path to the file to upload", isRequired: false },
     ],
     flags: [
-      { name: "id", summary: "The ID of the pet", aliases: [] },
-      { name: "additionalMetadata", summary: "Additional metadata to store with the uploaded image", aliases: [] },
+      { name: "id", summary: "The ID of the pet", aliases: [], type: Number },
+      { name: "additionalMetadata", summary: "Additional metadata to store with the uploaded image", aliases: [], type: String },
     ],
   };
 }

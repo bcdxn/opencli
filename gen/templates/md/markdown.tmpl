@@ -90,7 +90,7 @@ _{{.Doc.Info.Summary}}_
 ## Global Flags
 {{- range .Doc.Global.Flags}}
 
-##### `--{{.Name}}`
+##### `--{{.Name}}`{{- if .Aliases}}, {{range $i, $a := .Aliases}}{{if $i}}, {{end}}`{{if isShortAlias $a}}-{{else}}--{{end}}{{$a}}`{{end}}{{- end}}
 {{- if .Summary}}
 
 {{.Summary}}{{end}}
@@ -174,7 +174,7 @@ _{{.Doc.Info.Summary}}_
 #### Flags
 {{- range .Flags}}{{if not .Hidden}}
 
-##### `--{{.Name}}`
+##### `--{{.Name}}`{{- if .Aliases}}, {{range $i, $a := .Aliases}}{{if $i}}, {{end}}`{{if isShortAlias $a}}-{{else}}--{{end}}{{$a}}`{{end}} {{- end}}
 {{- if .Summary}}
 
 {{.Summary}}{{end}}

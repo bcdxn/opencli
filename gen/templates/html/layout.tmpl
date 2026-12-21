@@ -11,6 +11,9 @@
       {{- if .Doc.Global.ExitCodes}}
       {{template "sectionExitCodes" .}}
       {{- end}}
+      {{- if .Doc.Global.Flags}}
+      {{template "sectionGlobalFlags" .}}
+      {{- end}}
     {{- end}}
     {{- if and .Doc.Commands .Doc.Commands.Commands}}
     {{- range .Doc.Commands.Commands}}{{template "commandSection" .}}{{end}}

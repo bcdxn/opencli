@@ -77,52 +77,7 @@
 <div class="ocli-params">
   <div class="ocli-params__heading">Flags</div>
   {{- range .Flags}}{{if not .Hidden}}
-  <div class="ocli-param" id="{{slugify $.CommandLine}}-flag-{{slugify .Name}}">
-    <div class="ocli-param__header">
-      <div class="ocli-param__anchor"><button class="ocli-deeplink-btn" type="button" data-href="#{{slugify $.CommandLine}}-flag-{{slugify .Name}}" aria-label="Copy link"><svg class="ocli-deeplink-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button><code class="ocli-param__name">--{{.Name}}</code>
-      {{- if .Aliases}}
-      {{- range .Aliases}}<code class="ocli-param__name">-{{.}}</code>{{end}}
-      {{- end}}</div>
-    </div>
-    <div class="ocli-badges">
-      <span class="ocli-badge ocli-badge--default">{{.Type}}</span>
-      {{- if .Choices}}<span class="ocli-badge ocli-badge--default">enum</span>{{end}}
-      {{- if .Required}}<span class="ocli-badge ocli-badge--required">required</span>{{end}}
-      {{- if .Variadic}}<span class="ocli-badge ocli-badge--default">variadic</span>{{end}}
-      {{- if .Default}}<span class="ocli-badge ocli-badge--default">default: {{.Default}}</span>{{end}}
-    </div>
-    {{- if .Summary}}<p class="ocli-param__summary">{{mdToHTML .Summary}}</p>{{end}}
-    {{- if .Description}}<div class="ocli-param__desc ocli-md">{{mdToHTML .Description}}</div>{{end}}
-    {{- if .Choices}}
-    <div class="ocli-choices">
-      <div class="ocli-choices__label">Accepted values</div>
-      <ul class="ocli-choices__list">
-        {{- range .Choices}}
-        <li class="ocli-choices__item">
-          <code>{{.Value}}</code>
-          {{- if .Description}}<span class="ocli-choices__item-desc">{{mdToHTML .Description}}</span>{{end}}
-        </li>
-        {{- end}}
-      </ul>
-    </div>
-    {{- end}}
-    {{- if .AltSources}}
-    <div class="ocli-alt-sources">
-      <div class="ocli-alt-sources__label">Alternative sources</div>
-      <ul class="ocli-alt-sources__list">
-        {{- range .AltSources}}
-        <li class="ocli-alt-sources__item">
-          {{- if eq .Type "$ENV"}}
-          <code>env: ${{.Property}}</code>
-          {{- else}}
-          <code>file: {{.Property}}</code>
-          {{- end}}
-        </li>
-        {{- end}}
-      </ul>
-    </div>
-    {{- end}}
-  </div>
+  {{template "flagParam" (flagParam . (printf "%s-flag-%s" (slugify $.CommandLine) (slugify .Name)))}}
   {{- end}}{{end}}
 </div>
 {{- end}}

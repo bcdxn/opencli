@@ -63,7 +63,7 @@ go install github.com/bcdxn/petstore/cmd/cli@latest
 
 ## Global Flags
 
-##### `--help`
+##### `--help`, `-h`
 
 contextual help
 
@@ -75,7 +75,7 @@ print the version of the CLI
 
 `boolean`
 
-##### `--verbose`
+##### `--verbose`, `-v`
 
 increase output verbosity
 
@@ -136,13 +136,13 @@ can use this option instead of passing individual flags.
 
 #### Flags
 
-##### `--name`
+##### `--name`, `-n`
 
 The name of the pet
 
 `string`
 
-##### `--photo-urls`
+##### `--photo-urls`, `-p`
 
 A list of photo URLs to display for the pet
 
@@ -209,7 +209,7 @@ The path to a JSON file containing the updated pet payload
 
 #### Flags
 
-##### `--name`
+##### `--name`, `-n`
 
 The updated name of the pet
 
@@ -227,7 +227,7 @@ The updated pet status
 - `pending`
 - `sold`
 
-##### `--photo-urls`
+##### `--photo-urls`, `-p`
 
 A list of photo URLs to display for the pet
 

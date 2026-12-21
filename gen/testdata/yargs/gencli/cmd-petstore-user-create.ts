@@ -129,13 +129,13 @@ function getPetstoreUserCreateCmdHelpData(): CommandPrintData {
       { name: "path-to-user-body", summary: "The path to a JSON file containing the user payload", isRequired: false },
     ],
     flags: [
-      { name: "username", summary: "The user's username", aliases: [] },
-      { name: "firstName", summary: "The user's first name", aliases: [] },
-      { name: "lastName", summary: "The user's last name", aliases: [] },
-      { name: "email", summary: "The user's email address", aliases: [] },
-      { name: "password", summary: "The user's password", aliases: [] },
-      { name: "phone", summary: "The user's phone number", aliases: [] },
-      { name: "status", summary: "The user's status", aliases: [] },
+      { name: "username", summary: "The user's username", aliases: [], type: String },
+      { name: "firstName", summary: "The user's first name", aliases: [], type: String },
+      { name: "lastName", summary: "The user's last name", aliases: [], type: String },
+      { name: "email", summary: "The user's email address", aliases: [], type: String },
+      { name: "password", summary: "The user's password", aliases: [], type: String },
+      { name: "phone", summary: "The user's phone number", aliases: [], type: String },
+      { name: "status", summary: "The user's status", aliases: [], type: Number },
     ],
   };
 }

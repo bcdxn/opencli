@@ -31,6 +31,9 @@ type cliAllCommandsTmplData struct {
 	// HasFileAltSource is true if any flag declares a $FILE alternative source,
 	// which requires the generated config code to import a JSONPath library.
 	HasFileAltSource bool
+	// HasShortAliases is true if any flag has more than one single-character alias, in which case
+	// run.gen.go includes the helper that binds the additional shorthands.
+	HasShortAliases bool
 }
 
 // cliCmdEntry holds the pre-computed template data for a single leaf command.
@@ -93,8 +96,9 @@ type cobraFlagEntry struct {
 	Summary      string
 	TypeName     string // non-empty when the struct field uses a generated type (needs cast)
 	Choices      []cliChoiceEntry
-	Shorthand    string   // first single-char alias, or empty string
-	ExtraAliases []string // aliases not used as shorthand; mapped via SetNormalizeFunc
+	Shorthand    string   // first single-char alias, or empty string (pflag supports exactly one)
+	ExtraShorts  []string // additional single-char aliases; bound as hidden flags sharing the flag's value
+	ExtraAliases []string // long (multi-char) aliases; mapped via SetNormalizeFunc
 	AltSources   []spec.AlternativeSource
 	// IsCount is true for `count` flags, which pflag binds with CountVarP (no default argument).
 	IsCount bool
@@ -134,7 +138,7 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 			if flag.Name == "help" || flag.Name == "version" {
 				continue
 			}
-			shorthand, extraAliases := splitAliases(flag.Aliases)
+			shorthand, extraShorts, extraAliases := cobraSplitAliases(flag.Aliases)
 
 			// Choice-constrained globals get the same enum metadata as command flags so
 			// that generated handlers validate both CLI values and alternative-sourced
@@ -165,6 +169,7 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 				TypeName:     flagTypeName,
 				Choices:      choices,
 				Shorthand:    shorthand,
+				ExtraShorts:  extraShorts,
 				ExtraAliases: extraAliases,
 				AltSources:   flag.AltSources,
 				IsCount:      flag.IsCount(),
@@ -194,6 +199,10 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		ConfigYAML:       configYAML,
 		HasFileAltSource: hasFileAltSource,
 		HasAltSources:    hasAltSources,
+		HasShortAliases:  hasExtraShorts(globalFlags),
+	}
+	for i := range cmdFiles {
+		allCmdsData.HasShortAliases = allCmdsData.HasShortAliases || hasExtraShorts(cmdFiles[i].CobraFlags)
 	}
 
 	funcMap := cobraTemplateFuncMap()
@@ -361,7 +370,7 @@ func walkCmdTree(
 		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
 			flagTypeName = methodName + toPascalCase(flag.Name)
 		}
-		shorthand, extraAliases := splitAliases(flag.Aliases)
+		shorthand, extraShorts, extraAliases := cobraSplitAliases(flag.Aliases)
 		specFlags = append(specFlags, specFlagEntry{
 			Name:       flag.Name,
 			Summary:    flag.Summary,
@@ -381,6 +390,7 @@ func walkCmdTree(
 			Summary:      flag.Summary,
 			TypeName:     flagTypeName,
 			Shorthand:    shorthand,
+			ExtraShorts:  extraShorts,
 			ExtraAliases: extraAliases,
 			AltSources:   flag.AltSources,
 			IsCount:      flag.IsCount(),
@@ -444,11 +454,34 @@ func renderCobraTemplate(tmplPath string, funcMap template.FuncMap, data any) ([
 	return buf.Bytes(), nil
 }
 
+// cobraSplitAliases partitions a flag's aliases for cobra/pflag, which supports exactly one
+// single-character shorthand per flag. The first short alias becomes the shorthand; any further short
+// aliases are returned separately (bound as hidden flags sharing the flag's value); long aliases are
+// mapped onto the flag with a normalize function.
+func cobraSplitAliases(aliases []string) (shorthand string, extraShorts, longs []string) {
+	shorts, longs := splitFlagAliases(aliases)
+	if len(shorts) > 0 {
+		shorthand = shorts[0]
+		extraShorts = shorts[1:]
+	}
+	return shorthand, extraShorts, longs
+}
+
+func hasExtraShorts(flags []cobraFlagEntry) bool {
+	for _, f := range flags {
+		if len(f.ExtraShorts) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func cobraTemplateFuncMap() template.FuncMap {
 	return template.FuncMap{
 		"goString": func(s string) string {
 			return fmt.Sprintf("%q", s)
 		},
+		"hasExtraShorts": hasExtraShorts,
 		"hasExtraAliases": func(flags []cobraFlagEntry) bool {
 			for _, f := range flags {
 				if len(f.ExtraAliases) > 0 {

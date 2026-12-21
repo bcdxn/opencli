@@ -250,7 +250,7 @@ function {{.SpecFuncName}}(): CommandPrintData {
 {{- if .SpecFlags}}
     flags: [
 {{- range .SpecFlags}}
-      { name: {{tsString .Name}}, summary: {{tsString .Summary}}, aliases: [{{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{tsString $a}}{{end}}] },
+      { name: {{tsString .Name}}, summary: {{tsString .Summary}}, aliases: [{{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{tsString $a}}{{end}}], type: {{tsHelpType .Type}}{{if .Variadic}}, isVariadic: true{{end}} },
 {{- end}}
     ],
 {{- end}}
