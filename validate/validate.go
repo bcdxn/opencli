@@ -132,25 +132,23 @@ var (
 
 func ensureCompiler() error {
 	compilerOnce.Do(func() {
-		schemaContents, err := jsonschema.UnmarshalJSON(bytes.NewReader(schemaBytes))
-		if err != nil {
-			compilerErr = err
-			return
-		}
-
-		c := jsonschema.NewCompiler()
-		if err := c.AddResource("spec.schema.json", schemaContents); err != nil {
-			compilerErr = err
-			return
-		}
-		s, err := c.Compile("spec.schema.json")
-		if err != nil {
-			compilerErr = err
-			return
-		}
-		schema = s
+		schema, compilerErr = compileSchema(schemaBytes, "spec.schema.json")
 	})
 	return compilerErr
+}
+
+// compileSchema compiles the JSON Schema in contents, registering it under the resource name url.
+func compileSchema(contents []byte, url string) (*jsonschema.Schema, error) {
+	schemaContents, err := jsonschema.UnmarshalJSON(bytes.NewReader(contents))
+	if err != nil {
+		return nil, err
+	}
+
+	c := jsonschema.NewCompiler()
+	if err := c.AddResource(url, schemaContents); err != nil {
+		return nil, err
+	}
+	return c.Compile(url)
 }
 
 // ValidateJSON validates a JSON-encoded OpenCLI spec document against the

@@ -529,3 +529,28 @@ func TestValidateYAML_ConditionalRuleMessages(t *testing.T) {
 		})
 	}
 }
+
+func TestValidationError_Error(t *testing.T) {
+	if got := (&validate.ValidationError{Message: "bad"}).Error(); got != "bad" {
+		t.Errorf("without a path got %q", got)
+	}
+	if got := (&validate.ValidationError{Message: "bad", Path: "a.b"}).Error(); got != "bad (at a.b)" {
+		t.Errorf("with a path got %q", got)
+	}
+}
+
+func TestValidate_MalformedDocuments(t *testing.T) {
+	if err := validate.ValidateJSON([]byte(`{not json`)); err == nil || !strings.Contains(err.Error(), "error unmarshalling document") {
+		t.Errorf("expected an unmarshalling error, got %v", err)
+	}
+	if err := validate.ValidateYAML([]byte("a: [unclosed")); err == nil {
+		t.Error("expected a YAML syntax error")
+	}
+	// valid syntax, invalid against the schema
+	if err := validate.ValidateJSON([]byte(`{"opencliVersion": 1}`)); err == nil {
+		t.Error("expected a schema error from ValidateJSON")
+	}
+	if err := validate.ValidateYAML([]byte(`opencliVersion: 1`)); err == nil {
+		t.Error("expected a schema error from ValidateYAML")
+	}
+}
