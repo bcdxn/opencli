@@ -27,10 +27,10 @@
 {{- end}}
 .PP
 Type: \fI{{.Type}}\fR{{if .Variadic}}, variadic{{end}}
-{{- if .Default}}
-.Default: {{.Default}}{{end}}
+{{- if ne .Default nil}}
+Default: \fB{{print .Default | roffEscape}}\fR{{end}}
 {{- if .Required}}
-.Required: yes{{end}}
+Required: yes{{end}}
 {{- if .Choices}}
 .PP
 Allowed values:
@@ -219,7 +219,7 @@ Allowed values:
 .PP
 Type: \fI{{.Type}}\fP{{if .Variadic}}, variadic{{end}}{{if .Required}}, required{{end}}
 .
-{{- if .Default}}
+{{- if ne .Default nil}}
 .br
 Default: \fB{{print .Default | roffEscape}}\fR{{end}}
 {{- if .Choices}}

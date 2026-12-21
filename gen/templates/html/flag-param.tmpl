@@ -11,7 +11,7 @@
     {{- if .Choices}}<span class="ocli-badge ocli-badge--default">enum</span>{{end}}
     {{- if .Required}}<span class="ocli-badge ocli-badge--required">required</span>{{end}}
     {{- if .Variadic}}<span class="ocli-badge ocli-badge--default">variadic</span>{{end}}
-    {{- if .Default}}<span class="ocli-badge ocli-badge--default">default: {{.Default}}</span>{{end}}
+    {{- if ne .Default nil}}<span class="ocli-badge ocli-badge--default">default: {{.Default}}</span>{{end}}
   </div>
   {{- if .Summary}}<p class="ocli-param__summary">{{mdToHTML .Summary}}</p>{{end}}
   {{- if .Description}}<div class="ocli-param__desc ocli-md">{{mdToHTML .Description}}</div>{{end}}

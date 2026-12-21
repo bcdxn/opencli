@@ -81,13 +81,13 @@ brew install ocli
 
 contextual help
 
-`boolean`
+`boolean` `default:false`
 
 ##### `--version`
 
 print the version of the CLI
 
-`boolean`
+`boolean` `default:false`
 
 ---
 
@@ -190,13 +190,13 @@ The path to the directory where the generated docs will be written
 
 Do not include the footer in the docs
 
-`boolean`
+`boolean` `default:false`
 
 ##### `--no-badge`
 
 Do not include the OpenCLI badge
 
-`boolean`
+`boolean` `default:false`
 
 #### Examples
 
