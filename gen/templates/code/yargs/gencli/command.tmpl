@@ -9,6 +9,9 @@ import {
 {{- if .YargsArgs}}
   {{.ArgsTypeName}},
 {{- end}}
+{{- range .YargsArgs}}{{if .TypeName}}
+  {{.TypeName}},
+{{- end}}{{end}}
 {{- if .YargsFlags}}
   {{.FlagsTypeName}},
 {{- end}}
@@ -158,7 +161,7 @@ export function {{.FuncName}}(
 {{- if .YargsArgs}}
       const cmdArgs: {{.ArgsTypeName}} = {
 {{- range .YargsArgs}}
-        {{.FieldName}}: {{if .IsPassthrough}}argv["--"] ?? []{{else if .IsVariadic}}argv.{{.FieldName}} ?? []{{else}}argv.{{.FieldName}}{{end}},
+        {{.FieldName}}: {{if .IsPassthrough}}argv["--"] ?? []{{else if .IsVariadic}}{{if .TypeName}}(argv.{{.FieldName}} ?? []) as {{.TypeName}}[]{{else}}argv.{{.FieldName}} ?? []{{end}}{{else}}argv.{{.FieldName}}{{if .TypeName}} as {{.TypeName}}{{end}}{{end}},
 {{- end}}
       };
 {{- end}}

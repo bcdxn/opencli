@@ -407,7 +407,7 @@ func walkYargsCmdTree(
 	for _, arg := range cmd.Args {
 		argTypeName := ""
 		var choices []yargsChoiceEntry
-		if len(arg.Choices) > 0 {
+		if len(arg.Choices) > 0 && !arg.Passthrough {
 			argTypeName = methodName + toPascalCase(arg.Name)
 			for _, c := range arg.Choices {
 				valStr := fmt.Sprintf("%v", c.Value)

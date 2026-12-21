@@ -151,3 +151,36 @@ func generateFramework2(t *testing.T, commands string) map[string]string {
 	}
 	return out
 }
+
+// An argument with choices reaches the action as the generated enum type (an array of it when
+// variadic). yargs types a positional as a plain string whatever its choices, but it rejects any
+// value outside them at parse time, so the generated handler asserts the enum type. Without the
+// assertion the generated TypeScript does not compile.
+func TestCLI_YargsChoiceArgumentsAreAssertedToEnumTypes(t *testing.T) {
+	files := generateFramework2(t, `
+commands:
+  test {command} <arguments> [flags]:
+    kind: group
+  test paint <color> <shades...> [flags]:
+    args:
+      - name: color
+        type: string
+        required: true
+        choices:
+          - value: red
+          - value: blue
+      - name: shades
+        type: string
+        variadic: true
+        choices:
+          - value: light
+          - value: dark
+`)
+	cmd := files["gencli/cmd-test-paint.ts"]
+	requireContains(t, "command", cmd,
+		"TestPaintColor,", "TestPaintShades,", // the enum types are imported
+		`color: argv.color as TestPaintColor,`,
+		`shades: (argv.shades ?? []) as TestPaintShades[],`,
+	)
+	requireContains(t, "params", files["gencli/params.ts"], "color: TestPaintColor", "shades: TestPaintShades[]")
+}
