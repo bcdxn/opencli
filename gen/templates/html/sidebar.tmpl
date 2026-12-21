@@ -48,6 +48,11 @@
             <a class="ocli__nav-link" href="#exit-codes" data-section="exit-codes">Exit Codes</a>
           </li>
           {{- end}}
+          {{- if .Doc.Global.Flags}}
+          <li class="ocli__nav-item">
+            <a class="ocli__nav-link" href="#global-flags" data-section="global-flags">Global Flags</a>
+          </li>
+          {{- end}}
         {{- end}}
       </ul>
     </div>

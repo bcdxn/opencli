@@ -96,7 +96,7 @@ function getGflagGreetCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     flags: [
-      { name: "name", summary: "who to greet (only alice or bob)", aliases: [] },
+      { name: "name", summary: "who to greet (only alice or bob)", aliases: [], type: "string" },
     ],
   };
 }

@@ -428,7 +428,7 @@ func walkYargsCmdTree(
 			}
 			extraAliases = append(extraAliases, a)
 		}
-		specFlags = append(specFlags, specFlagEntry{Name: flag.Name, Summary: flag.Summary, Aliases: extraAliases})
+		specFlags = append(specFlags, specFlagEntry{Name: flag.Name, Summary: flag.Summary, Aliases: extraAliases, Type: flag.Type, Variadic: flag.Variadic, DefaultText: helpDefaultText(flag.Default)})
 		yargsFlags = append(yargsFlags, yargsFlagEntry{
 			FieldName:      toCamelCase(flag.Name),
 			RawName:        flag.Name,
@@ -501,8 +501,31 @@ func renderYargsTemplate(tmplPath string, funcMap template.FuncMap, data any) ([
 	return buf.Bytes(), nil
 }
 
+// helpDefaultText renders a flag's default value the way generated help shows it, e.g.:
+// (default "rex") for a string and (default 3) for a number, or an empty string if there is none.
+func helpDefaultText(def any) string {
+	if def == nil {
+		return ""
+	}
+	if s, ok := def.(string); ok {
+		return fmt.Sprintf("(default %q)", s)
+	}
+	return fmt.Sprintf("(default %v)", def)
+}
+
+// helpFlagType returns the flag's type as the spec names it (string, number, integer, boolean or
+// count), which is what generated help displays in every framework.
+func helpFlagType(t string) string {
+	if t == "" {
+		return "string"
+	}
+	return t
+}
+
 func yargsTemplateFuncMap() template.FuncMap {
 	return template.FuncMap{
+		// tsHelpType is the flag type shown in generated help.
+		"tsHelpType": helpFlagType,
 		"tsString": func(s string) string {
 			return fmt.Sprintf("%q", s)
 		},

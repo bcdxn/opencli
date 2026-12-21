@@ -3,6 +3,7 @@ package gen
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // toPascalCase converts a kebab-case, snake_case, or camelCase string to PascalCase.
@@ -119,12 +120,31 @@ func buildMethodName(segments []string) string {
 	return strings.Join(parts, "")
 }
 
+// isShortAlias reports whether a flag alias is a short flag (exactly one character, passed as `-x`)
+// as opposed to a long flag (two or more characters, passed as `--name`).
+func isShortAlias(alias string) bool {
+	return utf8.RuneCountInString(alias) == 1
+}
+
+// splitFlagAliases partitions flag aliases into short (single-character) and long aliases,
+// preserving declaration order within each group.
+func splitFlagAliases(aliases []string) (shorts, longs []string) {
+	for _, a := range aliases {
+		if isShortAlias(a) {
+			shorts = append(shorts, a)
+		} else {
+			longs = append(longs, a)
+		}
+	}
+	return shorts, longs
+}
+
 // splitAliases returns the first single-char alias as shorthand and all other aliases.
 func splitAliases(aliases []string) (string, []string) {
 	shorthand := ""
 	extraAliases := make([]string, 0, len(aliases))
 	for _, a := range aliases {
-		if len(a) == 1 && shorthand == "" {
+		if isShortAlias(a) && shorthand == "" {
 			shorthand = a
 			continue
 		}

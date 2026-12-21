@@ -17,7 +17,7 @@
 {{- range .Doc.Global.Flags}}
 {{if not .Hidden}}
 .TP
-\fB\-\-{{.Name | roffEscape}}\fR{{range .Aliases}}, \fB\-{{. | roffEscape}}\fR{{end}}
+\fB\-\-{{.Name | roffEscape}}\fR{{range .Aliases}}, \fB\-{{if not (isShortAlias .)}}\-{{end}}{{. | roffEscape}}\fR{{end}}
 {{- if .Summary}}
 {{.Summary | roffEscape}}
 {{- end}}
@@ -26,11 +26,11 @@
 {{.Description | roffEscape}}
 {{- end}}
 .PP
-.Type: \fI{{.Type}}\fR{{if .Variadic}}, variadic{{end}}
-{{- if .Default}}
-.Default: {{.Default}}{{end}}
+Type: \fI{{.Type}}\fR{{if .Variadic}}, variadic{{end}}
+{{- if ne .Default nil}}
+Default: \fB{{print .Default | roffEscape}}\fR{{end}}
 {{- if .Required}}
-.Required: yes{{end}}
+Required: yes{{end}}
 {{- if .Choices}}
 .PP
 Allowed values:
@@ -207,7 +207,7 @@ Allowed values:
 .RS 4
 {{- range .Flags}}
 {{if not .Hidden}}
-\fB\-\-{{.Name}}\fP{{range .Aliases}}, \fB\-{{.}}\fR{{end}}
+\fB\-\-{{.Name}}\fP{{range .Aliases}}, \fB\-{{if not (isShortAlias .)}}\-{{end}}{{.}}\fR{{end}}
 .RS 4
 {{- if .Summary}}
 {{.Summary | roffEscape}}
@@ -219,7 +219,7 @@ Allowed values:
 .PP
 Type: \fI{{.Type}}\fP{{if .Variadic}}, variadic{{end}}{{if .Required}}, required{{end}}
 .
-{{- if .Default}}
+{{- if ne .Default nil}}
 .br
 Default: \fB{{print .Default | roffEscape}}\fR{{end}}
 {{- if .Choices}}

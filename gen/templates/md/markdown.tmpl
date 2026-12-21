@@ -90,13 +90,13 @@ _{{.Doc.Info.Summary}}_
 ## Global Flags
 {{- range .Doc.Global.Flags}}
 
-##### `--{{.Name}}`
+##### `--{{.Name}}`{{- if .Aliases}}, {{range $i, $a := .Aliases}}{{if $i}}, {{end}}`{{if isShortAlias $a}}-{{else}}--{{end}}{{$a}}`{{end}}{{- end}}
 {{- if .Summary}}
 
 {{.Summary}}{{end}}
 {{if .Description}}
 {{.Description}}{{end}}
-`{{.Type}}`{{if .Choices}} `enum`{{end}}{{if .Default}} `default:{{.Default}}`{{end}}{{ if .Variadic}} `variadic`{{end}}
+`{{.Type}}`{{if .Choices}} `enum`{{end}}{{if ne .Default nil}} `default:{{.Default}}`{{end}}{{ if .Variadic}} `variadic`{{end}}
 
 {{- if .Choices}}
 
@@ -156,7 +156,7 @@ _{{.Doc.Info.Summary}}_
 
 {{.Description}}{{end}}
 
-`{{if .Type}}{{.Type}}{{else}}string{{end}}`{{if .Choices}} `enum`{{end}}{{if .Default}} `default:{{.Default}}`{{end}}{{ if .Variadic}} `variadic`{{end}}
+`{{if .Type}}{{.Type}}{{else}}string{{end}}`{{if .Choices}} `enum`{{end}}{{if ne .Default nil}} `default:{{.Default}}`{{end}}{{ if .Variadic}} `variadic`{{end}}
 
 
 {{- if .Choices}}
@@ -174,13 +174,13 @@ _{{.Doc.Info.Summary}}_
 #### Flags
 {{- range .Flags}}{{if not .Hidden}}
 
-##### `--{{.Name}}`
+##### `--{{.Name}}`{{- if .Aliases}}, {{range $i, $a := .Aliases}}{{if $i}}, {{end}}`{{if isShortAlias $a}}-{{else}}--{{end}}{{$a}}`{{end}} {{- end}}
 {{- if .Summary}}
 
 {{.Summary}}{{end}}
 {{if .Description}}
 {{.Description}}{{end}}
-`{{.Type}}`{{if .Choices}} `enum`{{end}}{{if .Default}} `default:{{.Default}}`{{end}}{{ if .Variadic}} `variadic`{{end}}
+`{{.Type}}`{{if .Choices}} `enum`{{end}}{{if ne .Default nil}} `default:{{.Default}}`{{end}}{{ if .Variadic}} `variadic`{{end}}
 
 {{- if .Choices}}
 

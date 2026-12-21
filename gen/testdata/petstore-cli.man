@@ -41,14 +41,14 @@ petstore --help
 \fB\-\-help\fR, \fB\-h\fR
 contextual help
 .PP
-.Type: \fIboolean\fR
+Type: \fIboolean\fR
 .
 
 .TP
 \fB\-\-version\fR
 print the version of the CLI
 .PP
-.Type: \fIboolean\fR
+Type: \fIboolean\fR
 .
 
 .TP
@@ -59,7 +59,7 @@ Repeat the flag for more detail: `-v` prints progress, `-vv` adds request detail
 `-vvv` adds full request and response bodies. Short flags may be combined (`-vvv`).
 
 .PP
-.Type: \fIcount\fR
+Type: \fIcount\fR
 .
 .
 .SH CONFIG FILES

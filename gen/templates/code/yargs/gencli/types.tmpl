@@ -28,6 +28,9 @@ export interface CommandHelpDataFlag {
   summary: string;
   isRequired?: boolean;
   isVariadic?: boolean;
-  type?: StringConstructor | BooleanConstructor | NumberConstructor;
+  // the flag type as the spec names it: string, number, integer, boolean or count
+  type?: string;
+  // the default value as help shows it, e.g.: (default "rex")
+  defaultText?: string;
   aliases?: string[];
 }

@@ -149,10 +149,8 @@ func TestCLI_YargsCountFlags(t *testing.T) {
 	cmd := files["gencli/cmd-test-run.ts"]
 	run := files["gencli/run.ts"]
 
-	// yargs counts natively; the aliases key is `alias` (yargs ignores `aliases`).
 	requireContains(t, "command", cmd, `.option("excl", {`, `type: "count",`, `alias: ["e"],`)
 	requireContains(t, "run", run, `.option("verbose", {`, `type: "count",`, `alias: ["v"],`)
-	requireNotContains(t, "command", cmd, `aliases: ["e"], type: "count"`)
 	requireNotContains(t, "run", run, `aliases: ["v"]`)
 	requireContains(t, "params", files["gencli/params.ts"], "excl", "verbose")
 }

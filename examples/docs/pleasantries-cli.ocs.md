@@ -23,7 +23,7 @@ A name to include in the greeting
 
 #### Flags
 
-##### `--language`
+##### `--language`, `-l`
 
 The language of the greeting
 
@@ -58,7 +58,7 @@ A name to include in the farewell
 
 #### Flags
 
-##### `--language`
+##### `--language`, `-l`
 
 The language of the farewell
 

@@ -123,6 +123,21 @@
 </section>
 {{end}}
 
+{{define "sectionGlobalFlags"}}
+<section class="ocli-section" id="global-flags">
+  <div class="ocli-section__sticky">
+    <span class="ocli-section__sticky-title">Global Flags</span>
+  </div>
+  <div class="ocli-section__body">
+    <div class="ocli-params">
+      {{- range .Doc.Global.Flags}}{{if not .Hidden}}
+      {{template "flagParam" (flagParam . (printf "global-flag-%s" (slugify .Name)))}}
+      {{- end}}{{end}}
+    </div>
+  </div>
+</section>
+{{end}}
+
 {{define "sectionExitCodes"}}
 <section class="ocli-section" id="exit-codes">
   <div class="ocli-section__sticky">

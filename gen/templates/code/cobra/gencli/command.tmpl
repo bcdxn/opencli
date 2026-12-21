@@ -4,7 +4,7 @@ package {{.PackageName}}
 import (
 	"github.com/bcdxn/opencli/spec"
 	"github.com/spf13/cobra"
-{{- if hasExtraAliases .CobraFlags}}
+{{- if or (hasExtraAliases .CobraFlags) (hasExtraAliases .GlobalFlags)}}
 	"github.com/spf13/pflag"
 {{- end -}}
 )
@@ -103,10 +103,27 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- end}}
 {{- end}}
 {{- end}}
-{{- if hasExtraAliases .CobraFlags}}
+{{- if not .IsGroup}}
+{{- range .CobraFlags}}
+{{- $flagName := .FlagName}}
+{{- range .ExtraShorts}}
+	bindShortAlias(command.Flags(), {{goString $flagName}}, {{goString .}})
+{{- end}}
+{{- end}}
+{{- end}}
+{{- if or (hasExtraAliases .CobraFlags) (hasExtraAliases .GlobalFlags)}}
+	// Each command parses with its own flag set, so global (persistent) flags' long aliases must be
+	// mapped here too; the root command's normalize func is not consulted when a subcommand parses.
 	command.Flags().SetNormalizeFunc(func(_ *pflag.FlagSet, name string) pflag.NormalizedName {
 		switch name {
 {{- range .CobraFlags}}
+{{- $flagName := .FlagName}}
+{{- range .ExtraAliases}}
+		case {{goString .}}:
+			return pflag.NormalizedName({{goString $flagName}})
+{{- end}}
+{{- end}}
+{{- range .GlobalFlags}}
 {{- $flagName := .FlagName}}
 {{- range .ExtraAliases}}
 		case {{goString .}}:

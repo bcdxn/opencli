@@ -4,6 +4,7 @@ package gencli
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"charm.land/glamour/v2"
 	"charm.land/lipgloss/v2"
@@ -112,6 +113,7 @@ var noPadding = []byte(`{
 }`)
 
 var bold = lipgloss.NewStyle().Bold(true)
+var faint = lipgloss.NewStyle().Faint(true)
 
 func markdownTheme(a ActionsInterface) []byte {
 	if a.IOStreams().TerminalTheme() == "dark" {
@@ -323,7 +325,7 @@ func availableFlags(a ActionsInterface, cmd *spec.CommandItem) string {
 	names := make([]string, len(cmd.Flags))
 	types := make([]string, len(cmd.Flags))
 	for i, flag := range cmd.Flags {
-		aliases[i] = flagAliases(flag)
+		aliases[i] = flagPrimaryAlias(flag)
 		if aliases[i] != "" {
 			aliases[i] += ", "
 		}
@@ -369,7 +371,7 @@ func availableFlags(a ActionsInterface, cmd *spec.CommandItem) string {
 
 	rows := []string{}
 	for _, flag := range cmd.Flags {
-		alias := flagAliases(flag)
+		alias := flagPrimaryAlias(flag)
 		if alias != "" {
 			alias += ", "
 		}
@@ -391,6 +393,21 @@ func availableFlags(a ActionsInterface, cmd *spec.CommandItem) string {
 		}
 
 		formattedSummary = strings.TrimSuffix(formattedSummary, "\n")
+		// Secondary information (default value, additional aliases) is rendered faint on its own
+		// lines beneath the description to set it apart from the description itself.
+		meta := []string{}
+		if def := flagDefaultText(flag); def != "" {
+			meta = append(meta, faint.Render(def))
+		}
+		if extra := flagAdditionalAliases(flag); len(extra) > 0 {
+			meta = append(meta, faint.Render("Also: "+strings.Join(extra, ", ")))
+		}
+		for _, line := range meta {
+			if formattedSummary != "" {
+				formattedSummary += "\n"
+			}
+			formattedSummary += line
+		}
 		formattedSummary = rightStyle.Render(formattedSummary)
 		rows = append(rows, lipgloss.JoinHorizontal(
 			lipgloss.Top,
@@ -402,27 +419,53 @@ func availableFlags(a ActionsInterface, cmd *spec.CommandItem) string {
 	return lipgloss.JoinVertical(lipgloss.Top, rows...)
 }
 
-func flagAliases(flag spec.FlagItem) string {
-	aliases := make([]string, 0, len(flag.Aliases))
-	for _, alias := range flag.Aliases {
-		aliases = append(aliases, fmt.Sprintf("-%s", alias))
+// flagAliasDisplay formats a flag alias as it is typed on the command line: single-character
+// aliases are short flags (-x) and longer aliases are long flags (--name).
+func flagAliasDisplay(alias string) string {
+	if utf8.RuneCountInString(alias) == 1 {
+		return "-" + alias
 	}
-	return strings.Join(aliases, ", ")
+	return "--" + alias
 }
 
+// flagPrimaryAlias returns the flag's first short alias (e.g.: "-f") for the left-hand column of the
+// flags table, or an empty string if the flag has no short alias. Keeping this to a single short alias
+// keeps the column narrow regardless of how many aliases a flag declares.
+func flagPrimaryAlias(flag spec.FlagItem) string {
+	for _, alias := range flag.Aliases {
+		if utf8.RuneCountInString(alias) == 1 {
+			return flagAliasDisplay(alias)
+		}
+	}
+	return ""
+}
+
+// flagAdditionalAliases returns every alias not shown in the left-hand column: any further short
+// aliases first, then long aliases, each in declaration order.
+func flagAdditionalAliases(flag spec.FlagItem) []string {
+	var shorts, longs []string
+	primarySeen := false
+	for _, alias := range flag.Aliases {
+		if utf8.RuneCountInString(alias) == 1 {
+			if !primarySeen {
+				primarySeen = true
+				continue
+			}
+			shorts = append(shorts, flagAliasDisplay(alias))
+		} else {
+			longs = append(longs, flagAliasDisplay(alias))
+		}
+	}
+	return append(shorts, longs...)
+}
+
+// flagValueType returns the flag's type as the spec names it (string, number, integer, boolean or
+// count) so that help reads the same in every generated CLI, whatever its framework or language.
 func flagValueType(flag spec.FlagItem) string {
-	switch flag.Type {
-	case "count":
-		return "count"
-	case "integer":
-		return "int64"
-	case "number":
-		return "float64"
-	case "boolean":
-		return "bool"
-	default:
+	if flag.Type == "" {
 		return "string"
 	}
+	return flag.Type
 }
 
 func variadicSuffix(flag spec.FlagItem) string {
@@ -433,18 +476,21 @@ func variadicSuffix(flag spec.FlagItem) string {
 }
 
 func flagSummary(flag spec.FlagItem) string {
+	return flag.Summary
+}
+
+// flagDefaultText returns the flag's default value as help text, e.g.: (default "./docs"), or an
+// empty string if the flag has no default.
+func flagDefaultText(flag spec.FlagItem) string {
 	if flag.Default == nil {
-		return flag.Summary
+		return ""
 	}
 
 	defaultValue := fmt.Sprintf("%v", flag.Default)
 	if value, ok := flag.Default.(string); ok {
 		defaultValue = fmt.Sprintf("%q", value)
 	}
-	if flag.Summary == "" {
-		return fmt.Sprintf("(default %s)", defaultValue)
-	}
-	return fmt.Sprintf("%s (default %s)", flag.Summary, defaultValue)
+	return fmt.Sprintf("(default %s)", defaultValue)
 }
 
 func columnWidth(rows []string) int {

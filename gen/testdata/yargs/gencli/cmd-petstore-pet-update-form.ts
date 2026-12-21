@@ -96,9 +96,9 @@ function getPetstorePetUpdateFormCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     flags: [
-      { name: "id", summary: "The ID of the pet to update", aliases: [] },
-      { name: "name", summary: "The new name for the pet", aliases: [] },
-      { name: "status", summary: "The new status for the pet", aliases: [] },
+      { name: "id", summary: "The ID of the pet to update", aliases: [], type: "integer" },
+      { name: "name", summary: "The new name for the pet", aliases: [], type: "string" },
+      { name: "status", summary: "The new status for the pet", aliases: [], type: "string" },
     ],
   };
 }

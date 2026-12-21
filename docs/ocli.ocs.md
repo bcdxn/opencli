@@ -81,13 +81,13 @@ brew install ocli
 
 contextual help
 
-`boolean`
+`boolean` `default:false`
 
 ##### `--version`
 
 print the version of the CLI
 
-`boolean`
+`boolean` `default:false`
 
 ---
 
@@ -162,7 +162,7 @@ Path to the OpenCLI Spec document
 
 #### Flags
 
-##### `--format`
+##### `--format`, `-f`
 
 The format of the documentation to generate
 
@@ -180,7 +180,7 @@ The format of the documentation to generate
 - `env:$OCLI_DOCS_FORMAT`
 - `file:$.docs.format`
 
-##### `--out`
+##### `--out`, `-o`
 
 The path to the directory where the generated docs will be written
 
@@ -190,13 +190,13 @@ The path to the directory where the generated docs will be written
 
 Do not include the footer in the docs
 
-`boolean`
+`boolean` `default:false`
 
 ##### `--no-badge`
 
 Do not include the OpenCLI badge
 
-`boolean`
+`boolean` `default:false`
 
 #### Examples
 
@@ -228,13 +228,13 @@ The spec used to generate the code
 
 #### Flags
 
-##### `--out`
+##### `--out`, `-o`
 
 The path to the directory where the generated code will be output
 
 `string`
 
-##### `--framework`
+##### `--framework`, `-f`
 
 The framework of the CLI boilerplate to generate
 

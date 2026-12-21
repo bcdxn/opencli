@@ -92,8 +92,8 @@ function getPetstoreUserLoginCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     flags: [
-      { name: "username", summary: "The user's username", aliases: [] },
-      { name: "password", summary: "The user's password", aliases: [] },
+      { name: "username", summary: "The user's username", aliases: [], type: "string" },
+      { name: "password", summary: "The user's password", aliases: [], type: "string" },
     ],
   };
 }

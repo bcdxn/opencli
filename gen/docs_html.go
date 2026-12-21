@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/bcdxn/opencli/spec"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/renderer/html"
@@ -17,11 +18,24 @@ import (
 //go:embed templates/html
 var htmlTemplateFiles embed.FS
 
+// htmlFlagParam is the data for the shared `flagParam` template: a flag plus the anchor id its
+// block (and deep link) uses. Embedding keeps the flag's fields available to the template as-is.
+type htmlFlagParam struct {
+	spec.FlagItem
+	Anchor string
+}
+
+func newHTMLFlagParam(flag spec.FlagItem, anchor string) htmlFlagParam {
+	return htmlFlagParam{FlagItem: flag, Anchor: anchor}
+}
+
 // htmlTemplateFuncs returns the template.FuncMap used by all HTML templates.
 func htmlTemplateFuncs() htmltemplate.FuncMap {
 	return htmltemplate.FuncMap{
-		"slugify":  slugify,
-		"mdToHTML": mdToHTML,
+		"slugify":      slugify,
+		"mdToHTML":     mdToHTML,
+		"isShortAlias": isShortAlias,
+		"flagParam":    newHTMLFlagParam,
 	}
 }
 

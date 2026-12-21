@@ -17,6 +17,9 @@ type specFlagEntry struct {
 	Variadic   bool
 	Default    string
 	HasDefault bool
+	// DefaultText is the default as generated help shows it, e.g.: (default "rex"); empty if none.
+	// Only the yargs generator fills it in; the Go CLIs format the default at runtime.
+	DefaultText string
 }
 
 // commandFileCoreTmplData is the shared template data used across framework command files.

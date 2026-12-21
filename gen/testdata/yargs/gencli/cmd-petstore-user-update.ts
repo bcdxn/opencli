@@ -115,13 +115,13 @@ function getPetstoreUserUpdateCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     flags: [
-      { name: "username", summary: "The username of the user to update", aliases: [] },
-      { name: "firstName", summary: "The user's first name", aliases: [] },
-      { name: "lastName", summary: "The user's last name", aliases: [] },
-      { name: "email", summary: "The user's email address", aliases: [] },
-      { name: "password", summary: "The user's password", aliases: [] },
-      { name: "phone", summary: "The user's phone number", aliases: [] },
-      { name: "userStatus", summary: "The user's status", aliases: [] },
+      { name: "username", summary: "The username of the user to update", aliases: [], type: "string" },
+      { name: "firstName", summary: "The user's first name", aliases: [], type: "string" },
+      { name: "lastName", summary: "The user's last name", aliases: [], type: "string" },
+      { name: "email", summary: "The user's email address", aliases: [], type: "string" },
+      { name: "password", summary: "The user's password", aliases: [], type: "string" },
+      { name: "phone", summary: "The user's phone number", aliases: [], type: "string" },
+      { name: "userStatus", summary: "The user's status", aliases: [], type: "integer" },
     ],
   };
 }

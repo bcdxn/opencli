@@ -95,20 +95,48 @@ function appendFlagSections(
     sections.push({
       header: "FLAGS",
       optionList: cmd.flags.map((f) => {
-        let alias = "";
-        if (f.aliases?.length) {
-          alias = f.aliases[0];
+        // The alias column holds a single short alias (command-line-usage renders it as -x).
+        // Every other alias is listed on an "Also:" line under the description so that flags
+        // with many aliases do not distort the table.
+        const shorts = (f.aliases ?? []).filter(isShortAlias);
+        const longs = (f.aliases ?? []).filter((a) => !isShortAlias(a));
+        const alias = shorts[0] ?? "";
+        const also = [
+          ...shorts.slice(1).map((a) => `-${a}`),
+          ...longs.map((a) => `--${a}`),
+        ];
+        // Secondary information (default value, additional aliases) is dimmed on its own lines
+        // beneath the description to set it apart from the description itself.
+        let description = escapeChalk(f.summary);
+        const meta: string[] = [];
+        if (f.defaultText) {
+          meta.push(`{dim ${escapeChalk(f.defaultText)}}`);
         }
+        if (also.length) {
+          meta.push(`{dim Also: ${escapeChalk(also.join(", "))}}`);
+        }
+        for (const line of meta) {
+          description += `${description ? os.EOL : ""}${line}`;
+        }
+        // The type label is spelled out for every flag, using the spec's own type names (string,
+        // number, integer, boolean, count), so help reads the same as in the Go CLIs. command-line-usage
+        // would otherwise hide the label of Boolean options.
+        const typeLabel = `{underline ${f.type ?? "string"}${f.isVariadic ? "..." : ""}}`;
         return {
           name: f.name,
           alias: alias,
-          description: escapeChalk(f.summary),
+          description: description,
           multiple: f.isVariadic,
-          type: f.type,
+          typeLabel: typeLabel,
         };
       }),
     } as commandLineUsage.OptionList);
   }
+}
+
+// A flag alias of exactly one character is a short flag (-x); longer aliases are long flags (--name).
+function isShortAlias(alias: string): boolean {
+  return [...alias].length === 1;
 }
 
 function escapeChalk(val: string): string {
