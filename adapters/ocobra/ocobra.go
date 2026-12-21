@@ -369,7 +369,9 @@ func resolveFlagType(f *pflag.Flag) (string, bool) {
 		return "string", true
 	case "bool":
 		return "boolean", false
-	case "string", "count":
+	case "count":
+		return spec.TypeCount, false
+	case "string":
 		return "string", false
 	case "int", "uint", "int8", "int16", "int32", "int64",
 		"uint8", "uint16", "uint32", "uint64":

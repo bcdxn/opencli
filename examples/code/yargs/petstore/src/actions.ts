@@ -1,4 +1,5 @@
 import { ActionsInterface } from "./gencli/actions";
+import { getGlobalFlags } from "./gencli/params";
 import {
   PetstoreListArgs,
   PetstorePetAddArgs,
@@ -28,111 +29,122 @@ import { defaultHelpFn, defaultUsageFn } from "./gencli/help";
 import { CommandPrintData } from "./gencli/types";
 
 export class Actions implements ActionsInterface {
+  // invoked reports that a command ran. It demonstrates the global, count-typed `--verbose` flag:
+  // every repetition of -v (or --verbose) raises the verbosity the action observes.
+  private invoked(command: string): void {
+    console.log(`${command} invoked`);
+
+    const verbosity = getGlobalFlags().verbose ?? 0;
+    if (verbosity >= 1) console.log(`verbosity: ${verbosity}`);
+    if (verbosity >= 2) console.log("request details enabled");
+    if (verbosity >= 3) console.log("request and response bodies enabled");
+  }
+
   async PetstoreList(args: PetstoreListArgs): Promise<void> {
-    console.log("petstore list invoked");
+    this.invoked("petstore list");
   }
 
   async PetstorePetAdd(
     args: PetstorePetAddArgs,
     flags: PetstorePetAddFlags,
   ): Promise<void> {
-    console.log("petstore pet add invoked");
+    this.invoked("petstore pet add");
   }
 
   async PetstorePetUpdate(
     args: PetstorePetUpdateArgs,
     flags: PetstorePetUpdateFlags,
   ): Promise<void> {
-    console.log("petstore pet update invoked");
+    this.invoked("petstore pet update");
   }
 
   async PetstorePetFindByStatus(
     flags: PetstorePetFindByStatusFlags,
   ): Promise<void> {
-    console.log("petstore pet find-by-status invoked");
+    this.invoked("petstore pet find-by-status");
   }
 
   async PetstorePetFindByTags(
     flags: PetstorePetFindByTagsFlags,
   ): Promise<void> {
-    console.log("petstore pet find-by-tags invoked");
+    this.invoked("petstore pet find-by-tags");
   }
 
   async PetstorePetGet(flags: PetstorePetGetFlags): Promise<void> {
-    console.log("petstore pet get invoked");
+    this.invoked("petstore pet get");
   }
 
   async PetstorePetUpdateForm(
     flags: PetstorePetUpdateFormFlags,
   ): Promise<void> {
-    console.log("petstore pet update-form invoked");
+    this.invoked("petstore pet update-form");
   }
 
   async PetstorePetDelete(flags: PetstorePetDeleteFlags): Promise<void> {
-    console.log("petstore pet delete invoked");
+    this.invoked("petstore pet delete");
   }
 
   async PetstorePetUploadImage(
     args: PetstorePetUploadImageArgs,
     flags: PetstorePetUploadImageFlags,
   ): Promise<void> {
-    console.log("petstore pet upload-image invoked");
+    this.invoked("petstore pet upload-image");
   }
 
   async PetstoreStoreInventory(): Promise<void> {
-    console.log("petstore store inventory invoked");
+    this.invoked("petstore store inventory");
   }
 
   async PetstoreStoreOrderPlace(
     args: PetstoreStoreOrderPlaceArgs,
     flags: PetstoreStoreOrderPlaceFlags,
   ): Promise<void> {
-    console.log("petstore store order place invoked");
+    this.invoked("petstore store order place");
   }
 
   async PetstoreStoreOrderGet(
     flags: PetstoreStoreOrderGetFlags,
   ): Promise<void> {
-    console.log("petstore store order get invoked");
+    this.invoked("petstore store order get");
   }
 
   async PetstoreStoreOrderDelete(
     args: PetstoreStoreOrderDeleteArgs,
   ): Promise<void> {
-    console.log("petstore store order delete invoked");
+    this.invoked("petstore store order delete");
   }
 
   async PetstoreUserCreate(
     args: PetstoreUserCreateArgs,
     flags: PetstoreUserCreateFlags,
   ): Promise<void> {
-    console.log("petstore user create invoked");
+    this.invoked("petstore user create");
   }
 
   async PetstoreUserCreateWithList(
     args: PetstoreUserCreateWithListArgs,
   ): Promise<void> {
-    console.log("petstore user create-with-list invoked");
+    this.invoked("petstore user create-with-list");
   }
 
   async PetstoreUserLogin(flags: PetstoreUserLoginFlags): Promise<void> {
-    console.log("petstore user login invoked");
+    this.invoked("petstore user login");
   }
 
   async PetstoreUserLogout(): Promise<void> {
-    console.log("petstore user logout invoked");
+    this.invoked("petstore user logout");
   }
 
   async PetstoreUserGet(flags: PetstoreUserGetFlags): Promise<void> {
-    console.log("petstore user get invoked");
+    this.invoked("petstore user get");
   }
 
   async PetstoreUserUpdate(flags: PetstoreUserUpdateFlags): Promise<void> {
-    console.log("petstore user update invoked");
+    this.invoked("petstore user update");
   }
 
   async PetstoreUserDelete(flags: PetstoreUserDeleteFlags): Promise<void> {
-    console.log("petstore user delete invoked");
+    this.invoked("petstore user delete");
   }
 
   help(cmd: CommandPrintData): void {

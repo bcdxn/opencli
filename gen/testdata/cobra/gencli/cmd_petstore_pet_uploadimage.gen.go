@@ -22,7 +22,12 @@ func NewCmdPetstorePetUploadImage(a ActionsInterface) *cobra.Command {
 				Id:                 flagId,
 				AdditionalMetadata: flagAdditionalMetadata,
 			}
-			return a.PetstorePetUploadImage(c.Context(), cmdArgs, cmdFlags)
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstorePetUploadImage(ctx, cmdArgs, cmdFlags)
 		},
 	}
 	command.SilenceErrors = true

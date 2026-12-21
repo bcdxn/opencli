@@ -20,6 +20,9 @@ func NewCmdPetstoreUserDelete(a ActionsInterface) *cli.Command {
 			cmdFlags := PetstoreUserDeleteFlags{
 				Username: c.String("username"),
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstoreUserDelete(ctx, cmdFlags)
 		},
 	}

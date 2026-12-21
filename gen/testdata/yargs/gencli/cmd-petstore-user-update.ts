@@ -3,6 +3,8 @@ import yargs from "yargs";
 import { ActionsInterface } from "./actions";
 import {
   PetstoreUserUpdateFlags,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
@@ -15,6 +17,7 @@ interface petstoreUserUpdateArgs {
   "password"?: string;
   "phone"?: string;
   "userStatus"?: number;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -91,6 +94,9 @@ export function newPetstoreUserUpdateCmd(
         phone: argv.phone as string,
         userStatus: argv.userStatus as number,
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstoreUserUpdate(cmdFlags);
     },
   };

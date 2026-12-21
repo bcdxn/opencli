@@ -96,7 +96,11 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- end}}
 {{- if not .IsGroup}}
 {{- range .CobraFlags}}
+{{- if .IsCount}}
+	command.Flags().{{.CobraBindFn}}(&{{.VarName}}, {{goString .FlagName}}, {{goString .Shorthand}}, {{goString .Summary}})
+{{- else}}
 	command.Flags().{{.CobraBindFn}}(&{{.VarName}}, {{goString .FlagName}}, {{goString .Shorthand}}, {{.Default}}, {{goString .Summary}})
+{{- end}}
 {{- end}}
 {{- end}}
 {{- if hasExtraAliases .CobraFlags}}

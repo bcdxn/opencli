@@ -32,6 +32,9 @@ func NewCmdPetstoreStoreOrderPlace(a ActionsInterface) *cli.Command {
 					return a.UsageFunc(getSpecPetstoreStoreOrderPlaceCmd())
 				})
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstoreStoreOrderPlace(ctx, cmdArgs, cmdFlags)
 		},
 	}

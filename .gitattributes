@@ -1,0 +1,18 @@
+# Generator golden files
+gen/testdata/** linguist-generated=true
+codec/testdata/expected.* linguist-generated=true
+
+# ocli's own generated CLI and docs
+internal/cli/gencli/** linguist-generated=true
+docs/ocli.ocs.md linguist-generated=true
+
+# Generated example docs
+examples/docs/** linguist-generated=true
+
+# Copies of the root spec.schema.json and the petstore example spec
+validate/spec.schema.json linguist-generated=true
+web/src/spec.schema.json linguist-generated=true
+web/public/petstore-cli.ocs.yaml linguist-generated=true
+
+# Generated website docs bundle
+web/public/ocli-docs.js linguist-generated=true

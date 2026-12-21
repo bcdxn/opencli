@@ -25,7 +25,12 @@ func NewCmdPetstorePetUpdateForm(a ActionsInterface) *cobra.Command {
 					return a.UsageFunc(getSpecPetstorePetUpdateFormCmd())
 				})
 			}
-			return a.PetstorePetUpdateForm(c.Context(), cmdFlags)
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstorePetUpdateForm(ctx, cmdFlags)
 		},
 	}
 	command.SilenceErrors = true

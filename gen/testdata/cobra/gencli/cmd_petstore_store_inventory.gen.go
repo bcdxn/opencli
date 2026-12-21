@@ -12,7 +12,12 @@ func NewCmdPetstoreStoreInventory(a ActionsInterface) *cobra.Command {
 		Short: "Returns pet inventories by status",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
-			return a.PetstoreStoreInventory(c.Context())
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstoreStoreInventory(ctx)
 		},
 	}
 	command.SilenceErrors = true

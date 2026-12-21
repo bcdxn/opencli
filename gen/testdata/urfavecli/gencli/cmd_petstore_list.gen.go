@@ -21,6 +21,9 @@ func NewCmdPetstoreList(a ActionsInterface) *cli.Command {
 			if len(c.Args().Slice()) > 0 {
 				cmdArgs.HttpArguments = c.Args().Slice()[0]
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstoreList(ctx, cmdArgs)
 		},
 	}

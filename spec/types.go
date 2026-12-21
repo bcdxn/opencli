@@ -1,5 +1,7 @@
 package spec
 
+import "fmt"
+
 //go:generate go run ../internal/genschema -schema ../spec.schema.json -out schema_version_gen.go
 
 // Document represents the top-level OpenCLI document.
@@ -116,6 +118,48 @@ type FlagItem struct {
 	Hidden      bool                `json:"hidden,omitempty" yaml:"hidden,omitempty"`
 	Choices     []Choice            `json:"choices,omitempty" yaml:"choices,omitempty"`
 	AltSources  []AlternativeSource `json:"alternativeSources,omitempty" yaml:"alternativeSources,omitempty"`
+}
+
+// Flag and argument type names as defined by the `ArgumentType` and `FlagType` definitions in the schema.
+const (
+	TypeString  = "string"
+	TypeNumber  = "number"
+	TypeInteger = "integer"
+	TypeBoolean = "boolean"
+	// TypeCount is only valid for flags. A count flag resolves to a single non-negative integer; each
+	// occurrence of the flag (e.g.: `-vvv` or `--verbose --verbose --verbose`) increments the value by
+	// one. Explicit values (e.g.: `--verbose=3`) are not supported equally by all frameworks; best to avoid.
+	TypeCount = "count"
+)
+
+// IsCount reports whether the flag is a `count` flag.
+func (f FlagItem) IsCount() bool {
+	return f.Type == TypeCount
+}
+
+// Validate enforces the flag-level rules of the schema that are not captured by the Go types alone.
+// A `count` flag MUST NOT be variadic or define `choices`, `minItems`, `maxItems`, `default` or
+// `alternativeSources`.
+func (f FlagItem) Validate() error {
+	if !f.IsCount() {
+		return nil
+	}
+	if f.Variadic {
+		return fmt.Errorf("flag %q: a count flag cannot be variadic", f.Name)
+	}
+	if len(f.Choices) > 0 {
+		return fmt.Errorf("flag %q: a count flag cannot define choices", f.Name)
+	}
+	if f.MinItems != 0 || f.MaxItems != 0 {
+		return fmt.Errorf("flag %q: a count flag cannot define minItems or maxItems", f.Name)
+	}
+	if f.Default != nil {
+		return fmt.Errorf("flag %q: a count flag cannot define a default (an absent count flag is always 0)", f.Name)
+	}
+	if len(f.AltSources) > 0 {
+		return fmt.Errorf("flag %q: a count flag cannot define alternativeSources", f.Name)
+	}
+	return nil
 }
 
 type Choice struct {

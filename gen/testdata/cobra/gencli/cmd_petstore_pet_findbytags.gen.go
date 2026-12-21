@@ -16,7 +16,12 @@ func NewCmdPetstorePetFindByTags(a ActionsInterface) *cobra.Command {
 			cmdFlags := PetstorePetFindByTagsFlags{
 				Tags: flagTags,
 			}
-			return a.PetstorePetFindByTags(c.Context(), cmdFlags)
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstorePetFindByTags(ctx, cmdFlags)
 		},
 	}
 	command.SilenceErrors = true

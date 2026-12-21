@@ -2,11 +2,14 @@
 import yargs from "yargs";
 import { ActionsInterface } from "./actions";
 import {
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreStoreInventoryArgs {
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -52,6 +55,9 @@ export function newPetstoreStoreInventoryCmd(
         actions.help(getPetstoreStoreInventoryCmdHelpData());
         process.exit(0);
       }
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstoreStoreInventory();
     },
   };

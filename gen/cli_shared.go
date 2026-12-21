@@ -79,6 +79,8 @@ func toGoType(t string, variadic bool) string {
 		"integer": "int64",
 		"boolean": "bool",
 		"number":  "float64",
+		// count flags are bound by the framework's own counting support, which uses a plain int
+		"count": "int",
 	}[t]
 	if base == "" {
 		base = "string"
@@ -96,6 +98,7 @@ func toTSType(t string, variadic bool) string {
 		"integer": "number",
 		"boolean": "boolean",
 		"number":  "number",
+		"count":   "number",
 	}[t]
 	if base == "" {
 		base = "string"

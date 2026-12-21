@@ -50,6 +50,17 @@ print the version of the CLI
 .PP
 .Type: \fIboolean\fR
 .
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+increase output verbosity
+.PP
+Repeat the flag for more detail: `-v` prints progress, `-vv` adds request details and
+`-vvv` adds full request and response bodies. Short flags may be combined (`-vvv`).
+
+.PP
+.Type: \fIcount\fR
+.
 .
 .SH CONFIG FILES
 .TP

@@ -12,8 +12,19 @@ import (
 {{- end}}
 )
 
+{{- range .GlobalFlags}}
+{{- if .IsCount}}
+var {{.CountVar}} int // global count flag --{{.FlagName}}, written by the flag's Config.Count
+{{- end}}
+{{- end}}
+
 // Run executes the root urfave command and returns an exit code.
 func Run(ctx context.Context, actions ActionsInterface) int {
+{{- range .GlobalFlags}}
+{{- if .IsCount}}
+	{{.CountVar}} = 0 // counting flags only ever increment; start from zero on every run
+{{- end}}
+{{- end}}
 {{- if .HasAltSources}}
 	// Load config file from disk (JSON/YAML/TOML) for $FILE alternative sources
 	loadConfig()
@@ -31,7 +42,11 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 {{- if .Aliases}}
 		Aliases: []string{ {{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{goString $a}}{{end}} },
 {{- end}}
+{{- if .IsCount}}
+		Config: cli.BoolConfig{Count: &{{.CountVar}}},
+{{- else}}
 		Value: {{.Default}},
+{{- end}}
 		Usage: {{goString .Summary}},
 	})
 {{- end}}

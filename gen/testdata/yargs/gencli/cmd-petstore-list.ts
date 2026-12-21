@@ -3,12 +3,15 @@ import yargs from "yargs";
 import { ActionsInterface } from "./actions";
 import {
   PetstoreListArgs,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreListArgs {
   "http-arguments"?: string;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -61,6 +64,9 @@ export function newPetstoreListCmd(
       const cmdArgs: PetstoreListArgs = {
         httpArguments: argv.httpArguments,
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstoreList(cmdArgs);
     },
   };

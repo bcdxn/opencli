@@ -25,6 +25,9 @@ func NewCmdPetstorePetFindByStatus(a ActionsInterface) *cli.Command {
 					return a.UsageFunc(getSpecPetstorePetFindByStatusCmd())
 				})
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstorePetFindByStatus(ctx, cmdFlags)
 		},
 	}

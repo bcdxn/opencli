@@ -16,7 +16,12 @@ func NewCmdPetstoreList(a ActionsInterface) *cobra.Command {
 			if len(args) > 0 {
 				cmdArgs.HttpArguments = args[0]
 			}
-			return a.PetstoreList(c.Context(), cmdArgs)
+			ctx := c.Context()
+			globalFlags := GlobalFlags{
+				Verbose: flagVerbose,
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
+			return a.PetstoreList(ctx, cmdArgs)
 		},
 	}
 	command.SilenceErrors = true

@@ -173,6 +173,32 @@ func TestGenerateDocument_Flags(t *testing.T) {
 	}
 }
 
+func TestGenerateDocument_CountFlag(t *testing.T) {
+	cmd := &cobra.Command{
+		Use: "test",
+		Run: func(cmd *cobra.Command, args []string) {},
+	}
+	cmd.Flags().CountP("verbose", "v", "increase verbosity")
+
+	doc := GenerateDocument(cmd)
+	if len(doc.Commands.Flags) != 1 {
+		t.Fatalf("expected 1 flag, got %d", len(doc.Commands.Flags))
+	}
+	f := doc.Commands.Flags[0]
+	if f.Type != spec.TypeCount {
+		t.Errorf("expected type %q, got %q", spec.TypeCount, f.Type)
+	}
+	if f.Variadic {
+		t.Error("count flags must not be variadic")
+	}
+	if f.Default != nil {
+		t.Errorf("count flags must not carry a default, got %v", f.Default)
+	}
+	if err := f.Validate(); err != nil {
+		t.Errorf("generated count flag must satisfy the spec rules: %v", err)
+	}
+}
+
 func TestGenerateDocument_Arguments(t *testing.T) {
 	cmd := &cobra.Command{
 		Use: "copy <src> <dst>",

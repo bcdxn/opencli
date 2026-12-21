@@ -21,6 +21,9 @@ func NewCmdPetstorePetDelete(a ActionsInterface) *cli.Command {
 				Id:     c.Int64("id"),
 				ApiKey: c.String("api-key"),
 			}
+			ctx = WithGlobalFlags(ctx, GlobalFlags{
+				Verbose: globalFlagVerboseCount,
+			})
 			return a.PetstorePetDelete(ctx, cmdFlags)
 		},
 	}

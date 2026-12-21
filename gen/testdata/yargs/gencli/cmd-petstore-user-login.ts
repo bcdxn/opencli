@@ -3,6 +3,8 @@ import yargs from "yargs";
 import { ActionsInterface } from "./actions";
 import {
   PetstoreUserLoginFlags,
+  GlobalFlags,
+  setGlobalFlags,
 } from "./params";
 import {
   resolveStringFlag
@@ -14,6 +16,7 @@ import { CliError, ExitCode, createBadUserInputError } from "./errors";
 interface petstoreUserLoginArgs {
   "username": string | undefined;
   "password": string | undefined;
+  "verbose"?: number;
   help: boolean;
 }
 
@@ -69,6 +72,9 @@ export function newPetstoreUserLoginCmd(
         username: resolveStringFlag(argv, ["username"], [{ type: "$ENV", property: "PETSTORE_USER" }, { type: "$FILE", property: "$.auth.user" }]),
         password: resolveStringFlag(argv, ["password"], [{ type: "$ENV", property: "PETSTORE_PASS" }, { type: "$FILE", property: "$.auth.pass" }]),
       };
+      setGlobalFlags({
+        verbose: argv.verbose as number,
+      });
       return actions.PetstoreUserLogin(cmdFlags);
     },
   };
