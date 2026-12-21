@@ -91,7 +91,7 @@ type CommandItem struct {
 
 type ArgumentItem struct {
 	Name        string   `json:"name" yaml:"name"`
-	Type        string   `json:"type,omitempty" yaml:"type,omitempty"` // `count` is not a valid argument type
+	Type        string   `json:"type,omitempty" yaml:"type,omitempty"`
 	Variadic    bool     `json:"variadic,omitempty" yaml:"variadic,omitempty"`
 	MinItems    int      `json:"minItems,omitempty" yaml:"minItems,omitempty"`
 	MaxItems    int      `json:"maxItems,omitempty" yaml:"maxItems,omitempty"`
@@ -128,7 +128,7 @@ const (
 	TypeBoolean = "boolean"
 	// TypeCount is only valid for flags. A count flag resolves to a single non-negative integer; each
 	// occurrence of the flag (e.g.: `-vvv` or `--verbose --verbose --verbose`) increments the value by
-	// one. Explicit values (e.g.: `--verbose=3`) are not supported.
+	// one. Explicit values (e.g.: `--verbose=3`) are not supported equally by all frameworks; best to avoid.
 	TypeCount = "count"
 )
 
