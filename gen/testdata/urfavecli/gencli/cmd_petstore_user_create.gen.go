@@ -17,9 +17,10 @@ func NewCmdPetstoreUserCreate(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			positional := c.Args().Slice()
 			cmdArgs := PetstoreUserCreateArgs{}
-			if len(c.Args().Slice()) > 0 {
-				cmdArgs.PathToUserBody = c.Args().Slice()[0]
+			if len(positional) > 0 {
+				cmdArgs.PathToUserBody = positional[0]
 			}
 			cmdFlags := PetstoreUserCreateFlags{
 				Username:  c.String("username"),

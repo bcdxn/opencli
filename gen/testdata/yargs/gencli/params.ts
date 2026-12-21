@@ -15,7 +15,9 @@ export function getGlobalFlags(): GlobalFlags {
 
 // PetstoreListArgs holds the positional arguments for the PetstoreList action.
 export interface PetstoreListArgs {
-  httpArguments: string | undefined;
+  // Every argument given after `--`, as literal strings (empty when none were). The generated code
+  // does not enforce `required`, `minItems` or `maxItems` here; the action decides what to do.
+  httpArguments: string[];
 }
 
 // PetstorePetAddStatus represents the allowed values for the status flag.
@@ -98,6 +100,17 @@ export interface PetstorePetUpdateFormFlags {
 export interface PetstorePetDeleteFlags {
   id: number;
   apiKey?: string | undefined;
+}
+
+// PetstorePetTagArgs holds the positional arguments for the PetstorePetTag action.
+export interface PetstorePetTagArgs {
+  id: string;
+  // Every value supplied (empty when none were). The generated code does not enforce `minItems` or
+  // `maxItems`; the action decides what to do.
+  tags: string[];
+  // Every argument given after `--`, as literal strings (empty when none were). The generated code
+  // does not enforce `required`, `minItems` or `maxItems` here; the action decides what to do.
+  httpArguments: string[];
 }
 
 // PetstorePetUploadImageArgs holds the positional arguments for the PetstorePetUploadImage action.

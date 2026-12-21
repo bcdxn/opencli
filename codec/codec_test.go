@@ -213,6 +213,7 @@ func validateSpec(t *testing.T, d *spec.Document) {
 		"get",
 		"update-form",
 		"delete",
+		"tag",
 		"upload-image",
 	}
 	if got := len(pet.Commands); got != len(expectedPetChildren) {
@@ -240,4 +241,42 @@ func findSubcommand(parent *spec.CommandItem, segment string) *spec.CommandItem 
 		}
 	}
 	return nil
+}
+
+// The petstore `pet tag` command declares every kind of positional argument: a required one, a
+// required variadic one with a minimum, and a passthrough one collected after `--`.
+func TestUnmarshalArgumentKinds(t *testing.T) {
+	for name, unmarshal := range map[string]func() (*spec.Document, error){
+		"yaml": func() (*spec.Document, error) { return codec.UnmarshalYAML(exampleYAML) },
+		"json": func() (*spec.Document, error) { return codec.UnmarshalJSON(exampleJSON) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			doc, err := unmarshal()
+			if err != nil {
+				t.Fatalf("unmarshal failed: %v", err)
+			}
+			pet := findSubcommand(doc.Commands, "pet")
+			if pet == nil {
+				t.Fatal("missing pet command")
+			}
+			tag := findSubcommand(pet, "tag")
+			if tag == nil {
+				t.Fatal("missing pet tag command")
+			}
+			if len(tag.Args) != 3 {
+				t.Fatalf("expected 3 args, got %d", len(tag.Args))
+			}
+
+			id, tags, passthrough := tag.Args[0], tag.Args[1], tag.Args[2]
+			if id.Name != "id" || !id.Required || id.Variadic || id.Passthrough {
+				t.Errorf("unexpected id arg: %+v", id)
+			}
+			if tags.Name != "tags" || !tags.Required || !tags.Variadic || tags.MinItems != 1 || tags.Passthrough {
+				t.Errorf("unexpected tags arg: %+v", tags)
+			}
+			if passthrough.Name != "http-arguments" || !passthrough.Passthrough || passthrough.Variadic {
+				t.Errorf("unexpected passthrough arg: %+v", passthrough)
+			}
+		})
+	}
 }

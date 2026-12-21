@@ -11,6 +11,7 @@ import {
   PetstorePetGetFlags,
   PetstorePetUpdateFormFlags,
   PetstorePetDeleteFlags,
+  PetstorePetTagArgs,
   PetstorePetUploadImageArgs,
   PetstorePetUploadImageFlags,
   PetstoreStoreOrderPlaceArgs,
@@ -35,6 +36,7 @@ export interface ActionsInterface {
   PetstorePetGet(flags: PetstorePetGetFlags): Promise<void>;
   PetstorePetUpdateForm(flags: PetstorePetUpdateFormFlags): Promise<void>;
   PetstorePetDelete(flags: PetstorePetDeleteFlags): Promise<void>;
+  PetstorePetTag(args: PetstorePetTagArgs): Promise<void>;
   PetstorePetUploadImage(args: PetstorePetUploadImageArgs, flags: PetstorePetUploadImageFlags): Promise<void>;
   PetstoreStoreInventory(): Promise<void>;
   PetstoreStoreOrderPlace(args: PetstoreStoreOrderPlaceArgs, flags: PetstoreStoreOrderPlaceFlags): Promise<void>;

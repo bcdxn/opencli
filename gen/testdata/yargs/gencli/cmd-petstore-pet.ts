@@ -7,6 +7,7 @@ import { newPetstorePetFindByTagsCmd } from "./cmd-petstore-pet-find-by-tags";
 import { newPetstorePetGetCmd } from "./cmd-petstore-pet-get";
 import { newPetstorePetUpdateFormCmd } from "./cmd-petstore-pet-update-form";
 import { newPetstorePetDeleteCmd } from "./cmd-petstore-pet-delete";
+import { newPetstorePetTagCmd } from "./cmd-petstore-pet-tag";
 import { newPetstorePetUploadImageCmd } from "./cmd-petstore-pet-upload-image";
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
@@ -26,6 +27,7 @@ export function newPetstorePetCmd(
         .command(newPetstorePetGetCmd(actions))
         .command(newPetstorePetUpdateFormCmd(actions))
         .command(newPetstorePetDeleteCmd(actions))
+        .command(newPetstorePetTagCmd(actions))
         .command(newPetstorePetUploadImageCmd(actions))
         .demandCommand(1)
         .help(false)
@@ -96,6 +98,7 @@ function getPetstorePetCmdHelpData(): CommandPrintData {
       { segment: "get", commandLine: "get", summary: "Find pet by ID" },
       { segment: "update-form", commandLine: "update-form", summary: "Update a pet using form data" },
       { segment: "delete", commandLine: "delete", summary: "Delete a pet" },
+      { segment: "tag", commandLine: "tag", summary: "Add one or more tags to a pet" },
       { segment: "upload-image", commandLine: "upload-image", summary: "Upload an image for a pet" },
     ],
   };

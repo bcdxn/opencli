@@ -223,6 +223,42 @@
       ],
       "summary": "Find pet by ID"
     },
+    "petstore pet tag <id> <tags...> [flags]": {
+      "args": [
+        {
+          "name": "id",
+          "required": true,
+          "summary": "The ID of the pet to tag",
+          "type": "string"
+        },
+        {
+          "minItems": 1,
+          "name": "tags",
+          "required": true,
+          "summary": "The tags to add to the pet",
+          "type": "string",
+          "variadic": true
+        },
+        {
+          "name": "http-arguments",
+          "passthrough": true,
+          "summary": "additional arguments to pass to underlying HTTP client",
+          "type": "string"
+        }
+      ],
+      "description": "Tag a pet with one or more labels. Everything after `--` is passed through, untouched, to the\nunderlying HTTP client.\n",
+      "examples": [
+        {
+          "content": "$ petstore pet tag 102 friendly vaccinated\n# ✓ Pet 102 tagged with: friendly, vaccinated\n",
+          "title": "Tag a pet"
+        },
+        {
+          "content": "$ petstore pet tag 102 friendly -- --timeout 5s\n# ✓ Pet 102 tagged with: friendly\n",
+          "title": "Tag a pet and pass extra arguments to the HTTP client"
+        }
+      ],
+      "summary": "Add one or more tags to a pet"
+    },
     "petstore pet update [flags]": {
       "args": [
         {

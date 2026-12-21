@@ -5,7 +5,7 @@ import "context"
 
 // PetstoreListArgs holds the positional arguments for the PetstoreList action.
 type PetstoreListArgs struct {
-	HttpArguments string
+	HttpArguments []string
 }
 
 // PetstorePetAddStatus represents the allowed values for the Status flag.
@@ -128,6 +128,13 @@ type PetstorePetUpdateFormFlags struct {
 type PetstorePetDeleteFlags struct {
 	Id     int64
 	ApiKey string
+}
+
+// PetstorePetTagArgs holds the positional arguments for the PetstorePetTag action.
+type PetstorePetTagArgs struct {
+	Id            string
+	Tags          []string
+	HttpArguments []string
 }
 
 // PetstorePetUploadImageArgs holds the positional arguments for the PetstorePetUploadImage action.

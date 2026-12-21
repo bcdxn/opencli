@@ -17,9 +17,10 @@ func NewCmdPetstoreStoreOrderPlace(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			positional := c.Args().Slice()
 			cmdArgs := PetstoreStoreOrderPlaceArgs{}
-			if len(c.Args().Slice()) > 0 {
-				cmdArgs.PathToOrderBody = c.Args().Slice()[0]
+			if len(positional) > 0 {
+				cmdArgs.PathToOrderBody = positional[0]
 			}
 			cmdFlags := PetstoreStoreOrderPlaceFlags{
 				PetId:    c.Int64("pet-id"),

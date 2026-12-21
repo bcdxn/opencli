@@ -12,8 +12,37 @@ import (
 
 var globalFlagVerboseCount int // global count flag --verbose, written by the flag's Config.Count
 
+// argsAfterDash is how many command line arguments followed the `--` terminator on the last Run.
+// urfave/cli drops the terminator from a command's arguments, so Run records where it was and
+// splitAtDash uses that to tell passthrough arguments from positional ones. A command run without
+// going through Run (for example, a generated command constructor invoked directly) has no
+// terminator recorded, so all of its arguments are treated as positional.
+var argsAfterDash int
+
+// countAfterDash returns the number of arguments after the first `--` terminator in args, where
+// args[0] is the program name.
+func countAfterDash(args []string) int {
+	for i := 1; i < len(args); i++ {
+		if args[i] == "--" {
+			return len(args) - i - 1
+		}
+	}
+	return 0
+}
+
+// splitAtDash splits a command's arguments into the positional ones (before the `--` terminator)
+// and the passthrough ones (after it).
+func splitAtDash(args []string) (positional, passthrough []string) {
+	n := argsAfterDash
+	if n <= 0 || n > len(args) {
+		return args, nil
+	}
+	return args[:len(args)-n], args[len(args)-n:]
+}
+
 // Run executes the root urfave command and returns an exit code.
 func Run(ctx context.Context, actions ActionsInterface) int {
+	argsAfterDash = countAfterDash(os.Args)
 	globalFlagVerboseCount = 0 // counting flags only ever increment; start from zero on every run
 	// Load config file from disk (JSON/YAML/TOML) for $FILE alternative sources
 	loadConfig()

@@ -28,7 +28,7 @@ export function newGflagEchoCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, gflagEchoArgs> {
   return {
-    command: "echo <text>",
+    command: "echo [text]",
     describe: "Echo a single argument back",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<gflagEchoArgs> => {
       return argv

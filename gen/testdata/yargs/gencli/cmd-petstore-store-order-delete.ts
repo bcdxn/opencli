@@ -26,6 +26,8 @@ export function newPetstoreStoreOrderDeleteCmd(
         .positional("id", {
           describe: "",
           type: "number",
+          // yargs enforces required positionals through the <name> in the command string; this only
+          // makes the inferred argv type non-optional.
           demandOption: true,
         })
         .help(false)

@@ -4,6 +4,7 @@ import {
   PetstoreListArgs,
   PetstorePetAddArgs,
   PetstorePetAddFlags,
+  PetstorePetTagArgs,
   PetstorePetUpdateArgs,
   PetstorePetUpdateFlags,
   PetstorePetFindByStatusFlags,
@@ -29,6 +30,12 @@ import { defaultHelpFn, defaultUsageFn } from "./gencli/help";
 import { CommandPrintData } from "./gencli/types";
 
 export class Actions implements ActionsInterface {
+  // printList prints a list of values as JSON on one line, e.g. `tags: ["a","b"]`. Nothing is printed
+  // for an empty list.
+  private printList(label: string, values: string[]): void {
+    if (values.length > 0) console.log(`${label}: ${JSON.stringify(values)}`);
+  }
+
   // invoked reports that a command ran. It demonstrates the global, count-typed `--verbose` flag:
   // every repetition of -v (or --verbose) raises the verbosity the action observes.
   private invoked(command: string): void {
@@ -42,6 +49,8 @@ export class Actions implements ActionsInterface {
 
   async PetstoreList(args: PetstoreListArgs): Promise<void> {
     this.invoked("petstore list");
+    // Everything after `--`, untouched: `petstore list -- --foo 007` => ["--foo", "007"]
+    this.printList("passthrough", args.httpArguments);
   }
 
   async PetstorePetAdd(
@@ -49,6 +58,15 @@ export class Actions implements ActionsInterface {
     flags: PetstorePetAddFlags,
   ): Promise<void> {
     this.invoked("petstore pet add");
+  }
+
+  // PetstorePetTag shows every kind of positional argument: a required one (id), a variadic one that
+  // collects every remaining value (tags) and a passthrough one that collects whatever follows `--`.
+  async PetstorePetTag(args: PetstorePetTagArgs): Promise<void> {
+    this.invoked("petstore pet tag");
+    console.log(`id: ${args.id}`);
+    this.printList("tags", args.tags);
+    this.printList("passthrough", args.httpArguments);
   }
 
   async PetstorePetUpdate(

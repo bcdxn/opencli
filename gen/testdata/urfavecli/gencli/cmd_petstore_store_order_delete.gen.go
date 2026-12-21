@@ -17,9 +17,18 @@ func NewCmdPetstoreStoreOrderDelete(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			positional := c.Args().Slice()
+			// A required positional argument must be given (a variadic one at least once), as it must in
+			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
+			// left to the action.
+			if len(positional) <= 0 {
+				return BadUserInput("missing required argument: <id>", func() error {
+					return a.UsageFunc(getSpecPetstoreStoreOrderDeleteCmd())
+				})
+			}
 			cmdArgs := PetstoreStoreOrderDeleteArgs{}
-			if len(c.Args().Slice()) > 0 {
-				cmdArgs.Id = c.Args().Slice()[0]
+			if len(positional) > 0 {
+				cmdArgs.Id = positional[0]
 			}
 			ctx = WithGlobalFlags(ctx, GlobalFlags{
 				Verbose: globalFlagVerboseCount,

@@ -4,6 +4,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/bcdxn/opencli/spec"
 )
 
 // toPascalCase converts a kebab-case, snake_case, or camelCase string to PascalCase.
@@ -90,6 +92,44 @@ func toGoType(t string, variadic bool) string {
 		return "[]" + base
 	}
 	return base
+}
+
+// goArgGoType is the Go type of a positional argument as the action receives it. Positional values
+// arrive from the framework as strings. A variadic argument collects every remaining positional value
+// and a passthrough argument collects everything after the `--` terminator, so both are string slices.
+func goArgGoType(arg spec.ArgumentItem) string {
+	if arg.Variadic || arg.Passthrough {
+		return "[]string"
+	}
+	return "string"
+}
+
+// goArgFieldType is goArgGoType, but using the generated enum type (and a slice of it for variadic
+// arguments) when the argument declares choices. Passthrough values are never constrained by choices.
+func goArgFieldType(arg spec.ArgumentItem, typeName string) string {
+	if typeName == "" || arg.Passthrough {
+		return goArgGoType(arg)
+	}
+	if arg.Variadic {
+		return "[]" + typeName
+	}
+	return typeName
+}
+
+// positionalArgIndexes returns, for each argument, its index among the positional arguments (those
+// that are not passthrough), or -1 for passthrough arguments, which are not positional.
+func positionalArgIndexes(args []spec.ArgumentItem) []int {
+	out := make([]int, len(args))
+	next := 0
+	for i, arg := range args {
+		if arg.Passthrough {
+			out[i] = -1
+			continue
+		}
+		out[i] = next
+		next++
+	}
+	return out
 }
 
 // toTSType maps an OpenCLI spec type to a TypeScript type string.

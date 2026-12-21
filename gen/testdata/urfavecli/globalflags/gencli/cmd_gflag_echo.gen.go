@@ -17,9 +17,10 @@ func NewCmdGflagEcho(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			positional := c.Args().Slice()
 			cmdArgs := GflagEchoArgs{}
-			if len(c.Args().Slice()) > 0 {
-				cmdArgs.Text = c.Args().Slice()[0]
+			if len(positional) > 0 {
+				cmdArgs.Text = positional[0]
 			}
 			globalFlags := GlobalFlags{
 				Debug:        c.Bool("debug"),

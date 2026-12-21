@@ -269,6 +269,36 @@ commands:
         $ petstore pet delete --id 102 --api-key demo-api-key
         # ✓ Pet 102 deleted successfully
 
+  petstore pet tag <id> <tags...> [flags] -- <arguments>:
+    summary: Add one or more tags to a pet
+    description: |
+      Tag a pet with one or more labels. Everything after `--` is passed through, untouched, to the
+      underlying HTTP client.
+    args:
+    - name: id
+      type: string
+      summary: The ID of the pet to tag
+      required: true
+    - name: tags
+      type: string
+      summary: The tags to add to the pet
+      required: true
+      variadic: true
+      minItems: 1
+    - name: http-arguments
+      type: string
+      summary: additional arguments to pass to underlying HTTP client
+      passthrough: true
+    examples:
+    - title: Tag a pet
+      content: |
+        $ petstore pet tag 102 friendly vaccinated
+        # ✓ Pet 102 tagged with: friendly, vaccinated
+    - title: Tag a pet and pass extra arguments to the HTTP client
+      content: |
+        $ petstore pet tag 102 friendly -- --timeout 5s
+        # ✓ Pet 102 tagged with: friendly
+
   petstore pet upload-image <path-to-file> [flags]:
     summary: Upload an image for a pet
     description: |

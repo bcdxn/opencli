@@ -10,7 +10,7 @@ import { CommandPrintData } from "./types";
 import { CliError, ExitCode, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreListArgs {
-  "http-arguments"?: string;
+  "--"?: string[];
   "verbose"?: number;
   help: boolean;
 }
@@ -19,14 +19,12 @@ export function newPetstoreListCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, petstoreListArgs> {
   return {
-    command: "list <http-arguments>",
+    command: "list",
     describe: "List all endpoints available",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreListArgs> => {
       return argv
-        .positional("http-arguments", {
-          describe: "",
-          type: "string",
-        })
+        // Arguments after `--` are exposed as argv["--"], untouched: no number coercion.
+        .parserConfiguration({ "populate--": true, "parse-positional-numbers": false })
         .help(false)
         .option("help", {
           alias: "h",
@@ -62,7 +60,7 @@ export function newPetstoreListCmd(
         process.exit(0);
       }
       const cmdArgs: PetstoreListArgs = {
-        httpArguments: argv.httpArguments,
+        httpArguments: argv["--"] ?? [],
       };
       setGlobalFlags({
         verbose: argv.verbose as number,

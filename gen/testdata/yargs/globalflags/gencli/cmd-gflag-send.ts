@@ -30,7 +30,7 @@ export function newGflagSendCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, gflagSendArgs> {
   return {
-    command: "send <recipient>",
+    command: "send [recipient]",
     describe: "Send a message the given number of times",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<gflagSendArgs> => {
       return argv

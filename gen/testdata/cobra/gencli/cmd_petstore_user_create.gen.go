@@ -19,9 +19,10 @@ func NewCmdPetstoreUserCreate(a ActionsInterface) *cobra.Command {
 		Short: "Create a user",
 		Long:  "Create a new user using a JSON payload or explicit flags.",
 		RunE: func(c *cobra.Command, args []string) error {
+			positional := args
 			cmdArgs := PetstoreUserCreateArgs{}
-			if len(args) > 0 {
-				cmdArgs.PathToUserBody = args[0]
+			if len(positional) > 0 {
+				cmdArgs.PathToUserBody = positional[0]
 			}
 			cmdFlags := PetstoreUserCreateFlags{
 				Username:  flagUsername,

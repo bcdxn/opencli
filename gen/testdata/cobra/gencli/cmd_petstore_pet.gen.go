@@ -27,6 +27,7 @@ func NewCmdPetstorePet(a ActionsInterface) *cobra.Command {
 	command.AddCommand(NewCmdPetstorePetGet(a))
 	command.AddCommand(NewCmdPetstorePetUpdateForm(a))
 	command.AddCommand(NewCmdPetstorePetDelete(a))
+	command.AddCommand(NewCmdPetstorePetTag(a))
 	command.AddCommand(NewCmdPetstorePetUploadImage(a))
 	command.SetHelpFunc(func(_ *cobra.Command, _ []string) {
 		a.HelpFunc(getSpecPetstorePetCmd())
@@ -64,6 +65,7 @@ func getSpecPetstorePetCmd() *spec.CommandItem {
 			{Segment: "get", Summary: "Find pet by ID"},
 			{Segment: "update-form", Summary: "Update a pet using form data"},
 			{Segment: "delete", Summary: "Delete a pet"},
+			{Segment: "tag", Summary: "Add one or more tags to a pet"},
 			{Segment: "upload-image", Summary: "Upload an image for a pet"},
 		},
 	}

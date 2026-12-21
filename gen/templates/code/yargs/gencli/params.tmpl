@@ -48,7 +48,14 @@ export enum {{$t}} {
 // {{.ArgsTypeName}} holds the positional arguments for the {{.MethodName}} action.
 export interface {{.ArgsTypeName}} {
 {{- range .Args}}
-  {{.FieldName}}: {{.TSType}}{{if not .IsRequired}} | undefined{{end}};
+{{- if .IsPassthrough}}
+  // Every argument given after `--`, as literal strings (empty when none were). The generated code
+  // does not enforce `required`, `minItems` or `maxItems` here; the action decides what to do.
+{{- else if .IsList}}
+  // Every value supplied (empty when none were). The generated code does not enforce `minItems` or
+  // `maxItems`; the action decides what to do.
+{{- end}}
+  {{.FieldName}}: {{.TSType}}{{if and (not .IsRequired) (not .IsList)}} | undefined{{end}};
 {{- end}}
 }
 {{end}}
