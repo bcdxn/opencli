@@ -84,7 +84,7 @@ function getPetstorePetFindByTagsCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     flags: [
-      { name: "tags", summary: "The tags to filter pets by", aliases: [], type: String, isVariadic: true },
+      { name: "tags", summary: "The tags to filter pets by", aliases: [], type: "string", isVariadic: true },
     ],
   };
 }

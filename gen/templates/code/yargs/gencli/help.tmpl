@@ -105,16 +105,29 @@ function appendFlagSections(
           ...shorts.slice(1).map((a) => `-${a}`),
           ...longs.map((a) => `--${a}`),
         ];
+        // Secondary information (default value, additional aliases) is dimmed on its own lines
+        // beneath the description to set it apart from the description itself.
         let description = escapeChalk(f.summary);
-        if (also.length) {
-          description += `${os.EOL}{dim Also: ${escapeChalk(also.join(", "))}}`;
+        const meta: string[] = [];
+        if (f.defaultText) {
+          meta.push(`{dim ${escapeChalk(f.defaultText)}}`);
         }
+        if (also.length) {
+          meta.push(`{dim Also: ${escapeChalk(also.join(", "))}}`);
+        }
+        for (const line of meta) {
+          description += `${description ? os.EOL : ""}${line}`;
+        }
+        // The type label is spelled out for every flag, using the spec's own type names (string,
+        // number, integer, boolean, count), so help reads the same as in the Go CLIs. command-line-usage
+        // would otherwise hide the label of Boolean options.
+        const typeLabel = `{underline ${f.type ?? "string"}${f.isVariadic ? "..." : ""}}`;
         return {
           name: f.name,
           alias: alias,
           description: description,
           multiple: f.isVariadic,
-          type: f.type,
+          typeLabel: typeLabel,
         };
       }),
     } as commandLineUsage.OptionList);

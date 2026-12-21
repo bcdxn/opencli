@@ -120,10 +120,10 @@ function getPetstorePetUpdateCmdHelpData(): CommandPrintData {
       { name: "path-to-req-body", summary: "The path to a JSON file containing the updated pet payload", isRequired: false },
     ],
     flags: [
-      { name: "name", summary: "The updated name of the pet", aliases: ["n"], type: String },
-      { name: "status", summary: "The updated pet status", aliases: [], type: String },
-      { name: "photo-urls", summary: "A list of photo URLs to display for the pet", aliases: ["p"], type: String, isVariadic: true },
-      { name: "tags", summary: "Tags to assign to the pet", aliases: [], type: String, isVariadic: true },
+      { name: "name", summary: "The updated name of the pet", aliases: ["n"], type: "string" },
+      { name: "status", summary: "The updated pet status", aliases: [], type: "string" },
+      { name: "photo-urls", summary: "A list of photo URLs to display for the pet", aliases: ["p"], type: "string", isVariadic: true },
+      { name: "tags", summary: "Tags to assign to the pet", aliases: [], type: "string", isVariadic: true },
     ],
   };
 }

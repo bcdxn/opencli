@@ -116,10 +116,10 @@ function getPetstoreStoreOrderPlaceCmdHelpData(): CommandPrintData {
       { name: "path-to-order-body", summary: "The path to a JSON file containing the order payload", isRequired: false },
     ],
     flags: [
-      { name: "pet-id", summary: "The ID of the pet to order", aliases: [], type: Number },
-      { name: "quantity", summary: "How many pets to order", aliases: [], type: Number },
-      { name: "status", summary: "The order status", aliases: [], type: String },
-      { name: "complete", summary: "Whether the order has been completed", aliases: [], type: Boolean },
+      { name: "pet-id", summary: "The ID of the pet to order", aliases: [], type: "integer" },
+      { name: "quantity", summary: "How many pets to order", aliases: [], type: "integer" },
+      { name: "status", summary: "The order status", aliases: [], type: "string" },
+      { name: "complete", summary: "Whether the order has been completed", aliases: [], type: "boolean" },
     ],
   };
 }

@@ -84,7 +84,7 @@ function getPetstorePetGetCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     flags: [
-      { name: "id", summary: "The ID of the pet to retrieve", aliases: [], type: Number },
+      { name: "id", summary: "The ID of the pet to retrieve", aliases: [], type: "integer" },
     ],
   };
 }

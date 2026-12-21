@@ -459,19 +459,13 @@ func flagAdditionalAliases(flag spec.FlagItem) []string {
 	return append(shorts, longs...)
 }
 
+// flagValueType returns the flag's type as the spec names it (string, number, integer, boolean or
+// count) so that help reads the same in every generated CLI, whatever its framework or language.
 func flagValueType(flag spec.FlagItem) string {
-	switch flag.Type {
-	case "count":
-		return "count"
-	case "integer":
-		return "int64"
-	case "number":
-		return "float64"
-	case "boolean":
-		return "bool"
-	default:
+	if flag.Type == "" {
 		return "string"
 	}
+	return flag.Type
 }
 
 func variadicSuffix(flag spec.FlagItem) string {
