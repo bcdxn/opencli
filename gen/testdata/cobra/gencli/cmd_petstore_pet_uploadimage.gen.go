@@ -14,6 +14,7 @@ func NewCmdPetstorePetUploadImage(a ActionsInterface) *cobra.Command {
 		Short: "Upload an image for a pet",
 		Long:  "Upload a binary image file for the specified pet.",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			positional := args
 			// A required positional argument must be given (a variadic one at least once), as it must in
 			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
@@ -26,6 +27,16 @@ func NewCmdPetstorePetUploadImage(a ActionsInterface) *cobra.Command {
 			cmdArgs := PetstorePetUploadImageArgs{}
 			if len(positional) > 0 {
 				cmdArgs.PathToFile = positional[0]
+			}
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+			if !c.Flags().Changed("id") {
+				missing = append(missing, missingFlag{Name: "id", Hint: ""})
+			}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc(getSpecPetstorePetUploadImageCmd())
+			}); err != nil {
+				return err
 			}
 			cmdFlags := PetstorePetUploadImageFlags{
 				Id:                 flagId,

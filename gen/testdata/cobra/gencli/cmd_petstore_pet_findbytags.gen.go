@@ -13,6 +13,7 @@ func NewCmdPetstorePetFindByTags(a ActionsInterface) *cobra.Command {
 		Short: "Find pets by tags",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			cmdFlags := PetstorePetFindByTagsFlags{
 				Tags: flagTags,
 			}

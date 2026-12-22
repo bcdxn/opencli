@@ -17,6 +17,17 @@ func NewCmdPetstoreUserDelete(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			actionStarted = true
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+			if !c.IsSet("username") {
+				missing = append(missing, missingFlag{Name: "username", Hint: ""})
+			}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc(getSpecPetstoreUserDeleteCmd())
+			}); err != nil {
+				return err
+			}
 			cmdFlags := PetstoreUserDeleteFlags{
 				Username: c.String("username"),
 			}

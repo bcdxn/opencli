@@ -17,6 +17,7 @@ func NewCmdPetstorePetUploadImage(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			actionStarted = true
 			positional := c.Args().Slice()
 			// A required positional argument must be given (a variadic one at least once), as it must in
 			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
@@ -29,6 +30,16 @@ func NewCmdPetstorePetUploadImage(a ActionsInterface) *cli.Command {
 			cmdArgs := PetstorePetUploadImageArgs{}
 			if len(positional) > 0 {
 				cmdArgs.PathToFile = positional[0]
+			}
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+			if !c.IsSet("id") {
+				missing = append(missing, missingFlag{Name: "id", Hint: ""})
+			}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc(getSpecPetstorePetUploadImageCmd())
+			}); err != nil {
+				return err
 			}
 			cmdFlags := PetstorePetUploadImageFlags{
 				Id:                 c.Int64("id"),

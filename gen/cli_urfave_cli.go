@@ -28,6 +28,9 @@ type urfaveCliAllCommandsTmplData struct {
 	// HasAltSources is true if any flag declares an alternative source, which
 	// requires emitting gencli/config.gen.go and calling loadConfig at startup.
 	HasAltSources bool
+	// HasRequiredFlags is true if any flag is required with no default, in which case errors.gen.go
+	// includes the helper that reports every missing required flag at once.
+	HasRequiredFlags bool
 	// HasFileAltSource is true if any flag declares a $FILE alternative source,
 	// which requires the generated config code to import a JSONPath library.
 	HasFileAltSource bool
@@ -97,6 +100,9 @@ type urfaveCliFlagEntry struct {
 	// Config.Count increments the variable named by CountVar on every occurrence (`-vvv`).
 	IsCount  bool
 	CountVar string // Go variable the count is written to; package-level for global flags
+	// MustBeGiven is true for a required flag with no default: the command line (or, when it has
+	// alternative sources, one of them) has to supply a value.
+	MustBeGiven bool
 }
 
 //go:embed templates/code/urfavecli
@@ -153,19 +159,20 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 			}
 
 			globalFlags = append(globalFlags, urfaveCliFlagEntry{
-				FieldName:  toPascalCase(flag.Name),
-				FlagName:   flag.Name,
-				GoType:     toGoType(flag.Type, flag.Variadic),
-				UrfaveFlag: urfaveCliFlagStruct(flag.Type, flag.Variadic),
-				Default:    urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
-				Summary:    flag.Summary,
-				TypeName:   flagTypeName,
-				Choices:    choices,
-				Aliases:    flag.Aliases,
-				Accessor:   urfaveCliAccessor(flag.Type, flag.Variadic),
-				AltSources: flag.AltSources,
-				IsCount:    flag.IsCount(),
-				CountVar:   "globalFlag" + toPascalCase(flag.Name) + "Count",
+				FieldName:   toPascalCase(flag.Name),
+				FlagName:    flag.Name,
+				GoType:      toGoType(flag.Type, flag.Variadic),
+				UrfaveFlag:  urfaveCliFlagStruct(flag.Type, flag.Variadic),
+				Default:     urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
+				Summary:     flag.Summary,
+				TypeName:    flagTypeName,
+				Choices:     choices,
+				Aliases:     flag.Aliases,
+				Accessor:    urfaveCliAccessor(flag.Type, flag.Variadic),
+				AltSources:  flag.AltSources,
+				IsCount:     flag.IsCount(),
+				MustBeGiven: flag.Required && flag.Default == nil,
+				CountVar:    "globalFlag" + toPascalCase(flag.Name) + "Count",
 			})
 		}
 	}
@@ -184,9 +191,14 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 		anyPassthroughArg = anyPassthroughArg || cmdFiles[i].HasPassthroughArg
 	}
 	cmdFiles[0].UseShortOptionHandling = anyCountFlag
+	hasRequiredFlags := anyUrfaveMustBeGiven(globalFlags)
+	for i := range cmdFiles {
+		hasRequiredFlags = hasRequiredFlags || anyUrfaveMustBeGiven(cmdFiles[i].UrfaveFlags)
+	}
 
 	allCmdsData := urfaveCliAllCommandsTmplData{
 		ModuleVersion:      opts.ModuleVersion,
+		HasRequiredFlags:   hasRequiredFlags,
 		Binary:             binary,
 		BinaryPascal:       binaryPascal,
 		LeafCommands:       leafCommands,
@@ -395,19 +407,20 @@ func walkUrfaveCliCmdTree(
 			HasDefault: flag.Default != nil,
 		})
 		urfaveFlags = append(urfaveFlags, urfaveCliFlagEntry{
-			FieldName:  toPascalCase(flag.Name),
-			FlagName:   flag.Name,
-			GoType:     toGoType(flag.Type, flag.Variadic),
-			UrfaveFlag: urfaveCliFlagStruct(flag.Type, flag.Variadic),
-			Default:    urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
-			Summary:    flag.Summary,
-			TypeName:   flagTypeName,
-			IsVariadic: flag.Variadic,
-			Aliases:    flag.Aliases,
-			Accessor:   urfaveCliAccessor(flag.Type, flag.Variadic),
-			AltSources: flag.AltSources,
-			IsCount:    flag.IsCount(),
-			CountVar:   "flag" + toPascalCase(flag.Name) + "Count",
+			FieldName:   toPascalCase(flag.Name),
+			FlagName:    flag.Name,
+			GoType:      toGoType(flag.Type, flag.Variadic),
+			UrfaveFlag:  urfaveCliFlagStruct(flag.Type, flag.Variadic),
+			Default:     urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
+			Summary:     flag.Summary,
+			TypeName:    flagTypeName,
+			IsVariadic:  flag.Variadic,
+			Aliases:     flag.Aliases,
+			Accessor:    urfaveCliAccessor(flag.Type, flag.Variadic),
+			AltSources:  flag.AltSources,
+			IsCount:     flag.IsCount(),
+			MustBeGiven: flag.Required && flag.Default == nil,
+			CountVar:    "flag" + toPascalCase(flag.Name) + "Count",
 		})
 	}
 
@@ -479,7 +492,23 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 		// hasChoiceGlobals reports whether any global flag is choice-constrained, in which case the
 		// handler must hoist the GlobalFlags literal into a local so each entry can be validated
 		// with IsValid() before being injected into context. Specs without such flags keep the
-		// compact inline form (zero golden churn).
+		// compact inline form.
+		// hoistGlobals reports whether the handler must build the GlobalFlags literal as a local
+		// before injecting it into context: when a global is choice-constrained (validated with
+		// IsValid()).
+		"hoistGlobals": func(flags []urfaveCliFlagEntry) bool {
+			for _, f := range flags {
+				if f.TypeName != "" {
+					return true
+				}
+			}
+			return false
+		},
+		"altSources":       formatAltSources,
+		"requiredFlagHint": requiredFlagHint,
+		"anyMustBeGiven":   func(a, b []urfaveCliFlagEntry) bool { return anyUrfaveMustBeGiven(a) || anyUrfaveMustBeGiven(b) },
+		"altKind":          goAltKind,
+		"isSliceType":      func(goType string) bool { return strings.HasPrefix(goType, "[]") },
 		"hasChoiceGlobals": func(flags []urfaveCliFlagEntry) bool {
 			for _, f := range flags {
 				if f.TypeName != "" {
@@ -670,4 +699,14 @@ func formatAltSources(sources []spec.AlternativeSource) string {
 		parts = append(parts, fmt.Sprintf("{Type: %q, Property: %q}", s.Type, s.Property))
 	}
 	return fmt.Sprintf("[]AltSource{%s}", strings.Join(parts, ", "))
+}
+
+// anyUrfaveMustBeGiven reports whether any flag is required with no default.
+func anyUrfaveMustBeGiven(flags []urfaveCliFlagEntry) bool {
+	for _, f := range flags {
+		if f.MustBeGiven {
+			return true
+		}
+	}
+	return false
 }

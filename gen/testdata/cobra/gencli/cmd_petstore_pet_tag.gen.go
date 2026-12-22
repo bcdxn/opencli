@@ -12,6 +12,7 @@ func NewCmdPetstorePetTag(a ActionsInterface) *cobra.Command {
 		Short: "Add one or more tags to a pet",
 		Long:  "Tag a pet with one or more labels. Everything after `--` is passed through, untouched, to the\nunderlying HTTP client.",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			// Arguments after the `--` terminator are passthrough arguments; the rest are positional.
 			positional, passthrough := args, []string(nil)
 			if dash := c.ArgsLenAtDash(); dash >= 0 {

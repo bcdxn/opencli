@@ -11,11 +11,12 @@ import {
 } from "./params";
 import {
   assertChoice,
+  checkAltSource,
   resolveStringFlag
 } from "./config";
 
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, ExitCode, createBadUserInputError, takeInvalidNumber } from "./errors";
 // Local argv shape for this command's builder.
 interface gflagGreetArgs {
   "name": string | undefined;
@@ -33,6 +34,9 @@ export function newGflagGreetCmd(
     describe: "Greet someone by name",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<gflagGreetArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         .option("name", {
           type: "string",
           choices: ["alice", "bob"],
@@ -57,10 +61,9 @@ export function newGflagGreetCmd(
 
           console.log(msg);
           actions.usage(getGflagGreetCmdHelpData());
-          if (
-            msg.includes("Missing required arguments") ||
-            msg.includes("Not enough non-option arguments")
-          ) {
+          // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
+          // Error object; those are user mistakes. An Error means something broke while running the command.
+          if (!err) {
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
@@ -70,6 +73,18 @@ export function newGflagGreetCmd(
       if (argv.help) {
         actions.help(getGflagGreetCmdHelpData());
         process.exit(0);
+      }
+      // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
+      // number instead and it is raised here as a user input error, before the action runs.
+      const _numberErr = takeInvalidNumber();
+      if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getGflagGreetCmdHelpData()));
+      {
+        const _altErr = checkAltSource(["name"], "name", "string", false, [{ type: "$ENV", property: "GFLAG_NAME" }, { type: "$FILE", property: "$.greeting.name" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getGflagGreetCmdHelpData()));
+      }
+      {
+        const _altErr = checkAltSource(["outputFormat", "output-format"], "output-format", "string", false, [{ type: "$ENV", property: "GFLAG_OUTPUT_FORMAT" }, { type: "$FILE", property: "$.greeting.outputFormat" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getGflagGreetCmdHelpData()));
       }
       const cmdFlags: GflagGreetFlags = {
         name: assertChoice("name", (resolveStringFlag(argv, ["name"], [{ type: "$ENV", property: "GFLAG_NAME" }, { type: "$FILE", property: "$.greeting.name" }])) as GflagGreetName | undefined, ["alice", "bob"]),

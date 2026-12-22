@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/bcdxn/opencli/internal/cli/gencli"
@@ -889,5 +890,69 @@ func TestOcliGenCliParseError(t *testing.T) {
 	}
 	if _, ok := err.(*gencli.ValidationError); !ok {
 		t.Errorf("expected ValidationError for parse error, got %T", err)
+	}
+}
+
+// `ocli gen cli --strict` (on by default) makes generated yargs CLIs reject unknown flags and
+// subcommands; `--strict=false` keeps yargs' lenient parsing.
+func TestOcliGenCliStrictFlag(t *testing.T) {
+	specPath := filepath.Join(t.TempDir(), "test-cli.ocs.yaml")
+	if err := os.WriteFile(specPath, []byte(validSpecYAML), 0644); err != nil {
+		t.Fatalf("failed to write temp spec file: %v", err)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		strict bool
+	}{{"strict", true}, {"not strict", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			outDir := t.TempDir()
+			ios, _, _, _ := gencli.TestIOS()
+			actions := Actions{IOS: ios}
+
+			flags := gencli.OcliGenCliFlags{Framework: "yargs", Out: outDir, Strict: tc.strict}
+			if err := actions.OcliGenCli(t.Context(), gencli.OcliGenCliArgs{PathToSpec: specPath}, flags); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			run, err := os.ReadFile(filepath.Join(outDir, "gencli", "run.ts"))
+			if err != nil {
+				t.Fatalf("expected gencli/run.ts to be generated: %v", err)
+			}
+			if got := strings.Contains(string(run), ".strictOptions()"); got != tc.strict {
+				t.Errorf("run.ts strict options = %v, want %v", got, tc.strict)
+			}
+		})
+	}
+}
+
+// Required flags are enforced by the generated command line, which reports every one that is missing
+// in a single bad-user-input error: `ocli gen cli` needs both --out and --framework.
+func TestRunReportsAllMissingRequiredFlags(t *testing.T) {
+	t.Setenv("OCLI_CLI_FRAMEWORK", "")
+
+	run := func(args ...string) (int, string) {
+		ios, _, out, _ := gencli.TestIOS()
+		original := os.Args
+		os.Args = append([]string{"ocli"}, args...)
+		t.Cleanup(func() { os.Args = original })
+		code := gencli.Run(t.Context(), Actions{IOS: ios})
+		return code, out.String()
+	}
+
+	code, out := run("gen", "cli", "spec.ocs.yaml")
+	if code != gencli.ExitCodeBadUserInputErr {
+		t.Fatalf("expected exit code %d, got %d (output: %q)", gencli.ExitCodeBadUserInputErr, code, out)
+	}
+	for _, want := range []string{"missing required flags:", "--out", "--framework (or set $OCLI_CLI_FRAMEWORK"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("expected %q in %q", want, out)
+		}
+	}
+
+	// once one is given, only the other is reported, with the singular wording
+	code, out = run("gen", "cli", "--out", t.TempDir(), "spec.ocs.yaml")
+	if code != gencli.ExitCodeBadUserInputErr || !strings.Contains(out, "--framework is required (or set $OCLI_CLI_FRAMEWORK") {
+		t.Errorf("expected only --framework to be reported with exit code %d, got %d (output: %q)", gencli.ExitCodeBadUserInputErr, code, out)
 	}
 }

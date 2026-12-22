@@ -172,7 +172,7 @@ func (a Actions) UsageFunc(cmd *spec.CommandItem) error {
 }
 
 func (a Actions) IOStreams() gencli.IOStreams {
-	return gencli.DefaultIOS()
+	return a.IOS
 }
 
 func (a Actions) Version() string {

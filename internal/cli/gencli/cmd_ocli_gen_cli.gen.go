@@ -9,11 +9,13 @@ import (
 func NewCmdOcliGenCli(a ActionsInterface) *cobra.Command {
 	var flagOut string
 	var flagFramework string
+	var flagStrict bool
 	command := &cobra.Command{
 		Use:   "cli",
 		Short: "Generate CLI Boilerplate code",
 		Long:  "The `ocli gen cli` command will generate the boilerplate code for\nvarious CLI frameworks from an OpenCLI Spec document.",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			positional := args
 			// A required positional argument must be given (a variadic one at least once), as it must in
 			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
@@ -27,9 +29,28 @@ func NewCmdOcliGenCli(a ActionsInterface) *cobra.Command {
 			if len(positional) > 0 {
 				cmdArgs.PathToSpec = positional[0]
 			}
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+			if !c.Flags().Changed("out") {
+				missing = append(missing, missingFlag{Name: "out", Hint: ""})
+			}
+			if !c.Flags().Changed("framework") && !altSourceGiven([]AltSource{{Type: "$ENV", Property: "OCLI_CLI_FRAMEWORK"}, {Type: "$FILE", Property: "$.cli.framework"}}) {
+				missing = append(missing, missingFlag{Name: "framework", Hint: "or set $OCLI_CLI_FRAMEWORK or config property $.cli.framework"})
+			}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc(getSpecOcliGenCliCmd())
+			}); err != nil {
+				return err
+			}
+			if err := checkAltSource(c.Flags().Changed("framework"), "framework", "string", false, []AltSource{{Type: "$ENV", Property: "OCLI_CLI_FRAMEWORK"}, {Type: "$FILE", Property: "$.cli.framework"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecOcliGenCliCmd())
+				})
+			}
 			cmdFlags := OcliGenCliFlags{
 				Out:       flagOut,
 				Framework: OcliGenCliFramework(resolveStringFlag(c.Flags(), "framework", []AltSource{{Type: "$ENV", Property: "OCLI_CLI_FRAMEWORK"}, {Type: "$FILE", Property: "$.cli.framework"}})),
+				Strict:    flagStrict,
 			}
 			if cmdFlags.Framework != "" && !cmdFlags.Framework.IsValid() {
 				return BadUserInput("invalid value for --framework flag: "+string(cmdFlags.Framework), func() error {
@@ -43,6 +64,7 @@ func NewCmdOcliGenCli(a ActionsInterface) *cobra.Command {
 	command.SilenceUsage = true
 	command.Flags().StringVarP(&flagOut, "out", "o", "", "The path to the directory where the generated code will be output")
 	command.Flags().StringVarP(&flagFramework, "framework", "f", "", "The framework of the CLI boilerplate to generate")
+	command.Flags().BoolVarP(&flagStrict, "strict", "", true, "(Yargs Only) Reject unknown flags and unknown subcommands")
 	command.SetHelpFunc(func(_ *cobra.Command, _ []string) {
 		a.HelpFunc(getSpecOcliGenCliCmd())
 	})
@@ -85,6 +107,13 @@ func getSpecOcliGenCliCmd() *spec.CommandItem {
 				Type:     "string",
 				Variadic: false,
 				Aliases:  []string{"f"},
+			},
+			{
+				Name:     "strict",
+				Summary:  "(Yargs Only) Reject unknown flags and unknown subcommands",
+				Type:     "boolean",
+				Variadic: false,
+				Default:  true,
 			},
 		},
 	}

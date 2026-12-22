@@ -17,6 +17,7 @@ func NewCmdPetstoreStoreInventory(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			actionStarted = true
 			ctx = WithGlobalFlags(ctx, GlobalFlags{
 				Verbose: globalFlagVerboseCount,
 			})

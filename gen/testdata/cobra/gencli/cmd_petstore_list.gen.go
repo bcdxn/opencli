@@ -12,6 +12,7 @@ func NewCmdPetstoreList(a ActionsInterface) *cobra.Command {
 		Short: "List all endpoints available",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			// Arguments after the `--` terminator are passthrough arguments; the rest are positional.
 			positional, passthrough := args, []string(nil)
 			if dash := c.ArgsLenAtDash(); dash >= 0 {

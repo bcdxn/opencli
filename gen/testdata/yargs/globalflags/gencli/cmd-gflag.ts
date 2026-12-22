@@ -7,11 +7,12 @@ import { newGflagSendCmd } from "./cmd-gflag-send";
 import { ActionsInterface } from "./actions";
 import {
   assertChoice,
+  checkAltSource,
   resolveStringFlag
 } from "./config";
 
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, ExitCode, createBadUserInputError, takeInvalidNumber } from "./errors";
 export function newGflagCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}> {
@@ -45,10 +46,9 @@ export function newGflagCmd(
 
           console.log(msg);
           actions.usage(getGflagCmdHelpData());
-          if (
-            msg.includes("Missing required arguments") ||
-            msg.includes("Not enough non-option arguments")
-          ) {
+          // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
+          // Error object; those are user mistakes. An Error means something broke while running the command.
+          if (!err) {
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);

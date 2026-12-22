@@ -218,6 +218,40 @@ function wasSetOnCli(names: string[]): boolean {
   return false;
 }
 
+// checkAltSource reports a value that an alternative source provides but the flag cannot hold, such
+// as an environment variable "abc" for a number flag. It returns the error message, or undefined
+// when there is nothing wrong. Like the resolvers it walks the sources in declared order and stops
+// at the first one that yields a usable value, so a bad value is only an error when it would
+// otherwise have been used, and it is never silently replaced by the flag's default.
+export function checkAltSource(
+  names: string[],
+  flag: string,
+  kind: "string" | "number" | "boolean",
+  variadic: boolean,
+  sources: AltSource[],
+): string | undefined {
+  if (wasSetOnCli(names)) return undefined;
+  const usable = (v: unknown): boolean =>
+    (kind === "number" ? toNumber(v) : kind === "boolean" ? toBool(v) : toString(v))[1];
+  const invalid = (src: AltSource, v: unknown): string =>
+    `invalid value ${String(v)} for --${flag} from ${src.property}: expected ${kind}`;
+  for (const src of sources) {
+    if (variadic) {
+      const items = altSourceItems(src);
+      for (const item of items) {
+        if (!usable(item)) return invalid(src, item);
+      }
+      if (items.length > 0) return undefined;
+      continue;
+    }
+    const v = altSourceValue(src);
+    if (v === null) continue;
+    if (!usable(v)) return invalid(src, v);
+    return undefined;
+  }
+  return undefined;
+}
+
 // resolveStringFlag resolves a string flag from the CLI or its alternative sources, falling
 // back to yargs' parsed value (its bound default when one was declared) otherwise.
 export function resolveStringFlag(argv: any, names: string[], sources: AltSource[]): string | undefined {

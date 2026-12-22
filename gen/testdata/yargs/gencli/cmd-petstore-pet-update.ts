@@ -29,6 +29,9 @@ export function newPetstorePetUpdateCmd(
     describe: "Update an existing pet",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstorePetUpdateArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         .positional("path-to-req-body", {
           describe: "",
           type: "string",
@@ -70,10 +73,9 @@ export function newPetstorePetUpdateCmd(
 
           console.log(msg);
           actions.usage(getPetstorePetUpdateCmdHelpData());
-          if (
-            msg.includes("Missing required arguments") ||
-            msg.includes("Not enough non-option arguments")
-          ) {
+          // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
+          // Error object; those are user mistakes. An Error means something broke while running the command.
+          if (!err) {
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);

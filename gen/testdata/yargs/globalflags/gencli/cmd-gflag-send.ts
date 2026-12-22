@@ -11,11 +11,12 @@ import {
 } from "./params";
 import {
   assertChoice,
+  checkAltSource,
   resolveStringFlag
 } from "./config";
 
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, ExitCode, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors";
 // Local argv shape for this command's builder.
 interface gflagSendArgs {
   "recipient"?: string;
@@ -34,12 +35,16 @@ export function newGflagSendCmd(
     describe: "Send a message the given number of times",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<gflagSendArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         .positional("recipient", {
           describe: "",
           type: "string",
         })
         .option("count", {
           type: "number",
+          coerce: numberCoerce("count", true),
           default: 1,
         })
         .help(false)
@@ -62,10 +67,9 @@ export function newGflagSendCmd(
 
           console.log(msg);
           actions.usage(getGflagSendCmdHelpData());
-          if (
-            msg.includes("Missing required arguments") ||
-            msg.includes("Not enough non-option arguments")
-          ) {
+          // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
+          // Error object; those are user mistakes. An Error means something broke while running the command.
+          if (!err) {
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
@@ -75,6 +79,14 @@ export function newGflagSendCmd(
       if (argv.help) {
         actions.help(getGflagSendCmdHelpData());
         process.exit(0);
+      }
+      // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
+      // number instead and it is raised here as a user input error, before the action runs.
+      const _numberErr = takeInvalidNumber();
+      if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getGflagSendCmdHelpData()));
+      {
+        const _altErr = checkAltSource(["outputFormat", "output-format"], "output-format", "string", false, [{ type: "$ENV", property: "GFLAG_OUTPUT_FORMAT" }, { type: "$FILE", property: "$.greeting.outputFormat" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getGflagSendCmdHelpData()));
       }
       const cmdArgs: GflagSendArgs = {
         recipient: argv.recipient,

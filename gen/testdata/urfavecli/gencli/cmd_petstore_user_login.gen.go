@@ -17,6 +17,17 @@ func NewCmdPetstoreUserLogin(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			actionStarted = true
+			if err := checkAltSource(c.IsSet("username"), "username", "string", false, []AltSource{{Type: "$ENV", Property: "PETSTORE_USER"}, {Type: "$FILE", Property: "$.auth.user"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstoreUserLoginCmd())
+				})
+			}
+			if err := checkAltSource(c.IsSet("password"), "password", "string", false, []AltSource{{Type: "$ENV", Property: "PETSTORE_PASS"}, {Type: "$FILE", Property: "$.auth.pass"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstoreUserLoginCmd())
+				})
+			}
 			cmdFlags := PetstoreUserLoginFlags{
 				Username: resolveStringFlag(c.IsSet("username"), c.String("username"), []AltSource{{Type: "$ENV", Property: "PETSTORE_USER"}, {Type: "$FILE", Property: "$.auth.user"}}),
 				Password: resolveStringFlag(c.IsSet("password"), c.String("password"), []AltSource{{Type: "$ENV", Property: "PETSTORE_PASS"}, {Type: "$FILE", Property: "$.auth.pass"}}),

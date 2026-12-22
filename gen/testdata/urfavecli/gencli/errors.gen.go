@@ -52,3 +52,36 @@ func BadUserInput(message string, usageFn UsageFunc) *CLIError {
 		UsageFunc: usageFn,
 	}
 }
+
+// missingFlag is a required flag that was not provided. Hint says how else it could be set, e.g.
+// "or set $API_TOKEN", and is empty when there is no other way.
+type missingFlag struct {
+	Name string
+	Hint string
+}
+
+// missingFlagsError returns a bad user input error naming every required flag that was not provided,
+// or nil when none is missing.
+func missingFlagsError(missing []missingFlag, usageFn UsageFunc) error {
+	switch len(missing) {
+	case 0:
+		return nil
+	case 1:
+		msg := "--" + missing[0].Name + " is required"
+		if missing[0].Hint != "" {
+			msg += " (" + missing[0].Hint + ")"
+		}
+		return BadUserInput(msg, usageFn)
+	}
+	msg := "missing required flags: "
+	for i, m := range missing {
+		if i > 0 {
+			msg += ", "
+		}
+		msg += "--" + m.Name
+		if m.Hint != "" {
+			msg += " (" + m.Hint + ")"
+		}
+	}
+	return BadUserInput(msg, usageFn)
+}

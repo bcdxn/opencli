@@ -23,6 +23,9 @@ export function newPetstoreUserDeleteCmd(
     describe: "Delete a user",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreUserDeleteArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         .option("username", {
           type: "string",
           demandOption: true,
@@ -47,10 +50,9 @@ export function newPetstoreUserDeleteCmd(
 
           console.log(msg);
           actions.usage(getPetstoreUserDeleteCmdHelpData());
-          if (
-            msg.includes("Missing required arguments") ||
-            msg.includes("Not enough non-option arguments")
-          ) {
+          // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
+          // Error object; those are user mistakes. An Error means something broke while running the command.
+          if (!err) {
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);

@@ -17,6 +17,7 @@ func NewCmdPetstorePetTag(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			actionStarted = true
 			// Arguments after the `--` terminator are passthrough arguments; the rest are positional.
 			positional, passthrough := splitAtDash(c.Args().Slice())
 			// A required positional argument must be given (a variadic one at least once), as it must in

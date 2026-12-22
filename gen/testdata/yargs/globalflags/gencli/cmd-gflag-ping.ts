@@ -9,11 +9,12 @@ import {
 } from "./params";
 import {
   assertChoice,
+  checkAltSource,
   resolveStringFlag
 } from "./config";
 
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, ExitCode, createBadUserInputError, takeInvalidNumber } from "./errors";
 // Local argv shape for this command's builder.
 interface gflagPingArgs {
   "debug"?: boolean;
@@ -30,6 +31,9 @@ export function newGflagPingCmd(
     describe: "Report that the CLI is alive",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<gflagPingArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         .help(false)
         .option("help", {
           alias: "h",
@@ -50,10 +54,9 @@ export function newGflagPingCmd(
 
           console.log(msg);
           actions.usage(getGflagPingCmdHelpData());
-          if (
-            msg.includes("Missing required arguments") ||
-            msg.includes("Not enough non-option arguments")
-          ) {
+          // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
+          // Error object; those are user mistakes. An Error means something broke while running the command.
+          if (!err) {
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
@@ -63,6 +66,14 @@ export function newGflagPingCmd(
       if (argv.help) {
         actions.help(getGflagPingCmdHelpData());
         process.exit(0);
+      }
+      // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
+      // number instead and it is raised here as a user input error, before the action runs.
+      const _numberErr = takeInvalidNumber();
+      if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getGflagPingCmdHelpData()));
+      {
+        const _altErr = checkAltSource(["outputFormat", "output-format"], "output-format", "string", false, [{ type: "$ENV", property: "GFLAG_OUTPUT_FORMAT" }, { type: "$FILE", property: "$.greeting.outputFormat" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getGflagPingCmdHelpData()));
       }
       setGlobalFlags({
         debug: argv.debug as boolean,

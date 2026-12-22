@@ -8,7 +8,7 @@ import { newGflagSendCmd } from "./cmd-gflag-send";
 import { loadConfig, setCliArgv } from "./config";
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode } from "./errors";
+import { CliError, ExitCode, numberCoerce, resetInvalidNumbers } from "./errors";
 import { defaultHelpFn, defaultUsageFn } from "./help";
 
 export async function run(
@@ -21,6 +21,8 @@ export async function run(
   setCliArgv(hideBin(argv));
   // Load config file from disk (JSON/YAML/TOML) for $FILE alternative sources.
   loadConfig();
+  // Forget number problems recorded by an earlier, abandoned parse in this process.
+  resetInvalidNumbers();
   await yargs(hideBin(argv))
     .scriptName("gflag")
     .help(false)
@@ -36,6 +38,7 @@ export async function run(
     .option("timeout", {
       describe: "request timeout in seconds",
       type: "number",
+      coerce: numberCoerce("timeout", true),
       default: 30,
     })
     .option("output-format", {
@@ -45,6 +48,8 @@ export async function run(
       default: "text",
     })
     .demandCommand(1)
+    .strictOptions()
+    .strictCommands()
     .option("help", {
       alias: "h",
       type: "boolean",
@@ -63,10 +68,9 @@ export async function run(
 
       console.log(msg);
       defaultUsageFn(getRootCmdHelpData());
-      if (
-        msg.includes("Missing required arguments") ||
-        msg.includes("Not enough non-option arguments")
-      ) {
+      // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
+      // Error object; those are user mistakes. An Error means something broke while running the command.
+      if (!err) {
         process.exit(ExitCode.BadUserInputErr);
       }
       process.exit(ExitCode.InternalErr);

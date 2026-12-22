@@ -7,6 +7,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import {
+  checkAltSource,
   resolveStringFlag
 } from "./config";
 
@@ -28,6 +29,9 @@ export function newPetstoreUserLoginCmd(
     describe: "Log in a user",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreUserLoginArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         .option("username", {
           type: "string",
         })
@@ -54,10 +58,9 @@ export function newPetstoreUserLoginCmd(
 
           console.log(msg);
           actions.usage(getPetstoreUserLoginCmdHelpData());
-          if (
-            msg.includes("Missing required arguments") ||
-            msg.includes("Not enough non-option arguments")
-          ) {
+          // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
+          // Error object; those are user mistakes. An Error means something broke while running the command.
+          if (!err) {
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
@@ -67,6 +70,14 @@ export function newPetstoreUserLoginCmd(
       if (argv.help) {
         actions.help(getPetstoreUserLoginCmdHelpData());
         process.exit(0);
+      }
+      {
+        const _altErr = checkAltSource(["username"], "username", "string", false, [{ type: "$ENV", property: "PETSTORE_USER" }, { type: "$FILE", property: "$.auth.user" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstoreUserLoginCmdHelpData()));
+      }
+      {
+        const _altErr = checkAltSource(["password"], "password", "string", false, [{ type: "$ENV", property: "PETSTORE_PASS" }, { type: "$FILE", property: "$.auth.pass" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstoreUserLoginCmdHelpData()));
       }
       const cmdFlags: PetstoreUserLoginFlags = {
         username: resolveStringFlag(argv, ["username"], [{ type: "$ENV", property: "PETSTORE_USER" }, { type: "$FILE", property: "$.auth.user" }]),

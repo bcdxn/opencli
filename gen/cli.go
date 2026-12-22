@@ -80,6 +80,7 @@ func CLI(doc *spec.Document, options ...GenCLIOption) (map[string][]byte, error)
 	opts := &genCLIOptions{
 		Framework:     CobraFramework,
 		ModuleVersion: moduleVersion,
+		Strict:        true,
 	}
 	for _, option := range options {
 		option(opts)
@@ -146,8 +147,19 @@ func GenCLIWithFramework(f CLIFramework) GenCLIOption {
 	}
 }
 
+// GenCLIWithStrict controls whether generated yargs CLIs reject input yargs would otherwise accept
+// silently: unknown flags, unknown subcommands and values that are not numbers for number and
+// integer flags. It defaults to true, matching the generated cobra and urfave/cli CLIs, which always
+// reject these; pass false to keep yargs' lenient parsing. Other frameworks ignore it.
+func GenCLIWithStrict(strict bool) GenCLIOption {
+	return func(opts *genCLIOptions) {
+		opts.Strict = strict
+	}
+}
+
 // genCLIOptions holds the configuration for CLI generation.
 type genCLIOptions struct {
 	Framework     CLIFramework
 	ModuleVersion string
+	Strict        bool
 }

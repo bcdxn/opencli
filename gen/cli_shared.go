@@ -192,3 +192,36 @@ func splitAliases(aliases []string) (string, []string) {
 	}
 	return shorthand, extraAliases
 }
+
+// goAltKind returns, as a quoted Go string literal, the schema type of a flag's base Go type
+// (string, integer, number or boolean), looking through a slice for variadic flags.
+func goAltKind(goType string) string {
+	switch strings.TrimPrefix(goType, "[]") {
+	case "int64":
+		return `"integer"`
+	case "float64":
+		return `"number"`
+	case "bool":
+		return `"boolean"`
+	}
+	return `"string"`
+}
+
+// requiredFlagHint names the alternative sources of a required flag, for the "or set ..." hint in the
+// error shown when it is missing, e.g. `or set $REPRO_TOKEN or config property $.auth.token`. It is
+// empty for a flag without alternative sources.
+func requiredFlagHint(sources []spec.AlternativeSource) string {
+	var hints []string
+	for _, src := range sources {
+		switch src.Type {
+		case "$ENV":
+			hints = append(hints, "$"+src.Property)
+		case "$FILE":
+			hints = append(hints, "config property "+src.Property)
+		}
+	}
+	if len(hints) == 0 {
+		return ""
+	}
+	return "or set " + strings.Join(hints, " or ")
+}

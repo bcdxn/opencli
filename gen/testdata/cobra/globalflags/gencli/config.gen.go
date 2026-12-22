@@ -2,6 +2,7 @@
 package gencli
 
 import (
+	"fmt"
 	"github.com/ohler55/ojg/jp"
 	"math"
 	"os"
@@ -75,6 +76,70 @@ func altSourceValue(src AltSource) any {
 		}
 	}
 	return nil
+}
+
+// checkAltSource reports a value that an alternative source provides but the flag cannot hold, such
+// as ZERO_COUNT=abc for an integer flag. Like the resolvers it walks the sources in declared order and
+// stops at the first one that yields a usable value, so a bad value is only an error when it would
+// otherwise have been used, and it is never silently replaced by the flag's default. kind is the
+// schema type (string, integer, number or boolean).
+func checkAltSource(set bool, flag, kind string, variadic bool, sources []AltSource) error {
+	if set {
+		return nil
+	}
+	usable := func(v any) bool {
+		switch kind {
+		case "integer":
+			_, ok := toInt64(v)
+			return ok
+		case "number":
+			_, ok := toFloat64(v)
+			return ok
+		case "boolean":
+			_, ok := toBool(v)
+			return ok
+		}
+		_, ok := toString(v)
+		return ok
+	}
+	invalid := func(src AltSource, v any) error {
+		return fmt.Errorf("invalid value %v for --%s from %s: expected %s", v, flag, src.Property, kind)
+	}
+	for _, src := range sources {
+		if variadic {
+			items := altSourceItems(src)
+			for _, item := range items {
+				if !usable(item) {
+					return invalid(src, item)
+				}
+			}
+			if len(items) > 0 {
+				return nil
+			}
+			continue
+		}
+		v := altSourceValue(src)
+		if v == nil {
+			continue
+		}
+		if !usable(v) {
+			return invalid(src, v)
+		}
+		return nil
+	}
+	return nil
+}
+
+// altSourceGiven reports whether any of a flag's alternative sources provides a value. It looks at
+// the sources themselves, not the resolved flag value, so a real zero value (0, false) from an
+// environment variable or config file still counts as given.
+func altSourceGiven(sources []AltSource) bool {
+	for _, src := range sources {
+		if altSourceValue(src) != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // altSourceItems returns the raw element values from a single alternative source for

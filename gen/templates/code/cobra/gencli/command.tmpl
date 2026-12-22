@@ -31,6 +31,7 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 		},
 {{- else}}
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 {{- if .CobraArgs}}
 {{- if .HasPassthroughArg}}
 			// Arguments after the `--` terminator are passthrough arguments; the rest are positional.
@@ -90,7 +91,39 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- end}}
 {{- end}}
 {{- end}}
+{{- if anyMustBeGiven .CobraFlags .GlobalFlags}}
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+{{- range .CobraFlags}}
+{{- if .MustBeGiven}}
+			if !c.Flags().Changed({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
+				missing = append(missing, missingFlag{Name: {{printf "%q" .FlagName}}, Hint: {{printf "%q" (requiredFlagHint .AltSources)}}})
+			}
+{{- end}}
+{{- end}}
+{{- range .GlobalFlags}}
+{{- if .MustBeGiven}}
+			if !c.Flags().Changed({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
+				missing = append(missing, missingFlag{Name: {{printf "%q" .FlagName}}, Hint: {{printf "%q" (requiredFlagHint .AltSources)}}})
+			}
+{{- end}}
+{{- end}}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc({{.SpecFuncName}}())
+			}); err != nil {
+				return err
+			}
+{{- end}}
 {{- if .CobraFlags}}
+{{- range .CobraFlags}}
+{{- if and .AltSources (not .IsCount)}}
+			if err := checkAltSource(c.Flags().Changed({{printf "%q" .FlagName}}), {{printf "%q" .FlagName}}, {{altKind .GoType}}, {{isSliceType .GoType}}, {{altSources .AltSources}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
+{{- end}}
 			cmdFlags := {{.FlagsTypeName}}{
 {{- range .CobraFlags}}
 				{{.FieldName}}: {{resolveFlagValue .}},
@@ -116,6 +149,15 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- end}}
 {{- if .GlobalFlags}}
 			ctx := c.Context()
+{{- range .GlobalFlags}}
+{{- if and .AltSources (not .IsCount)}}
+			if err := checkAltSource(c.Flags().Changed({{printf "%q" .FlagName}}), {{printf "%q" .FlagName}}, {{altKind .GoType}}, {{isSliceType .GoType}}, {{altSources .AltSources}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
+{{- end}}
 			globalFlags := GlobalFlags{
 {{- range .GlobalFlags}}
 				{{.FieldName}}: {{resolveFlagValue .}},

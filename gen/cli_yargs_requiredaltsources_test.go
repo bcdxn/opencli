@@ -215,3 +215,40 @@ func TestCLI_YargsRequiredAltSourcesGlobalValidation(t *testing.T) {
 		}
 	})
 }
+
+// yargs validation failures (a missing required flag, an invalid choice, too few positionals) reach
+// the fail handler without an Error object; they must exit with the bad-user-input code in every
+// command and in the root, while a real Error stays an internal error. Matching message text would
+// miss some of them (yargs words "argument" and "arguments" differently, for example).
+func TestCLI_YargsValidationFailuresAreBadUserInput(t *testing.T) {
+	doc := &spec.Document{
+		OpenCLIVersion: spec.SchemaVersion,
+		Info:           spec.Info{Title: "Req CLI", Binary: "req"},
+		Commands: &spec.CommandItem{
+			Segment: "login",
+			Flags:   []spec.FlagItem{{Name: "username", Type: "string", Required: true}},
+		},
+	}
+	files, err := CLI(doc, GenCLIWithFramework(YargsFramework))
+	if err != nil {
+		t.Fatalf("unexpected error generating yargs output: %v", err)
+	}
+
+	var checked int
+	for path, content := range files {
+		got := string(content)
+		if !strings.Contains(got, ".fail(") {
+			continue
+		}
+		checked++
+		if !strings.Contains(got, "if (!err) {") || !strings.Contains(got, "process.exit(ExitCode.BadUserInputErr);") {
+			t.Errorf("%s: fail handler does not treat an error-less yargs failure as bad user input", path)
+		}
+		if strings.Contains(got, `msg.includes(`) {
+			t.Errorf("%s: fail handler still classifies failures by matching yargs message text", path)
+		}
+	}
+	if checked < 2 {
+		t.Fatalf("expected the root and the command fail handlers to be checked, checked %d", checked)
+	}
+}

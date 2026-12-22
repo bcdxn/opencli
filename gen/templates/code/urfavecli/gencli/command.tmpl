@@ -38,6 +38,7 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 		},
 {{- else}}
 		Action: func(ctx context.Context, c *cli.Command) error {
+			actionStarted = true
 {{- if .UrfaveArgs}}
 {{- if .HasPassthroughArg}}
 			// Arguments after the `--` terminator are passthrough arguments; the rest are positional.
@@ -94,7 +95,39 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- end}}
 {{- end}}
 {{- end}}
+{{- if anyMustBeGiven .UrfaveFlags .GlobalFlags}}
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+{{- range .UrfaveFlags}}
+{{- if .MustBeGiven}}
+			if !c.IsSet({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
+				missing = append(missing, missingFlag{Name: {{printf "%q" .FlagName}}, Hint: {{printf "%q" (requiredFlagHint .AltSources)}}})
+			}
+{{- end}}
+{{- end}}
+{{- range .GlobalFlags}}
+{{- if .MustBeGiven}}
+			if !c.IsSet({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
+				missing = append(missing, missingFlag{Name: {{printf "%q" .FlagName}}, Hint: {{printf "%q" (requiredFlagHint .AltSources)}}})
+			}
+{{- end}}
+{{- end}}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc({{.SpecFuncName}}())
+			}); err != nil {
+				return err
+			}
+{{- end}}
 {{- if .UrfaveFlags}}
+{{- range .UrfaveFlags}}
+{{- if and .AltSources (not .IsCount)}}
+			if err := checkAltSource(c.IsSet({{printf "%q" .FlagName}}), {{printf "%q" .FlagName}}, {{altKind .GoType}}, {{isSliceType .GoType}}, {{altSources .AltSources}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
+{{- end}}
 			cmdFlags := {{.FlagsTypeName}}{
 {{- range .UrfaveFlags}}
 				{{.FieldName}}: {{resolveFlagValue .}},
@@ -118,7 +151,16 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- end}}
 {{- end}}
 {{- end}}
-{{- if and .GlobalFlags (hasChoiceGlobals .GlobalFlags)}}
+{{- range .GlobalFlags}}
+{{- if and .AltSources (not .IsCount)}}
+			if err := checkAltSource(c.IsSet({{printf "%q" .FlagName}}), {{printf "%q" .FlagName}}, {{altKind .GoType}}, {{isSliceType .GoType}}, {{altSources .AltSources}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
+{{- end}}
+{{- if and .GlobalFlags (hoistGlobals .GlobalFlags)}}
 			globalFlags := GlobalFlags{
 {{- range .GlobalFlags}}
 				{{.FieldName}}: {{resolveFlagValue .}},

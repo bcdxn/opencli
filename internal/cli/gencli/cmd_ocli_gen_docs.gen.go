@@ -16,6 +16,7 @@ func NewCmdOcliGenDocs(a ActionsInterface) *cobra.Command {
 		Short: "Generate documentation",
 		Long:  "The `ocli gen docs` command will generate documentation from an OpenCLI\nSpec document. You can specify the format of the documentation to be\ngenerated using the `--format` flag.",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			positional := args
 			// A required positional argument must be given (a variadic one at least once), as it must in
 			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
@@ -28,6 +29,21 @@ func NewCmdOcliGenDocs(a ActionsInterface) *cobra.Command {
 			cmdArgs := OcliGenDocsArgs{}
 			if len(positional) > 0 {
 				cmdArgs.PathToSpec = positional[0]
+			}
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+			if !c.Flags().Changed("format") && !altSourceGiven([]AltSource{{Type: "$ENV", Property: "OCLI_DOCS_FORMAT"}, {Type: "$FILE", Property: "$.docs.format"}}) {
+				missing = append(missing, missingFlag{Name: "format", Hint: "or set $OCLI_DOCS_FORMAT or config property $.docs.format"})
+			}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc(getSpecOcliGenDocsCmd())
+			}); err != nil {
+				return err
+			}
+			if err := checkAltSource(c.Flags().Changed("format"), "format", "string", false, []AltSource{{Type: "$ENV", Property: "OCLI_DOCS_FORMAT"}, {Type: "$FILE", Property: "$.docs.format"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecOcliGenDocsCmd())
+				})
 			}
 			cmdFlags := OcliGenDocsFlags{
 				Format:   OcliGenDocsFormat(resolveStringFlag(c.Flags(), "format", []AltSource{{Type: "$ENV", Property: "OCLI_DOCS_FORMAT"}, {Type: "$FILE", Property: "$.docs.format"}})),

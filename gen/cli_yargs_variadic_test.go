@@ -26,7 +26,7 @@ func TestCLI_YargsVariadicNonString(t *testing.T) {
 		},
 	}
 
-	files, err := CLI(doc, GenCLIWithFramework(YargsFramework))
+	files, err := CLI(doc, GenCLIWithFramework(YargsFramework), GenCLIWithStrict(false))
 	if err != nil {
 		t.Fatalf("unexpected error generating yargs output: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestCLI_YargsGlobalVariadicNonString(t *testing.T) {
 		},
 	}
 
-	files, err := CLI(doc, GenCLIWithFramework(YargsFramework))
+	files, err := CLI(doc, GenCLIWithFramework(YargsFramework), GenCLIWithStrict(false))
 	if err != nil {
 		t.Fatalf("unexpected error generating yargs output: %v", err)
 	}
@@ -148,7 +148,7 @@ func TestCLI_YargsGlobalVariadicBoolean(t *testing.T) {
 		},
 	}
 
-	files, err := CLI(doc, GenCLIWithFramework(YargsFramework))
+	files, err := CLI(doc, GenCLIWithFramework(YargsFramework), GenCLIWithStrict(false))
 	if err != nil {
 		t.Fatalf("unexpected error generating yargs output: %v", err)
 	}
@@ -188,7 +188,7 @@ func TestCLI_YargsRequiredVariadicFlag(t *testing.T) {
 		},
 	}
 
-	files, err := CLI(doc, GenCLIWithFramework(YargsFramework))
+	files, err := CLI(doc, GenCLIWithFramework(YargsFramework), GenCLIWithStrict(false))
 	if err != nil {
 		t.Fatalf("unexpected error generating yargs output: %v", err)
 	}

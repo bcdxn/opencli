@@ -45,6 +45,11 @@ func splitAtDash(args []string) (positional, passthrough []string) {
 	return positional, passthrough
 }
 
+// actionStarted is set by a leaf command as it begins to run, so that an error returned before that
+// point (an unknown command or flag, a value the flag cannot hold) is known to come from parsing the
+// command line, which is bad user input, and not from the action.
+var actionStarted bool
+
 // Run executes the root urfave command with the process arguments and returns an exit code.
 func Run(ctx context.Context, actions ActionsInterface) int {
 	return RunArgs(ctx, actions, os.Args)
@@ -57,6 +62,7 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 // before a command runs, so RunArgs is what records where it was for this invocation. A command run
 // any other way treats all of its arguments as positional.
 func RunArgs(ctx context.Context, actions ActionsInterface, args []string) int {
+	actionStarted = false
 	argsAfterDash = countAfterDash(args)
 	defer func() { argsAfterDash = -1 }() // never leak this invocation's boundary into another run
 	globalFlagVerboseCount = 0            // counting flags only ever increment; start from zero on every run
@@ -82,6 +88,11 @@ func RunArgs(ctx context.Context, actions ActionsInterface, args []string) int {
 		if cliErr, ok := errors.AsType[*CLIError](err); ok {
 			cliErr.UsageFunc()
 			return cliErr.Code
+		}
+
+		// The action never started, so the command line itself could not be parsed.
+		if !actionStarted {
+			return ExitCodeBadUserInputErr
 		}
 
 		return ExitCodeInternalErr

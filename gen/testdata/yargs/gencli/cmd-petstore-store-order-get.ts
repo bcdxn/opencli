@@ -7,7 +7,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, ExitCode, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreStoreOrderGetArgs {
   "id": number;
@@ -23,8 +23,12 @@ export function newPetstoreStoreOrderGetCmd(
     describe: "Find purchase order by ID",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreStoreOrderGetArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         .option("id", {
           type: "number",
+          coerce: numberCoerce("id", true),
           demandOption: true,
         })
         .help(false)
@@ -47,10 +51,9 @@ export function newPetstoreStoreOrderGetCmd(
 
           console.log(msg);
           actions.usage(getPetstoreStoreOrderGetCmdHelpData());
-          if (
-            msg.includes("Missing required arguments") ||
-            msg.includes("Not enough non-option arguments")
-          ) {
+          // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
+          // Error object; those are user mistakes. An Error means something broke while running the command.
+          if (!err) {
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
@@ -61,6 +64,10 @@ export function newPetstoreStoreOrderGetCmd(
         actions.help(getPetstoreStoreOrderGetCmdHelpData());
         process.exit(0);
       }
+      // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
+      // number instead and it is raised here as a user input error, before the action runs.
+      const _numberErr = takeInvalidNumber();
+      if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getPetstoreStoreOrderGetCmdHelpData()));
       const cmdFlags: PetstoreStoreOrderGetFlags = {
         id: argv.id as number,
       };

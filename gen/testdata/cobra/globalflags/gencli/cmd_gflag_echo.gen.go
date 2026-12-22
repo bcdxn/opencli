@@ -12,12 +12,18 @@ func NewCmdGflagEcho(a ActionsInterface) *cobra.Command {
 		Short: "Echo a single argument back",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			positional := args
 			cmdArgs := GflagEchoArgs{}
 			if len(positional) > 0 {
 				cmdArgs.Text = positional[0]
 			}
 			ctx := c.Context()
+			if err := checkAltSource(c.Flags().Changed("output-format"), "output-format", "string", false, []AltSource{{Type: "$ENV", Property: "GFLAG_OUTPUT_FORMAT"}, {Type: "$FILE", Property: "$.greeting.outputFormat"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecGflagEchoCmd())
+				})
+			}
 			globalFlags := GlobalFlags{
 				Debug:        flagDebug,
 				Timeout:      flagTimeout,

@@ -31,6 +31,9 @@ type cliAllCommandsTmplData struct {
 	// HasShortAliases is true if any flag has more than one single-character alias, in which case
 	// run.gen.go includes the helper that binds the additional shorthands.
 	HasShortAliases bool
+	// HasRequiredFlags is true if any flag is required with no default, in which case errors.gen.go
+	// includes the helper that reports every missing required flag at once.
+	HasRequiredFlags bool
 	// HasFileAltSource is true if any flag declares a $FILE alternative source,
 	// which requires the generated config code to import a JSONPath library.
 	HasFileAltSource bool
@@ -115,6 +118,9 @@ type cobraFlagEntry struct {
 	AltSources   []spec.AlternativeSource
 	// IsCount is true for `count` flags, which pflag binds with CountVarP (no default argument).
 	IsCount bool
+	// MustBeGiven is true for a required flag with no default: the command line (or, when it has
+	// alternative sources, one of them) has to supply a value.
+	MustBeGiven bool
 }
 
 //go:embed templates/code/cobra
@@ -186,6 +192,7 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 				ExtraAliases: extraAliases,
 				AltSources:   flag.AltSources,
 				IsCount:      flag.IsCount(),
+				MustBeGiven:  flag.Required && flag.Default == nil,
 			})
 		}
 	}
@@ -214,7 +221,9 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		HasAltSources:    hasAltSources,
 		HasShortAliases:  hasExtraShorts(globalFlags),
 	}
+	allCmdsData.HasRequiredFlags = anyMustBeGiven(globalFlags)
 	for i := range cmdFiles {
+		allCmdsData.HasRequiredFlags = allCmdsData.HasRequiredFlags || anyMustBeGiven(cmdFiles[i].CobraFlags)
 		allCmdsData.HasShortAliases = allCmdsData.HasShortAliases || hasExtraShorts(cmdFiles[i].CobraFlags)
 	}
 
@@ -420,6 +429,7 @@ func walkCmdTree(
 			ExtraAliases: extraAliases,
 			AltSources:   flag.AltSources,
 			IsCount:      flag.IsCount(),
+			MustBeGiven:  flag.Required && flag.Default == nil,
 		})
 	}
 
@@ -519,6 +529,11 @@ func cobraTemplateFuncMap() template.FuncMap {
 			}
 			return false
 		},
+		"altSources":       formatAltSources,
+		"requiredFlagHint": requiredFlagHint,
+		"anyMustBeGiven":   func(a, b []cobraFlagEntry) bool { return anyMustBeGiven(a) || anyMustBeGiven(b) },
+		"altKind":          goAltKind,
+		"isSliceType":      func(goType string) bool { return strings.HasPrefix(goType, "[]") },
 		// resolveFlagValue returns the Go expression that yields a flag's value inside
 		// RunE. Without alternative sources it is just the bound variable (optionally cast
 		// to a generated choices type). With alternative sources it calls the matching
@@ -717,4 +732,14 @@ func commandOutPath(segments []string) string {
 		parts[i] = toGoPackageName(s)
 	}
 	return "gencli/cmd_" + strings.Join(parts, "_") + ".gen.go"
+}
+
+// anyMustBeGiven reports whether any flag is required with no default.
+func anyMustBeGiven(flags []cobraFlagEntry) bool {
+	for _, f := range flags {
+		if f.MustBeGiven {
+			return true
+		}
+	}
+	return false
 }
