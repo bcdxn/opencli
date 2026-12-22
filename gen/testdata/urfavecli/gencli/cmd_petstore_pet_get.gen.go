@@ -20,6 +20,11 @@ func NewCmdPetstorePetGet(a ActionsInterface) *cli.Command {
 			cmdFlags := PetstorePetGetFlags{
 				Id: c.Int64("id"),
 			}
+			if !c.IsSet("id") {
+				return BadUserInput("missing required flag: --id", func() error {
+					return a.UsageFunc(getSpecPetstorePetGetCmd())
+				})
+			}
 			ctx = WithGlobalFlags(ctx, GlobalFlags{
 				Verbose: globalFlagVerboseCount,
 			})

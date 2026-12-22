@@ -28,6 +28,11 @@ func NewCmdPetstoreUserUpdate(a ActionsInterface) *cobra.Command {
 				Phone:      flagPhone,
 				UserStatus: flagUserStatus,
 			}
+			if !c.Flags().Changed("username") {
+				return BadUserInput("missing required flag: --username", func() error {
+					return a.UsageFunc(getSpecPetstoreUserUpdateCmd())
+				})
+			}
 			ctx := c.Context()
 			globalFlags := GlobalFlags{
 				Verbose: flagVerbose,

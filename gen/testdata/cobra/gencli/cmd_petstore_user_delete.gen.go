@@ -16,6 +16,11 @@ func NewCmdPetstoreUserDelete(a ActionsInterface) *cobra.Command {
 			cmdFlags := PetstoreUserDeleteFlags{
 				Username: flagUsername,
 			}
+			if !c.Flags().Changed("username") {
+				return BadUserInput("missing required flag: --username", func() error {
+					return a.UsageFunc(getSpecPetstoreUserDeleteCmd())
+				})
+			}
 			ctx := c.Context()
 			globalFlags := GlobalFlags{
 				Verbose: flagVerbose,

@@ -22,6 +22,11 @@ func NewCmdGflagSend(a ActionsInterface) *cobra.Command {
 				Count: flagCount,
 			}
 			ctx := c.Context()
+			if err := checkAltSource(c.Flags().Changed("output-format"), "output-format", "string", false, []AltSource{{Type: "$ENV", Property: "GFLAG_OUTPUT_FORMAT"}, {Type: "$FILE", Property: "$.greeting.outputFormat"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecGflagSendCmd())
+				})
+			}
 			globalFlags := GlobalFlags{
 				Debug:        flagDebug,
 				Timeout:      flagTimeout,

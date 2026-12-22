@@ -16,6 +16,11 @@ func NewCmdPetstorePetGet(a ActionsInterface) *cobra.Command {
 			cmdFlags := PetstorePetGetFlags{
 				Id: flagId,
 			}
+			if !c.Flags().Changed("id") {
+				return BadUserInput("missing required flag: --id", func() error {
+					return a.UsageFunc(getSpecPetstorePetGetCmd())
+				})
+			}
 			ctx := c.Context()
 			globalFlags := GlobalFlags{
 				Verbose: flagVerbose,

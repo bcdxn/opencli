@@ -10,6 +10,7 @@ import {
 } from "./params";
 import {
   assertChoice,
+  checkAltSource,
   resolveStringFlag
 } from "./config";
 
@@ -69,6 +70,10 @@ export function newGflagEchoCmd(
       if (argv.help) {
         actions.help(getGflagEchoCmdHelpData());
         process.exit(0);
+      }
+      {
+        const _altErr = checkAltSource(["outputFormat", "output-format"], "output-format", "string", false, [{ type: "$ENV", property: "GFLAG_OUTPUT_FORMAT" }, { type: "$FILE", property: "$.greeting.outputFormat" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getGflagEchoCmdHelpData()));
       }
       const cmdArgs: GflagEchoArgs = {
         text: argv.text,

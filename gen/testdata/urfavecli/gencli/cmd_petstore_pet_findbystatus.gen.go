@@ -20,6 +20,11 @@ func NewCmdPetstorePetFindByStatus(a ActionsInterface) *cli.Command {
 			cmdFlags := PetstorePetFindByStatusFlags{
 				Status: PetstorePetFindByStatusStatus(c.String("status")),
 			}
+			if !c.IsSet("status") {
+				return BadUserInput("missing required flag: --status", func() error {
+					return a.UsageFunc(getSpecPetstorePetFindByStatusCmd())
+				})
+			}
 			if cmdFlags.Status != "" && !cmdFlags.Status.IsValid() {
 				return BadUserInput("invalid value for --status flag: "+string(cmdFlags.Status), func() error {
 					return a.UsageFunc(getSpecPetstorePetFindByStatusCmd())

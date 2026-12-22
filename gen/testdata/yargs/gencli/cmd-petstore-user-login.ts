@@ -7,6 +7,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import {
+  checkAltSource,
   resolveStringFlag
 } from "./config";
 
@@ -67,6 +68,14 @@ export function newPetstoreUserLoginCmd(
       if (argv.help) {
         actions.help(getPetstoreUserLoginCmdHelpData());
         process.exit(0);
+      }
+      {
+        const _altErr = checkAltSource(["username"], "username", "string", false, [{ type: "$ENV", property: "PETSTORE_USER" }, { type: "$FILE", property: "$.auth.user" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstoreUserLoginCmdHelpData()));
+      }
+      {
+        const _altErr = checkAltSource(["password"], "password", "string", false, [{ type: "$ENV", property: "PETSTORE_PASS" }, { type: "$FILE", property: "$.auth.pass" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstoreUserLoginCmdHelpData()));
       }
       const cmdFlags: PetstoreUserLoginFlags = {
         username: resolveStringFlag(argv, ["username"], [{ type: "$ENV", property: "PETSTORE_USER" }, { type: "$FILE", property: "$.auth.user" }]),

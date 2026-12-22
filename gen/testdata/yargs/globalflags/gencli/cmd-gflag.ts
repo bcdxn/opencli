@@ -7,6 +7,7 @@ import { newGflagSendCmd } from "./cmd-gflag-send";
 import { ActionsInterface } from "./actions";
 import {
   assertChoice,
+  checkAltSource,
   resolveStringFlag
 } from "./config";
 

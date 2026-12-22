@@ -34,6 +34,11 @@ func NewCmdPetstorePetUploadImage(a ActionsInterface) *cli.Command {
 				Id:                 c.Int64("id"),
 				AdditionalMetadata: c.String("additionalMetadata"),
 			}
+			if !c.IsSet("id") {
+				return BadUserInput("missing required flag: --id", func() error {
+					return a.UsageFunc(getSpecPetstorePetUploadImageCmd())
+				})
+			}
 			ctx = WithGlobalFlags(ctx, GlobalFlags{
 				Verbose: globalFlagVerboseCount,
 			})

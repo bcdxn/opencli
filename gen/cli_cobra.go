@@ -115,6 +115,9 @@ type cobraFlagEntry struct {
 	AltSources   []spec.AlternativeSource
 	// IsCount is true for `count` flags, which pflag binds with CountVarP (no default argument).
 	IsCount bool
+	// MustBeGiven is true for a required flag with no default: the command line (or, when it has
+	// alternative sources, one of them) has to supply a value.
+	MustBeGiven bool
 }
 
 //go:embed templates/code/cobra
@@ -186,6 +189,7 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 				ExtraAliases: extraAliases,
 				AltSources:   flag.AltSources,
 				IsCount:      flag.IsCount(),
+				MustBeGiven:  flag.Required && flag.Default == nil,
 			})
 		}
 	}
@@ -420,6 +424,7 @@ func walkCmdTree(
 			ExtraAliases: extraAliases,
 			AltSources:   flag.AltSources,
 			IsCount:      flag.IsCount(),
+			MustBeGiven:  flag.Required && flag.Default == nil,
 		})
 	}
 
@@ -519,6 +524,9 @@ func cobraTemplateFuncMap() template.FuncMap {
 			}
 			return false
 		},
+		"altSources":  formatAltSources,
+		"altKind":     goAltKind,
+		"isSliceType": func(goType string) bool { return strings.HasPrefix(goType, "[]") },
 		// resolveFlagValue returns the Go expression that yields a flag's value inside
 		// RunE. Without alternative sources it is just the bound variable (optionally cast
 		// to a generated choices type). With alternative sources it calls the matching

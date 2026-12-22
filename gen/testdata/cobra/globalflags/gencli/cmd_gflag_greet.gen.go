@@ -13,6 +13,11 @@ func NewCmdGflagGreet(a ActionsInterface) *cobra.Command {
 		Short: "Greet someone by name",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
+			if err := checkAltSource(c.Flags().Changed("name"), "name", "string", false, []AltSource{{Type: "$ENV", Property: "GFLAG_NAME"}, {Type: "$FILE", Property: "$.greeting.name"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecGflagGreetCmd())
+				})
+			}
 			cmdFlags := GflagGreetFlags{
 				Name: GflagGreetName(resolveStringFlag(c.Flags(), "name", []AltSource{{Type: "$ENV", Property: "GFLAG_NAME"}, {Type: "$FILE", Property: "$.greeting.name"}})),
 			}
@@ -22,6 +27,11 @@ func NewCmdGflagGreet(a ActionsInterface) *cobra.Command {
 				})
 			}
 			ctx := c.Context()
+			if err := checkAltSource(c.Flags().Changed("output-format"), "output-format", "string", false, []AltSource{{Type: "$ENV", Property: "GFLAG_OUTPUT_FORMAT"}, {Type: "$FILE", Property: "$.greeting.outputFormat"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecGflagGreetCmd())
+				})
+			}
 			globalFlags := GlobalFlags{
 				Debug:        flagDebug,
 				Timeout:      flagTimeout,

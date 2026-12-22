@@ -158,6 +158,18 @@ export function {{.FuncName}}(
 {{- else}}
 {{- $reqAlt := requiredAltFlags .YargsFlags}}
 {{- $reqAltGlobal := requiredAltFlags .GlobalFlags}}
+{{- range .YargsFlags}}{{if and .AltSources (not .IsCount)}}
+      {
+        const _altErr = checkAltSource({{altNames .}}, {{tsString .RawName}}, {{altKind .TSType}}, {{.IsVariadic}}, {{altSources .AltSources}});
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage({{$.SpecFuncName}}()));
+      }
+{{- end}}{{end}}
+{{- range .GlobalFlags}}{{if and .AltSources (not .IsCount)}}
+      {
+        const _altErr = checkAltSource({{altNames .}}, {{tsString .RawName}}, {{altKind .TSType}}, {{.IsVariadic}}, {{altSources .AltSources}});
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage({{$.SpecFuncName}}()));
+      }
+{{- end}}{{end}}
 {{- if .YargsArgs}}
       const cmdArgs: {{.ArgsTypeName}} = {
 {{- range .YargsArgs}}

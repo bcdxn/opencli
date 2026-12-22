@@ -14,6 +14,16 @@ func NewCmdPetstoreUserLogin(a ActionsInterface) *cobra.Command {
 		Short: "Log in a user",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
+			if err := checkAltSource(c.Flags().Changed("username"), "username", "string", false, []AltSource{{Type: "$ENV", Property: "PETSTORE_USER"}, {Type: "$FILE", Property: "$.auth.user"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstoreUserLoginCmd())
+				})
+			}
+			if err := checkAltSource(c.Flags().Changed("password"), "password", "string", false, []AltSource{{Type: "$ENV", Property: "PETSTORE_PASS"}, {Type: "$FILE", Property: "$.auth.pass"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstoreUserLoginCmd())
+				})
+			}
 			cmdFlags := PetstoreUserLoginFlags{
 				Username: resolveStringFlag(c.Flags(), "username", []AltSource{{Type: "$ENV", Property: "PETSTORE_USER"}, {Type: "$FILE", Property: "$.auth.user"}}),
 				Password: resolveStringFlag(c.Flags(), "password", []AltSource{{Type: "$ENV", Property: "PETSTORE_PASS"}, {Type: "$FILE", Property: "$.auth.pass"}}),

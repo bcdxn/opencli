@@ -97,6 +97,9 @@ type urfaveCliFlagEntry struct {
 	// Config.Count increments the variable named by CountVar on every occurrence (`-vvv`).
 	IsCount  bool
 	CountVar string // Go variable the count is written to; package-level for global flags
+	// MustBeGiven is true for a required flag with no default: the command line (or, when it has
+	// alternative sources, one of them) has to supply a value.
+	MustBeGiven bool
 }
 
 //go:embed templates/code/urfavecli
@@ -153,19 +156,20 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 			}
 
 			globalFlags = append(globalFlags, urfaveCliFlagEntry{
-				FieldName:  toPascalCase(flag.Name),
-				FlagName:   flag.Name,
-				GoType:     toGoType(flag.Type, flag.Variadic),
-				UrfaveFlag: urfaveCliFlagStruct(flag.Type, flag.Variadic),
-				Default:    urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
-				Summary:    flag.Summary,
-				TypeName:   flagTypeName,
-				Choices:    choices,
-				Aliases:    flag.Aliases,
-				Accessor:   urfaveCliAccessor(flag.Type, flag.Variadic),
-				AltSources: flag.AltSources,
-				IsCount:    flag.IsCount(),
-				CountVar:   "globalFlag" + toPascalCase(flag.Name) + "Count",
+				FieldName:   toPascalCase(flag.Name),
+				FlagName:    flag.Name,
+				GoType:      toGoType(flag.Type, flag.Variadic),
+				UrfaveFlag:  urfaveCliFlagStruct(flag.Type, flag.Variadic),
+				Default:     urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
+				Summary:     flag.Summary,
+				TypeName:    flagTypeName,
+				Choices:     choices,
+				Aliases:     flag.Aliases,
+				Accessor:    urfaveCliAccessor(flag.Type, flag.Variadic),
+				AltSources:  flag.AltSources,
+				IsCount:     flag.IsCount(),
+				MustBeGiven: flag.Required && flag.Default == nil,
+				CountVar:    "globalFlag" + toPascalCase(flag.Name) + "Count",
 			})
 		}
 	}
@@ -395,19 +399,20 @@ func walkUrfaveCliCmdTree(
 			HasDefault: flag.Default != nil,
 		})
 		urfaveFlags = append(urfaveFlags, urfaveCliFlagEntry{
-			FieldName:  toPascalCase(flag.Name),
-			FlagName:   flag.Name,
-			GoType:     toGoType(flag.Type, flag.Variadic),
-			UrfaveFlag: urfaveCliFlagStruct(flag.Type, flag.Variadic),
-			Default:    urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
-			Summary:    flag.Summary,
-			TypeName:   flagTypeName,
-			IsVariadic: flag.Variadic,
-			Aliases:    flag.Aliases,
-			Accessor:   urfaveCliAccessor(flag.Type, flag.Variadic),
-			AltSources: flag.AltSources,
-			IsCount:    flag.IsCount(),
-			CountVar:   "flag" + toPascalCase(flag.Name) + "Count",
+			FieldName:   toPascalCase(flag.Name),
+			FlagName:    flag.Name,
+			GoType:      toGoType(flag.Type, flag.Variadic),
+			UrfaveFlag:  urfaveCliFlagStruct(flag.Type, flag.Variadic),
+			Default:     urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
+			Summary:     flag.Summary,
+			TypeName:    flagTypeName,
+			IsVariadic:  flag.Variadic,
+			Aliases:     flag.Aliases,
+			Accessor:    urfaveCliAccessor(flag.Type, flag.Variadic),
+			AltSources:  flag.AltSources,
+			IsCount:     flag.IsCount(),
+			MustBeGiven: flag.Required && flag.Default == nil,
+			CountVar:    "flag" + toPascalCase(flag.Name) + "Count",
 		})
 	}
 
@@ -479,7 +484,21 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 		// hasChoiceGlobals reports whether any global flag is choice-constrained, in which case the
 		// handler must hoist the GlobalFlags literal into a local so each entry can be validated
 		// with IsValid() before being injected into context. Specs without such flags keep the
-		// compact inline form (zero golden churn).
+		// compact inline form.
+		// hoistGlobals reports whether the handler must build the GlobalFlags literal as a local
+		// before injecting it into context: when a global is choice-constrained (validated with
+		// IsValid()) or required (checked for presence).
+		"hoistGlobals": func(flags []urfaveCliFlagEntry) bool {
+			for _, f := range flags {
+				if f.TypeName != "" || f.MustBeGiven {
+					return true
+				}
+			}
+			return false
+		},
+		"altSources":  formatAltSources,
+		"altKind":     goAltKind,
+		"isSliceType": func(goType string) bool { return strings.HasPrefix(goType, "[]") },
 		"hasChoiceGlobals": func(flags []urfaveCliFlagEntry) bool {
 			for _, f := range flags {
 				if f.TypeName != "" {

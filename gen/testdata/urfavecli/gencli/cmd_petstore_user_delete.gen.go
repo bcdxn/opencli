@@ -20,6 +20,11 @@ func NewCmdPetstoreUserDelete(a ActionsInterface) *cli.Command {
 			cmdFlags := PetstoreUserDeleteFlags{
 				Username: c.String("username"),
 			}
+			if !c.IsSet("username") {
+				return BadUserInput("missing required flag: --username", func() error {
+					return a.UsageFunc(getSpecPetstoreUserDeleteCmd())
+				})
+			}
 			ctx = WithGlobalFlags(ctx, GlobalFlags{
 				Verbose: globalFlagVerboseCount,
 			})

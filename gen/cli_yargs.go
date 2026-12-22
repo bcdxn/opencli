@@ -279,6 +279,10 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 				seen["assertChoice"] = true
 				imports = append(imports, "assertChoice")
 			}
+			if !f.IsCount && !seen["checkAltSource"] {
+				seen["checkAltSource"] = true
+				imports = append(imports, "checkAltSource")
+			}
 			if r, ok := yargsAltSourceResolvers[f.TSType]; ok && !seen[r] {
 				seen[r] = true
 				imports = append(imports, r)
@@ -596,6 +600,12 @@ func yargsTemplateFuncMap() template.FuncMap {
 		// validates values parsed from the command line against .choices(), so a
 		// value sourced from $ENV or $FILE must be checked here before it reaches
 		// the action — mirroring the IsValid() check the Go generators perform.
+		"altNames":   func(f yargsFlagEntry) string { return formatTSAltNames(yargsAltSourceNames(f)) },
+		"altSources": formatTSAltSources,
+		// altKind returns the quoted checkAltSource kind for a flag's TypeScript type.
+		"altKind": func(tsType string) string {
+			return fmt.Sprintf("%q", strings.TrimSuffix(tsType, "[]"))
+		},
 		"resolveFlagValue": func(f yargsFlagEntry) string {
 			if len(f.AltSources) == 0 {
 				return plainYargsFlagExpr(f)

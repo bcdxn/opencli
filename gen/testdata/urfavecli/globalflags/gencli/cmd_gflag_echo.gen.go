@@ -22,6 +22,11 @@ func NewCmdGflagEcho(a ActionsInterface) *cli.Command {
 			if len(positional) > 0 {
 				cmdArgs.Text = positional[0]
 			}
+			if err := checkAltSource(c.IsSet("output-format"), "output-format", "string", false, []AltSource{{Type: "$ENV", Property: "GFLAG_OUTPUT_FORMAT"}, {Type: "$FILE", Property: "$.greeting.outputFormat"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecGflagEchoCmd())
+				})
+			}
 			globalFlags := GlobalFlags{
 				Debug:        c.Bool("debug"),
 				Timeout:      c.Int64("timeout"),

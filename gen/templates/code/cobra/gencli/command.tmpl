@@ -91,12 +91,28 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- end}}
 {{- end}}
 {{- if .CobraFlags}}
+{{- range .CobraFlags}}
+{{- if and .AltSources (not .IsCount)}}
+			if err := checkAltSource(c.Flags().Changed({{printf "%q" .FlagName}}), {{printf "%q" .FlagName}}, {{altKind .GoType}}, {{isSliceType .GoType}}, {{altSources .AltSources}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
+{{- end}}
 			cmdFlags := {{.FlagsTypeName}}{
 {{- range .CobraFlags}}
 				{{.FieldName}}: {{resolveFlagValue .}},
 {{- end}}
 			}
 {{- range .CobraFlags}}
+{{- if .MustBeGiven}}
+			if !c.Flags().Changed({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
+				return BadUserInput("missing required flag: --{{.FlagName}}", func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
 {{- if and .TypeName .IsVariadic}}
 			for _, v := range cmdFlags.{{.FieldName}} {
 				if !v.IsValid() {
@@ -116,12 +132,28 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- end}}
 {{- if .GlobalFlags}}
 			ctx := c.Context()
+{{- range .GlobalFlags}}
+{{- if and .AltSources (not .IsCount)}}
+			if err := checkAltSource(c.Flags().Changed({{printf "%q" .FlagName}}), {{printf "%q" .FlagName}}, {{altKind .GoType}}, {{isSliceType .GoType}}, {{altSources .AltSources}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
+{{- end}}
 			globalFlags := GlobalFlags{
 {{- range .GlobalFlags}}
 				{{.FieldName}}: {{resolveFlagValue .}},
 {{- end}}
 			}
 {{- range .GlobalFlags}}
+{{- if .MustBeGiven}}
+			if !c.Flags().Changed({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
+				return BadUserInput("missing required flag: --{{.FlagName}}", func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
 {{- if .TypeName}}
 			if globalFlags.{{.FieldName}} != "" && !globalFlags.{{.FieldName}}.IsValid() {
 				return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(globalFlags.{{.FieldName}}), func() error {

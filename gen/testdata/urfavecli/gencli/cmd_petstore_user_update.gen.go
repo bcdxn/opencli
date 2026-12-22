@@ -26,6 +26,11 @@ func NewCmdPetstoreUserUpdate(a ActionsInterface) *cli.Command {
 				Phone:      c.String("phone"),
 				UserStatus: c.Int64("userStatus"),
 			}
+			if !c.IsSet("username") {
+				return BadUserInput("missing required flag: --username", func() error {
+					return a.UsageFunc(getSpecPetstoreUserUpdateCmd())
+				})
+			}
 			ctx = WithGlobalFlags(ctx, GlobalFlags{
 				Verbose: globalFlagVerboseCount,
 			})

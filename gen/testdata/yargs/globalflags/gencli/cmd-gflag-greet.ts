@@ -11,6 +11,7 @@ import {
 } from "./params";
 import {
   assertChoice,
+  checkAltSource,
   resolveStringFlag
 } from "./config";
 
@@ -70,6 +71,14 @@ export function newGflagGreetCmd(
       if (argv.help) {
         actions.help(getGflagGreetCmdHelpData());
         process.exit(0);
+      }
+      {
+        const _altErr = checkAltSource(["name"], "name", "string", false, [{ type: "$ENV", property: "GFLAG_NAME" }, { type: "$FILE", property: "$.greeting.name" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getGflagGreetCmdHelpData()));
+      }
+      {
+        const _altErr = checkAltSource(["outputFormat", "output-format"], "output-format", "string", false, [{ type: "$ENV", property: "GFLAG_OUTPUT_FORMAT" }, { type: "$FILE", property: "$.greeting.outputFormat" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getGflagGreetCmdHelpData()));
       }
       const cmdFlags: GflagGreetFlags = {
         name: assertChoice("name", (resolveStringFlag(argv, ["name"], [{ type: "$ENV", property: "GFLAG_NAME" }, { type: "$FILE", property: "$.greeting.name" }])) as GflagGreetName | undefined, ["alice", "bob"]),

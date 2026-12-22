@@ -22,6 +22,11 @@ func NewCmdPetstorePetUpdateForm(a ActionsInterface) *cli.Command {
 				Name:   c.String("name"),
 				Status: PetstorePetUpdateFormStatus(c.String("status")),
 			}
+			if !c.IsSet("id") {
+				return BadUserInput("missing required flag: --id", func() error {
+					return a.UsageFunc(getSpecPetstorePetUpdateFormCmd())
+				})
+			}
 			if cmdFlags.Status != "" && !cmdFlags.Status.IsValid() {
 				return BadUserInput("invalid value for --status flag: "+string(cmdFlags.Status), func() error {
 					return a.UsageFunc(getSpecPetstorePetUpdateFormCmd())

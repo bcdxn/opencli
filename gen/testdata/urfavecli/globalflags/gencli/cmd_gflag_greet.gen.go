@@ -17,11 +17,21 @@ func NewCmdGflagGreet(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			if err := checkAltSource(c.IsSet("name"), "name", "string", false, []AltSource{{Type: "$ENV", Property: "GFLAG_NAME"}, {Type: "$FILE", Property: "$.greeting.name"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecGflagGreetCmd())
+				})
+			}
 			cmdFlags := GflagGreetFlags{
 				Name: GflagGreetName(resolveStringFlag(c.IsSet("name"), c.String("name"), []AltSource{{Type: "$ENV", Property: "GFLAG_NAME"}, {Type: "$FILE", Property: "$.greeting.name"}})),
 			}
 			if cmdFlags.Name != "" && !cmdFlags.Name.IsValid() {
 				return BadUserInput("invalid value for --name flag: "+string(cmdFlags.Name), func() error {
+					return a.UsageFunc(getSpecGflagGreetCmd())
+				})
+			}
+			if err := checkAltSource(c.IsSet("output-format"), "output-format", "string", false, []AltSource{{Type: "$ENV", Property: "GFLAG_OUTPUT_FORMAT"}, {Type: "$FILE", Property: "$.greeting.outputFormat"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
 					return a.UsageFunc(getSpecGflagGreetCmd())
 				})
 			}

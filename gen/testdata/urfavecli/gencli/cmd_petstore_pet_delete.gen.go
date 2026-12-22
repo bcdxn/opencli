@@ -21,6 +21,11 @@ func NewCmdPetstorePetDelete(a ActionsInterface) *cli.Command {
 				Id:     c.Int64("id"),
 				ApiKey: c.String("api-key"),
 			}
+			if !c.IsSet("id") {
+				return BadUserInput("missing required flag: --id", func() error {
+					return a.UsageFunc(getSpecPetstorePetDeleteCmd())
+				})
+			}
 			ctx = WithGlobalFlags(ctx, GlobalFlags{
 				Verbose: globalFlagVerboseCount,
 			})

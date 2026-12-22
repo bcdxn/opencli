@@ -192,3 +192,17 @@ func splitAliases(aliases []string) (string, []string) {
 	}
 	return shorthand, extraAliases
 }
+
+// goAltKind returns, as a quoted Go string literal, the schema type of a flag's base Go type
+// (string, integer, number or boolean), looking through a slice for variadic flags.
+func goAltKind(goType string) string {
+	switch strings.TrimPrefix(goType, "[]") {
+	case "int64":
+		return `"integer"`
+	case "float64":
+		return `"number"`
+	case "bool":
+		return `"boolean"`
+	}
+	return `"string"`
+}
