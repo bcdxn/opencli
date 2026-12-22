@@ -152,12 +152,17 @@ func TestCLI_UrfaveArgumentKinds(t *testing.T) {
 	requireContains(t, "only", files["gencli/cmd_test_only.gen.go"], "_ = positional", "cmdArgs.Raw = passthrough")
 	requireNotContains(t, "plain", files["gencli/cmd_test_plain.gen.go"], "splitAtDash", "passthrough :=", "cmdArgs.Raw")
 
-	// urfave/cli drops `--` from a command's arguments, so Run records where it was
+	// urfave/cli drops `--` from a command's arguments (but keeps it after a negative number), so Run
+	// records where it was, with -1 meaning no terminator, and the split removes a retained one
 	requireContains(t, "run", files["gencli/run.gen.go"],
-		"var argsAfterDash int",
+		"var argsAfterDash = -1",
+		`positional[len(positional)-1] == "--"`,
 		"func countAfterDash(args []string) int",
 		"func splitAtDash(args []string) (positional, passthrough []string)",
-		"argsAfterDash = countAfterDash(os.Args)",
+		"func RunArgs(ctx context.Context, actions ActionsInterface, args []string) int",
+		"argsAfterDash = countAfterDash(args)",
+		"defer func() { argsAfterDash = -1 }()",
+		"return RunArgs(ctx, actions, os.Args)",
 	)
 }
 

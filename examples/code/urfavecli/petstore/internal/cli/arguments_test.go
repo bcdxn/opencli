@@ -1,9 +1,12 @@
 package cli
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
+
+	"petstorecli/internal/gencli"
 )
 
 // argumentLines returns the lines the actions printed, without the "<command> invoked" line and the
@@ -33,6 +36,8 @@ func TestPositionalArgumentKinds(t *testing.T) {
 		{"passthrough after --", []string{"pet", "tag", "7", "a", "b", "c", "--", "--timeout", "5s"}, []string{"id: 7", `tags: ["a","b","c"]`, `passthrough: ["--timeout","5s"]`}},
 		{"passthrough values stay literal", []string{"pet", "tag", "7", "a", "--", "007", "1e3", "0x10", "-v", "true"}, []string{"id: 7", `tags: ["a"]`, `passthrough: ["007","1e3","0x10","-v","true"]`}},
 		{"a second -- is a literal passthrough value", []string{"pet", "tag", "7", "a", "--", "--", "z"}, []string{"id: 7", `tags: ["a"]`, `passthrough: ["--","z"]`}},
+		{"negative number keeps urfave from dropping the --", []string{"pet", "tag", "-1", "a", "--", "--timeout", "5s"}, []string{"id: -1", `tags: ["a"]`, `passthrough: ["--timeout","5s"]`}},
+		{"negative number and nothing after --", []string{"pet", "tag", "-1", "a", "--"}, []string{"id: -1", `tags: ["a"]`}},
 		{"nothing after --", []string{"pet", "tag", "7", "a", "--"}, []string{"id: 7", `tags: ["a"]`}},
 		{"only passthrough, no positionals", []string{"list", "--", "--foo", "bar"}, []string{`passthrough: ["--foo","bar"]`}},
 		{"values without -- are not passthrough", []string{"list", "foo"}, nil},
@@ -148,4 +153,41 @@ func TestListConstraintsAreLeftToTheAction(t *testing.T) {
 	if want := `tags: ["a","b","c","d","e","f"]`; !strings.Contains(out, want) {
 		t.Fatalf("expected %q in %q", want, out)
 	}
+}
+
+// RunArgs takes its arguments explicitly, and the `--` boundary it records is per invocation: it
+// neither depends on os.Args nor leaks into a later command run any other way.
+func TestPassthroughBoundaryIsPerInvocation(t *testing.T) {
+	run := func(args ...string) string {
+		streams, _, out, _ := gencli.TestIOS()
+		actions := NewActions("test")
+		actions.IOS = streams
+		if code := gencli.RunArgs(context.Background(), actions, append([]string{"petstore"}, args...)); code != 0 {
+			t.Fatalf("exit code %d (output: %q)", code, out.String())
+		}
+		return out.String()
+	}
+
+	t.Run("explicit arguments, not os.Args", func(t *testing.T) {
+		got := argumentLines(run("list", "--", "--foo", "bar"))
+		if want := []string{`passthrough: ["--foo","bar"]`}; !slices.Equal(got, want) {
+			t.Fatalf("arguments = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("a previous run leaves nothing behind", func(t *testing.T) {
+		run("list", "--", "--foo", "bar")
+
+		// A command built with its constructor and run directly never goes through RunArgs, so it
+		// sees no terminator: everything is positional instead of using the previous run's boundary.
+		streams, _, out, _ := gencli.TestIOS()
+		actions := NewActions("test")
+		actions.IOS = streams
+		if err := gencli.NewCmdPetstore(actions).Run(context.Background(), []string{"petstore", "list", "--", "--foo"}); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got := argumentLines(out.String()); len(got) != 0 {
+			t.Fatalf("arguments = %q, want none: a constructor-based run must not inherit a stale boundary", got)
+		}
+	})
 }
