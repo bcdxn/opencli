@@ -18,8 +18,60 @@ var {{.CountVar}} int // global count flag --{{.FlagName}}, written by the flag'
 {{- end}}
 {{- end}}
 
-// Run executes the root urfave command and returns an exit code.
+{{- if .HasPassthroughArgs}}
+
+// argsAfterDash is how many command line arguments followed the `--` terminator on the last Run,
+// or -1 when there was none. urfave/cli usually drops the terminator from a command's arguments, so
+// Run records where it was and splitAtDash uses that to tell passthrough arguments from positional
+// ones. A command run without going through Run (for example, a generated command constructor
+// invoked directly) has no terminator recorded, so all of its arguments are treated as positional.
+var argsAfterDash = -1
+
+// countAfterDash returns the number of arguments after the first `--` terminator in args, where
+// args[0] is the program name, or -1 when there is no terminator.
+func countAfterDash(args []string) int {
+	for i := 1; i < len(args); i++ {
+		if args[i] == "--" {
+			return len(args) - i - 1
+		}
+	}
+	return -1
+}
+
+// splitAtDash splits a command's arguments into the positional ones (before the `--` terminator)
+// and the passthrough ones (after it). urfave/cli stops parsing at a negative number such as `-1`
+// and then keeps the terminator in the arguments, so a terminator left at the boundary is removed.
+func splitAtDash(args []string) (positional, passthrough []string) {
+	n := argsAfterDash
+	if n < 0 || n > len(args) {
+		return args, nil
+	}
+	positional, passthrough = args[:len(args)-n], args[len(args)-n:]
+	if len(positional) > 0 && positional[len(positional)-1] == "--" {
+		positional = positional[:len(positional)-1]
+	}
+	return positional, passthrough
+}
+{{- end}}
+
+// Run executes the root urfave command with the process arguments and returns an exit code.
 func Run(ctx context.Context, actions ActionsInterface) int {
+	return RunArgs(ctx, actions, os.Args)
+}
+
+// RunArgs executes the root urfave command with the given arguments (args[0] is the program name)
+// and returns an exit code.
+{{- if .HasPassthroughArgs}}
+//
+// Prefer it to calling a generated command's Run directly: urfave/cli drops the `--` terminator
+// before a command runs, so RunArgs is what records where it was for this invocation. A command run
+// any other way treats all of its arguments as positional.
+{{- end}}
+func RunArgs(ctx context.Context, actions ActionsInterface, args []string) int {
+{{- if .HasPassthroughArgs}}
+	argsAfterDash = countAfterDash(args)
+	defer func() { argsAfterDash = -1 }() // never leak this invocation's boundary into another run
+{{- end}}
 {{- range .GlobalFlags}}
 {{- if .IsCount}}
 	{{.CountVar}} = 0 // counting flags only ever increment; start from zero on every run
@@ -52,7 +104,7 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 {{- end}}
 
 	// Run the CLI
-	if err := rootCmd.Run(ctx, os.Args); err != nil {
+	if err := rootCmd.Run(ctx, args); err != nil {
 		fmt.Fprintf(actions.IOStreams().Out(), "error: %v\n\n", err.Error())
 
 		if cliErr, ok := errors.AsType[*CLIError](err); ok {

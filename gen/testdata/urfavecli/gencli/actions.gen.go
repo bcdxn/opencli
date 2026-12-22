@@ -17,6 +17,7 @@ type ActionsInterface interface {
 	PetstorePetGet(ctx context.Context, flags PetstorePetGetFlags) error
 	PetstorePetUpdateForm(ctx context.Context, flags PetstorePetUpdateFormFlags) error
 	PetstorePetDelete(ctx context.Context, flags PetstorePetDeleteFlags) error
+	PetstorePetTag(ctx context.Context, args PetstorePetTagArgs) error
 	PetstorePetUploadImage(ctx context.Context, args PetstorePetUploadImageArgs, flags PetstorePetUploadImageFlags) error
 	PetstoreStoreInventory(ctx context.Context) error
 	PetstoreStoreOrderPlace(ctx context.Context, args PetstoreStoreOrderPlaceArgs, flags PetstoreStoreOrderPlaceFlags) error

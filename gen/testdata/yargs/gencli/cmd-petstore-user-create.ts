@@ -27,7 +27,7 @@ export function newPetstoreUserCreateCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, petstoreUserCreateArgs> {
   return {
-    command: "create <path-to-user-body>",
+    command: "create [path-to-user-body]",
     describe: "Create a user",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreUserCreateArgs> => {
       return argv

@@ -10,8 +10,14 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-// Run executes the root urfave command and returns an exit code.
+// Run executes the root urfave command with the process arguments and returns an exit code.
 func Run(ctx context.Context, actions ActionsInterface) int {
+	return RunArgs(ctx, actions, os.Args)
+}
+
+// RunArgs executes the root urfave command with the given arguments (args[0] is the program name)
+// and returns an exit code.
+func RunArgs(ctx context.Context, actions ActionsInterface, args []string) int {
 	// Load config file from disk (JSON/YAML/TOML) for $FILE alternative sources
 	loadConfig()
 
@@ -40,7 +46,7 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 	})
 
 	// Run the CLI
-	if err := rootCmd.Run(ctx, os.Args); err != nil {
+	if err := rootCmd.Run(ctx, args); err != nil {
 		fmt.Fprintf(actions.IOStreams().Out(), "error: %v\n\n", err.Error())
 
 		if cliErr, ok := errors.AsType[*CLIError](err); ok {

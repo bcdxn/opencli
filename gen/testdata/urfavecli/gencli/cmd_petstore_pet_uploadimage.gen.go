@@ -17,9 +17,18 @@ func NewCmdPetstorePetUploadImage(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			positional := c.Args().Slice()
+			// A required positional argument must be given (a variadic one at least once), as it must in
+			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
+			// left to the action.
+			if len(positional) <= 0 {
+				return BadUserInput("missing required argument: <path-to-file>", func() error {
+					return a.UsageFunc(getSpecPetstorePetUploadImageCmd())
+				})
+			}
 			cmdArgs := PetstorePetUploadImageArgs{}
-			if len(c.Args().Slice()) > 0 {
-				cmdArgs.PathToFile = c.Args().Slice()[0]
+			if len(positional) > 0 {
+				cmdArgs.PathToFile = positional[0]
 			}
 			cmdFlags := PetstorePetUploadImageFlags{
 				Id:                 c.Int64("id"),

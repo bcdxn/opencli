@@ -40,7 +40,16 @@ func (v {{$t}}) IsValid() bool {
 	}
 	return false
 }
-{{end}}{{end}}
+{{if .IsVariadic}}
+// parse{{$t}}Slice converts raw flag values to {{$t}}; values are checked with IsValid.
+func parse{{$t}}Slice(in []string) []{{$t}} {
+	out := make([]{{$t}}, 0, len(in))
+	for _, v := range in {
+		out = append(out, {{$t}}(v))
+	}
+	return out
+}
+{{end}}{{end}}{{end}}
 {{if .Args}}
 // {{.ArgsTypeName}} holds the positional arguments for the {{.MethodName}} action.
 type {{.ArgsTypeName}} struct {

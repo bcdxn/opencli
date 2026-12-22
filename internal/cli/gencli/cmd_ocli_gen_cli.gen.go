@@ -14,9 +14,18 @@ func NewCmdOcliGenCli(a ActionsInterface) *cobra.Command {
 		Short: "Generate CLI Boilerplate code",
 		Long:  "The `ocli gen cli` command will generate the boilerplate code for\nvarious CLI frameworks from an OpenCLI Spec document.",
 		RunE: func(c *cobra.Command, args []string) error {
+			positional := args
+			// A required positional argument must be given (a variadic one at least once), as it must in
+			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
+			// left to the action.
+			if len(positional) <= 0 {
+				return BadUserInput("missing required argument: <path-to-spec>", func() error {
+					return a.UsageFunc(getSpecOcliGenCliCmd())
+				})
+			}
 			cmdArgs := OcliGenCliArgs{}
-			if len(args) > 0 {
-				cmdArgs.PathToSpec = args[0]
+			if len(positional) > 0 {
+				cmdArgs.PathToSpec = positional[0]
 			}
 			cmdFlags := OcliGenCliFlags{
 				Out:       flagOut,

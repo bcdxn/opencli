@@ -9,6 +9,9 @@ import {
 {{- if .YargsArgs}}
   {{.ArgsTypeName}},
 {{- end}}
+{{- range .YargsArgs}}{{if .TypeName}}
+  {{.TypeName}},
+{{- end}}{{end}}
 {{- if .YargsFlags}}
   {{.FlagsTypeName}},
 {{- end}}
@@ -37,7 +40,7 @@ import { CliError, ExitCode, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface {{.CommandArgName}} {
 {{- range .YargsArgs}}
-  "{{.RawName}}"{{if not .IsRequired}}?{{end}}: {{.TSType}};
+  {{if .IsPassthrough}}"--"{{else}}"{{.RawName}}"{{end}}{{if or .IsPassthrough (not .IsRequired)}}?{{end}}: {{.IfaceType}};
 {{- end}}
 {{- range .YargsFlags}}
   "{{.FieldName}}"{{if not (or .IsRequired .AltSources)}}?{{end}}: {{.TSType}}{{if or .IsVariadic .AltSources}} | undefined{{end}};
@@ -67,17 +70,26 @@ export function {{.FuncName}}(
 {{- if .IsGroup}}
         .demandCommand(1)
 {{- end}}
-{{- range .YargsArgs}}
+{{- range .YargsArgs}}{{if not .IsPassthrough}}
         .positional({{tsString .RawName}}, {
           describe: "",
           type: {{if eq .TSType "number"}}"number"{{else if eq .TSType "boolean"}}"boolean"{{else}}"string"{{end}},
+{{- if .IsVariadic}}
+          array: true,
+{{- end}}
 {{- if .Choices}}
           choices: [{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{tsString $c.Value}}{{end}}],
 {{- end}}
 {{- if .IsRequired}}
+          // yargs enforces required positionals through the <name> in the command string; this only
+          // makes the inferred argv type non-optional.
           demandOption: true,
 {{- end}}
         })
+{{- end}}{{end}}
+{{- if .HasPassthroughArg}}
+        // Arguments after `--` are exposed as argv["--"], untouched: no number coercion.
+        .parserConfiguration({ "populate--": true, "parse-positional-numbers": false })
 {{- end}}
 {{- range .YargsFlags}}
         .option({{tsString .RawName}}, {
@@ -149,7 +161,7 @@ export function {{.FuncName}}(
 {{- if .YargsArgs}}
       const cmdArgs: {{.ArgsTypeName}} = {
 {{- range .YargsArgs}}
-        {{.FieldName}}: argv.{{.FieldName}},
+        {{.FieldName}}: {{if .IsPassthrough}}argv["--"] ?? []{{else if .IsVariadic}}{{if .TypeName}}(argv.{{.FieldName}} ?? []) as {{.TypeName}}[]{{else}}argv.{{.FieldName}} ?? []{{end}}{{else}}argv.{{.FieldName}}{{if .TypeName}} as {{.TypeName}}{{end}}{{end}},
 {{- end}}
       };
 {{- end}}

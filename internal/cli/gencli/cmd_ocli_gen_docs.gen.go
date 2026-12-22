@@ -16,9 +16,18 @@ func NewCmdOcliGenDocs(a ActionsInterface) *cobra.Command {
 		Short: "Generate documentation",
 		Long:  "The `ocli gen docs` command will generate documentation from an OpenCLI\nSpec document. You can specify the format of the documentation to be\ngenerated using the `--format` flag.",
 		RunE: func(c *cobra.Command, args []string) error {
+			positional := args
+			// A required positional argument must be given (a variadic one at least once), as it must in
+			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
+			// left to the action.
+			if len(positional) <= 0 {
+				return BadUserInput("missing required argument: <path-to-spec>", func() error {
+					return a.UsageFunc(getSpecOcliGenDocsCmd())
+				})
+			}
 			cmdArgs := OcliGenDocsArgs{}
-			if len(args) > 0 {
-				cmdArgs.PathToSpec = args[0]
+			if len(positional) > 0 {
+				cmdArgs.PathToSpec = positional[0]
 			}
 			cmdFlags := OcliGenDocsFlags{
 				Format:   OcliGenDocsFormat(resolveStringFlag(c.Flags(), "format", []AltSource{{Type: "$ENV", Property: "OCLI_DOCS_FORMAT"}, {Type: "$FILE", Property: "$.docs.format"}})),

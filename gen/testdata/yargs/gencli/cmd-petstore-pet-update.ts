@@ -25,7 +25,7 @@ export function newPetstorePetUpdateCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, petstorePetUpdateArgs> {
   return {
-    command: "update <path-to-req-body>",
+    command: "update [path-to-req-body]",
     describe: "Update an existing pet",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstorePetUpdateArgs> => {
       return argv

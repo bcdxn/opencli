@@ -353,9 +353,28 @@ func normalizeOneFlagDefault(flag *spec.FlagItem) error {
 	if err != nil {
 		return err
 	}
-	flag.Default = norm
+	flag.Default = wrapVariadicDefault(norm, flag.Variadic)
 
 	return nil
+}
+
+// wrapVariadicDefault turns a scalar default on a variadic flag into a one-element list so every
+// generator sees a list default (e.g. `default: english` on a repeatable flag).
+func wrapVariadicDefault(norm any, variadic bool) any {
+	if !variadic {
+		return norm
+	}
+	switch v := norm.(type) {
+	case string:
+		return []string{v}
+	case int64:
+		return []int64{v}
+	case float64:
+		return []float64{v}
+	case bool:
+		return []bool{v}
+	}
+	return norm
 }
 
 func toStringDefault(val any, name string) (any, error) {

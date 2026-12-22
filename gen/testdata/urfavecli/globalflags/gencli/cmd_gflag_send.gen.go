@@ -17,9 +17,10 @@ func NewCmdGflagSend(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			positional := c.Args().Slice()
 			cmdArgs := GflagSendArgs{}
-			if len(c.Args().Slice()) > 0 {
-				cmdArgs.Recipient = c.Args().Slice()[0]
+			if len(positional) > 0 {
+				cmdArgs.Recipient = positional[0]
 			}
 			cmdFlags := GflagSendFlags{
 				Count: c.Int64("count"),

@@ -13,9 +13,10 @@ func NewCmdGflagSend(a ActionsInterface) *cobra.Command {
 		Short: "Send a message the given number of times",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
+			positional := args
 			cmdArgs := GflagSendArgs{}
-			if len(args) > 0 {
-				cmdArgs.Recipient = args[0]
+			if len(positional) > 0 {
+				cmdArgs.Recipient = positional[0]
 			}
 			cmdFlags := GflagSendFlags{
 				Count: flagCount,

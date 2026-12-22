@@ -32,10 +32,53 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- else}}
 		RunE: func(c *cobra.Command, args []string) error {
 {{- if .CobraArgs}}
+{{- if .HasPassthroughArg}}
+			// Arguments after the `--` terminator are passthrough arguments; the rest are positional.
+			positional, passthrough := args, []string(nil)
+			if dash := c.ArgsLenAtDash(); dash >= 0 {
+				positional, passthrough = args[:dash], args[dash:]
+			}
+{{- if not .HasPositionalArg}}
+			_ = positional
+{{- end}}
+{{- else}}
+			positional := args
+{{- end}}
+{{- if .HasRequiredPositionalArg}}
+			// A required positional argument must be given (a variadic one at least once), as it must in
+			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
+			// left to the action.
+{{- end}}
+{{- range .CobraArgs}}{{if and .IsRequired (not .IsPassthrough)}}
+			if len(positional) <= {{.Position}} {
+				return BadUserInput("missing required argument: <{{.Name}}>", func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}{{end}}
 			cmdArgs := {{.ArgsTypeName}}{}
 {{- range .CobraArgs}}
-			if len(args) > {{.Position}} {
-				cmdArgs.{{.FieldName}} = {{if .TypeName}}{{.TypeName}}(args[{{.Position}}]){{else}}args[{{.Position}}]{{end}}
+{{- if .IsPassthrough}}
+			cmdArgs.{{.FieldName}} = passthrough
+{{- else if .IsVariadic}}
+			if len(positional) > {{.Position}} {
+{{- if .TypeName}}
+				for _, v := range positional[{{.Position}}:] {
+					item := {{.TypeName}}(v)
+					if !item.IsValid() {
+						return BadUserInput("invalid value for {{.FieldName}} argument: "+v, func() error {
+							return a.UsageFunc({{$.SpecFuncName}}())
+						})
+					}
+					cmdArgs.{{.FieldName}} = append(cmdArgs.{{.FieldName}}, item)
+				}
+{{- else}}
+				cmdArgs.{{.FieldName}} = positional[{{.Position}}:]
+{{- end}}
+			}
+{{- else}}
+			if len(positional) > {{.Position}} {
+				cmdArgs.{{.FieldName}} = {{if .TypeName}}{{.TypeName}}(positional[{{.Position}}]){{else}}positional[{{.Position}}]{{end}}
 {{- if .TypeName}}
 				if !cmdArgs.{{.FieldName}}.IsValid() {
 					return BadUserInput("invalid value for {{.FieldName}} argument: "+string(cmdArgs.{{.FieldName}}), func() error {
@@ -46,6 +89,7 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 			}
 {{- end}}
 {{- end}}
+{{- end}}
 {{- if .CobraFlags}}
 			cmdFlags := {{.FlagsTypeName}}{
 {{- range .CobraFlags}}
@@ -53,7 +97,15 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- end}}
 			}
 {{- range .CobraFlags}}
-{{- if .TypeName}}
+{{- if and .TypeName .IsVariadic}}
+			for _, v := range cmdFlags.{{.FieldName}} {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(v), func() error {
+						return a.UsageFunc({{$.SpecFuncName}}())
+					})
+				}
+			}
+{{- else if .TypeName}}
 			if cmdFlags.{{.FieldName}} != "" && !cmdFlags.{{.FieldName}}.IsValid() {
 				return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(cmdFlags.{{.FieldName}}), func() error {
 					return a.UsageFunc({{$.SpecFuncName}}())

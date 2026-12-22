@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/bcdxn/opencli/spec"
@@ -20,6 +21,16 @@ func NewActions(version string) *Actions {
 type Actions struct {
 	IOS     gencli.IOStreams
 	version string
+}
+
+// printList prints a list of values as JSON on one line, e.g. `tags: ["a","b"]`. Nothing is printed for
+// an empty list.
+func (a Actions) printList(label string, values []string) {
+	if len(values) == 0 {
+		return
+	}
+	encoded, _ := json.Marshal(values)
+	fmt.Fprintf(a.IOS.Out(), "%s: %s\n", label, encoded)
 }
 
 // invoked reports that a command ran. It demonstrates the global, count-typed `--verbose` flag:
@@ -42,11 +53,23 @@ func (a Actions) invoked(ctx context.Context, command string) {
 
 func (a Actions) PetstoreList(ctx context.Context, args gencli.PetstoreListArgs) error {
 	a.invoked(ctx, "petstore list")
+	// Everything after `--`, untouched: `petstore list -- --foo 007` => ["--foo" "007"]
+	a.printList("passthrough", args.HttpArguments)
 	return nil
 }
 
 func (a Actions) PetstorePetAdd(ctx context.Context, args gencli.PetstorePetAddArgs, flags gencli.PetstorePetAddFlags) error {
 	a.invoked(ctx, "petstore pet add")
+	return nil
+}
+
+// PetstorePetTag shows every kind of positional argument: a required one (id), a variadic one that
+// collects every remaining value (tags) and a passthrough one that collects whatever follows `--`.
+func (a Actions) PetstorePetTag(ctx context.Context, args gencli.PetstorePetTagArgs) error {
+	a.invoked(ctx, "petstore pet tag")
+	fmt.Fprintf(a.IOS.Out(), "id: %s\n", args.Id)
+	a.printList("tags", args.Tags)
+	a.printList("passthrough", args.HttpArguments)
 	return nil
 }
 

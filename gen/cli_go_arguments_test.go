@@ -1,0 +1,251 @@
+package gen
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/bcdxn/opencli/spec"
+)
+
+func TestGoArgTypes(t *testing.T) {
+	tests := []struct {
+		name     string
+		arg      spec.ArgumentItem
+		typeName string
+		want     string
+	}{
+		{"plain", spec.ArgumentItem{}, "", "string"},
+		{"variadic", spec.ArgumentItem{Variadic: true}, "", "[]string"},
+		{"passthrough", spec.ArgumentItem{Passthrough: true}, "", "[]string"},
+		{"choices", spec.ArgumentItem{}, "Color", "Color"},
+		{"variadic choices", spec.ArgumentItem{Variadic: true}, "Color", "[]Color"},
+		{"passthrough ignores choices", spec.ArgumentItem{Passthrough: true}, "Color", "[]string"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := goArgFieldType(tt.arg, tt.typeName); got != tt.want {
+				t.Errorf("goArgFieldType = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestPositionalArgIndexes(t *testing.T) {
+	// passthrough arguments are not positional, wherever they are declared
+	args := []spec.ArgumentItem{{Name: "a"}, {Name: "rest", Passthrough: true}, {Name: "b"}, {Name: "c", Variadic: true}}
+	got := positionalArgIndexes(args)
+	want := []int{0, -1, 1, 2}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("positionalArgIndexes = %v, want %v", got, want)
+		}
+	}
+}
+
+const goArgKindsSpec = `
+commands:
+  test {command} <arguments> [flags]:
+    kind: group
+  test paint <colors>:
+    args:
+      - name: colors
+        type: string
+        required: true
+        variadic: true
+        choices:
+          - value: red
+          - value: blue
+  test mix <base> <extras> -- <arguments>:
+    args:
+      - name: base
+        type: string
+        required: true
+      - name: extras
+        type: string
+        variadic: true
+        minItems: 2
+      - name: raw
+        type: string
+        passthrough: true
+        required: true
+  test only -- <arguments>:
+    args:
+      - name: raw
+        type: string
+        passthrough: true
+  test plain <id>:
+    args:
+      - name: id
+        type: string
+        required: true
+`
+
+func generateGoArgs(t *testing.T, fw CLIFramework) map[string]string {
+	t.Helper()
+	files, err := CLI(cobraAliasesDoc(t, goArgKindsSpec), GenCLIWithFramework(fw))
+	if err != nil {
+		t.Fatalf("unexpected error generating %s CLI: %v", fw, err)
+	}
+	out := make(map[string]string, len(files))
+	for k, v := range files {
+		out[k] = string(v)
+	}
+	return out
+}
+
+func TestCLI_CobraArgumentKinds(t *testing.T) {
+	files := generateGoArgs(t, CobraFramework)
+
+	requireContains(t, "params", files["gencli/params.gen.go"],
+		"Colors []TestPaintColors",
+		"Extras []string",
+		"Raw []string",
+		"Id string",
+	)
+
+	// variadic: every remaining positional value, validated against the choices
+	requireContains(t, "paint", files["gencli/cmd_test_paint.gen.go"],
+		"positional := args",
+		"cmdArgs.Colors = append(cmdArgs.Colors, item)",
+		"item := TestPaintColors(v)",
+		"if !item.IsValid()",
+	)
+
+	// positional values come from before `--`, passthrough values from after it
+	requireContains(t, "mix", files["gencli/cmd_test_mix.gen.go"],
+		"c.ArgsLenAtDash()",
+		"positional, passthrough = args[:dash], args[dash:]",
+		"cmdArgs.Base = positional[0]",
+		"cmdArgs.Extras = positional[1:]",
+		"cmdArgs.Raw = passthrough",
+	)
+
+	// a command with only a passthrough argument must not leave `positional` unused
+	requireContains(t, "only", files["gencli/cmd_test_only.gen.go"], "_ = positional", "cmdArgs.Raw = passthrough")
+	requireNotContains(t, "only", files["gencli/cmd_test_only.gen.go"], "cmdArgs.Raw = positional")
+
+	// commands without a passthrough argument do not look for `--`
+	requireNotContains(t, "plain", files["gencli/cmd_test_plain.gen.go"], "ArgsLenAtDash", "passthrough :=", "cmdArgs.Raw")
+	requireNotContains(t, "paint", files["gencli/cmd_test_paint.gen.go"], "ArgsLenAtDash")
+}
+
+func TestCLI_UrfaveArgumentKinds(t *testing.T) {
+	files := generateGoArgs(t, UrfaveCliFramework)
+
+	requireContains(t, "params", files["gencli/params.gen.go"],
+		"Colors []TestPaintColors",
+		"Extras []string",
+		"Raw []string",
+		"Id string",
+	)
+	requireContains(t, "paint", files["gencli/cmd_test_paint.gen.go"],
+		"positional := c.Args().Slice()",
+		"cmdArgs.Colors = append(cmdArgs.Colors, item)",
+		"item := TestPaintColors(v)",
+	)
+	requireContains(t, "mix", files["gencli/cmd_test_mix.gen.go"],
+		"positional, passthrough := splitAtDash(c.Args().Slice())",
+		"cmdArgs.Base = positional[0]",
+		"cmdArgs.Extras = positional[1:]",
+		"cmdArgs.Raw = passthrough",
+	)
+	requireContains(t, "only", files["gencli/cmd_test_only.gen.go"], "_ = positional", "cmdArgs.Raw = passthrough")
+	requireNotContains(t, "plain", files["gencli/cmd_test_plain.gen.go"], "splitAtDash", "passthrough :=", "cmdArgs.Raw")
+
+	// urfave/cli drops `--` from a command's arguments (but keeps it after a negative number), so Run
+	// records where it was, with -1 meaning no terminator, and the split removes a retained one
+	requireContains(t, "run", files["gencli/run.gen.go"],
+		"var argsAfterDash = -1",
+		`positional[len(positional)-1] == "--"`,
+		"func countAfterDash(args []string) int",
+		"func splitAtDash(args []string) (positional, passthrough []string)",
+		"func RunArgs(ctx context.Context, actions ActionsInterface, args []string) int",
+		"argsAfterDash = countAfterDash(args)",
+		"defer func() { argsAfterDash = -1 }()",
+		"return RunArgs(ctx, actions, os.Args)",
+	)
+}
+
+// The dash-tracking helper is only emitted when some command has a passthrough argument.
+func TestCLI_UrfaveNoPassthroughNoDashTracking(t *testing.T) {
+	doc := cobraAliasesDoc(t, `
+commands:
+  test {command} <arguments> [flags]:
+    kind: group
+  test run <id>:
+    args:
+      - name: id
+        type: string
+        variadic: true
+`)
+	files, err := CLI(doc, GenCLIWithFramework(UrfaveCliFramework))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for path, content := range files {
+		for _, banned := range []string{"argsAfterDash", "splitAtDash", "countAfterDash"} {
+			if strings.Contains(string(content), banned) {
+				t.Errorf("%s must not contain %q when no command has a passthrough argument", path, banned)
+			}
+		}
+	}
+}
+
+// Generated Go CLIs enforce the same thing yargs does: a required positional argument must be given (a
+// required variadic one at least once), and a missing one is reported through BadUserInput, which runs
+// the action's UsageFunc. Everything else (minItems, maxItems, a required passthrough argument, extra
+// arguments) is left to the action, which may fire its own usage or error helpers.
+func TestCLI_GoEnforcesRequiredPositionalArguments(t *testing.T) {
+	for _, fw := range []CLIFramework{CobraFramework, UrfaveCliFramework} {
+		t.Run(string(fw), func(t *testing.T) {
+			files := generateGoArgs(t, fw)
+
+			// required: enforced, reported through BadUserInput and the action's UsageFunc
+			requireContains(t, "plain", files["gencli/cmd_test_plain.gen.go"],
+				"if len(positional) <= 0 {",
+				`BadUserInput("missing required argument: <id>"`,
+				"a.UsageFunc(getSpecTestPlainCmd())",
+			)
+			requireContains(t, "paint", files["gencli/cmd_test_paint.gen.go"],
+				"if len(positional) <= 0 {", `"missing required argument: <colors>"`)
+			requireContains(t, "mix", files["gencli/cmd_test_mix.gen.go"],
+				"if len(positional) <= 0 {", `"missing required argument: <base>"`)
+
+			// the check runs before any value is read, so the action never sees a missing required argument
+			plain := files["gencli/cmd_test_plain.gen.go"]
+			if strings.Index(plain, "missing required argument") > strings.Index(plain, "cmdArgs := ") {
+				t.Error("the required argument check must run before the arguments are collected")
+			}
+
+			// not enforced: optional variadic (and its minItems), required passthrough
+			mix := files["gencli/cmd_test_mix.gen.go"]
+			requireNotContains(t, "mix", mix, "<extras>", "<raw>", "len(positional) <= 1", "len(passthrough)")
+			requireNotContains(t, "only", files["gencli/cmd_test_only.gen.go"], "missing required argument")
+
+			// no framework-level argument validators (they would bypass BadUserInput and UsageFunc)
+			for _, name := range []string{"gencli/cmd_test_mix.gen.go", "gencli/cmd_test_paint.gen.go", "gencli/cmd_test_plain.gen.go", "gencli/cmd_test_only.gen.go"} {
+				requireNotContains(t, name, files[name], "MinimumNArgs", "ExactArgs", "RangeArgs", "cobra.NoArgs", "cobra.ArbitraryArgs")
+			}
+		})
+	}
+}
+
+// A command without required arguments gets no check (and no explanatory comment).
+func TestCLI_GoOptionalArgumentsGetNoCheck(t *testing.T) {
+	doc := cobraAliasesDoc(t, `
+commands:
+  test {command} <arguments> [flags]:
+    kind: group
+  test run [id]:
+    args:
+      - name: id
+        type: string
+`)
+	for _, fw := range []CLIFramework{CobraFramework, UrfaveCliFramework} {
+		files, err := CLI(doc, GenCLIWithFramework(fw))
+		if err != nil {
+			t.Fatalf("%s: %v", fw, err)
+		}
+		requireNotContains(t, string(fw), string(files["gencli/cmd_test_run.gen.go"]), "missing required argument", "A required positional argument must be given")
+	}
+}

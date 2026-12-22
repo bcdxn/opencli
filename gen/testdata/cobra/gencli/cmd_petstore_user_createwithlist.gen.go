@@ -12,9 +12,18 @@ func NewCmdPetstoreUserCreateWithList(a ActionsInterface) *cobra.Command {
 		Short: "Create multiple users with a list",
 		Long:  "Create multiple users using a JSON array payload.",
 		RunE: func(c *cobra.Command, args []string) error {
+			positional := args
+			// A required positional argument must be given (a variadic one at least once), as it must in
+			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
+			// left to the action.
+			if len(positional) <= 0 {
+				return BadUserInput("missing required argument: <path-to-users-body>", func() error {
+					return a.UsageFunc(getSpecPetstoreUserCreateWithListCmd())
+				})
+			}
 			cmdArgs := PetstoreUserCreateWithListArgs{}
-			if len(args) > 0 {
-				cmdArgs.PathToUsersBody = args[0]
+			if len(positional) > 0 {
+				cmdArgs.PathToUsersBody = positional[0]
 			}
 			ctx := c.Context()
 			globalFlags := GlobalFlags{

@@ -217,6 +217,27 @@ commands:
       type: string
       summary: API key header used to authorize the delete request
     kind: action
+  petstore pet tag <arguments>:
+    summary: Add one or more tags to a pet
+    description: |
+      Tag a pet with one or more labels. Everything after `--` is passed through, untouched, to the
+      underlying HTTP client.
+    args:
+    - name: id
+      type: string
+      summary: The ID of the pet to tag
+      required: true
+    - name: tags
+      type: string
+      variadic: true
+      minItems: 1
+      summary: The tags to add to the pet
+      required: true
+    - name: http-arguments
+      type: string
+      summary: additional arguments to pass to underlying HTTP client
+      passthrough: true
+    kind: action
   petstore pet upload-image <arguments> [flags]:
     summary: Upload an image for a pet
     description: |

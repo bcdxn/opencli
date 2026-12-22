@@ -31,6 +31,9 @@ type urfaveCliAllCommandsTmplData struct {
 	// HasFileAltSource is true if any flag declares a $FILE alternative source,
 	// which requires the generated config code to import a JSONPath library.
 	HasFileAltSource bool
+	// HasPassthroughArgs is true if any command declares a passthrough argument. urfave/cli drops the
+	// `--` terminator from its arguments, so run.gen.go then records where it was.
+	HasPassthroughArgs bool
 }
 
 // hasCountFlag reports whether any of the flags is a count flag.
@@ -52,6 +55,12 @@ type urfaveCliCommandFileTmplData struct {
 	UrfaveArgs   []urfaveCliArgEntry
 	UrfaveFlags  []urfaveCliFlagEntry
 	GlobalFlags  []urfaveCliFlagEntry // non-help/version global flags, shared by all leaf commands
+	// HasPassthroughArg / HasPositionalArg describe the command's arguments so the generated
+	// action only declares the variables it uses.
+	HasPassthroughArg bool
+	HasPositionalArg  bool
+	// HasRequiredPositionalArg is true when at least one positional argument is required.
+	HasRequiredPositionalArg bool
 	// UseShortOptionHandling is set on the root command when any flag is a count flag. urfave/cli only
 	// splits clustered short flags such as `-vvv` when the root command opts in.
 	UseShortOptionHandling bool
@@ -59,10 +68,14 @@ type urfaveCliCommandFileTmplData struct {
 
 // urfaveCliArgEntry describes how to bind a positional argument in an urfave command.
 type urfaveCliArgEntry struct {
+	Name       string // the argument's name in the spec, used in error messages
 	FieldName  string
-	Position   int
+	Position   int // index among the positional arguments (passthrough arguments are not positional)
 	IsRequired bool
 	TypeName   string // non-empty when the struct field uses a generated type (needs cast)
+	IsVariadic bool   // collects every remaining positional value
+	// IsPassthrough marks an argument collected from everything after the `--` terminator.
+	IsPassthrough bool
 }
 
 // urfaveCliFlagEntry describes how to bind a flag in an urfave command.
@@ -75,6 +88,7 @@ type urfaveCliFlagEntry struct {
 	Default    string // Go literal for the default value
 	Summary    string
 	TypeName   string // non-empty when the struct field uses a generated type (needs cast)
+	IsVariadic bool   // repeatable flag; with TypeName the field is a slice of that type
 	Choices    []cliChoiceEntry
 	Aliases    []string // all aliases (urfave uses Aliases []string, not separate shorthand)
 	Accessor   string   // e.g. "String", "Int64", "Bool", "Float64", "StringSlice", etc.
@@ -161,26 +175,29 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 	// additionally requires the generated config code to import a JSONPath library.
 	hasAltSources, hasFileAltSource := scanUrfaveCliAltSources(globalFlags)
 	anyCountFlag := hasCountFlag(globalFlags)
+	anyPassthroughArg := false
 	for i := range cmdFiles {
 		cmdHasAlt, cmdHasFile := scanUrfaveCliAltSources(cmdFiles[i].UrfaveFlags)
 		hasAltSources = hasAltSources || cmdHasAlt
 		hasFileAltSource = hasFileAltSource || cmdHasFile
 		anyCountFlag = anyCountFlag || hasCountFlag(cmdFiles[i].UrfaveFlags)
+		anyPassthroughArg = anyPassthroughArg || cmdFiles[i].HasPassthroughArg
 	}
 	cmdFiles[0].UseShortOptionHandling = anyCountFlag
 
 	allCmdsData := urfaveCliAllCommandsTmplData{
-		ModuleVersion:    opts.ModuleVersion,
-		Binary:           binary,
-		BinaryPascal:     binaryPascal,
-		LeafCommands:     leafCommands,
-		ExitCodes:        exitCodes,
-		GlobalFlags:      globalFlags,
-		ConfigJSON:       configJSON,
-		ConfigTOML:       configTOML,
-		ConfigYAML:       configYAML,
-		HasAltSources:    hasAltSources,
-		HasFileAltSource: hasFileAltSource,
+		ModuleVersion:      opts.ModuleVersion,
+		Binary:             binary,
+		BinaryPascal:       binaryPascal,
+		LeafCommands:       leafCommands,
+		ExitCodes:          exitCodes,
+		GlobalFlags:        globalFlags,
+		ConfigJSON:         configJSON,
+		ConfigTOML:         configTOML,
+		ConfigYAML:         configYAML,
+		HasAltSources:      hasAltSources,
+		HasFileAltSource:   hasFileAltSource,
+		HasPassthroughArgs: anyPassthroughArg,
 	}
 
 	funcMap := urfaveCliTemplateFuncMap()
@@ -294,11 +311,11 @@ func walkUrfaveCliCmdTree(
 		for _, arg := range cmd.Args {
 			fe := cliFieldEntry{
 				FieldName: toPascalCase(arg.Name),
-				GoType:    "string", // positional args are always strings
+				GoType:    goArgGoType(arg), // positional args arrive as strings
 			}
-			if len(arg.Choices) > 0 {
+			if len(arg.Choices) > 0 && !arg.Passthrough {
 				fe.TypeName = methodName + toPascalCase(arg.Name)
-				fe.GoType = fe.TypeName
+				fe.GoType = goArgFieldType(arg, fe.TypeName)
 				for _, c := range arg.Choices {
 					valStr := fmt.Sprintf("%v", c.Value)
 					fe.Choices = append(fe.Choices, cliChoiceEntry{
@@ -315,9 +332,13 @@ func walkUrfaveCliCmdTree(
 				FieldName: toPascalCase(flag.Name),
 				GoType:    toGoType(flag.Type, flag.Variadic),
 			}
-			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
+			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 				fe.TypeName = methodName + toPascalCase(flag.Name)
 				fe.GoType = fe.TypeName
+				if flag.Variadic {
+					fe.GoType = "[]" + fe.TypeName
+					fe.IsVariadic = true
+				}
 				for _, c := range flag.Choices {
 					valStr := fmt.Sprintf("%v", c.Value)
 					fe.Choices = append(fe.Choices, cliChoiceEntry{
@@ -337,23 +358,31 @@ func walkUrfaveCliCmdTree(
 	var urfaveArgs []urfaveCliArgEntry
 	var urfaveFlags []urfaveCliFlagEntry
 
+	positions := positionalArgIndexes(cmd.Args)
+	hasPassthroughArg, hasPositionalArg, hasRequiredPositionalArg := false, false, false
 	for i, arg := range cmd.Args {
 		argTypeName := ""
-		if len(arg.Choices) > 0 {
+		if len(arg.Choices) > 0 && !arg.Passthrough {
 			argTypeName = methodName + toPascalCase(arg.Name)
 		}
 		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary})
 		urfaveArgs = append(urfaveArgs, urfaveCliArgEntry{
-			FieldName:  toPascalCase(arg.Name),
-			Position:   i,
-			IsRequired: arg.Required,
-			TypeName:   argTypeName,
+			Name:          arg.Name,
+			FieldName:     toPascalCase(arg.Name),
+			Position:      positions[i],
+			IsRequired:    arg.Required,
+			TypeName:      argTypeName,
+			IsVariadic:    arg.Variadic && !arg.Passthrough,
+			IsPassthrough: arg.Passthrough,
 		})
+		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
+		hasPositionalArg = hasPositionalArg || !arg.Passthrough
+		hasRequiredPositionalArg = hasRequiredPositionalArg || (arg.Required && !arg.Passthrough)
 	}
 
 	for _, flag := range cmd.Flags {
 		flagTypeName := ""
-		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
+		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 			flagTypeName = methodName + toPascalCase(flag.Name)
 		}
 		specFlags = append(specFlags, specFlagEntry{
@@ -373,6 +402,7 @@ func walkUrfaveCliCmdTree(
 			Default:    urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
 			Summary:    flag.Summary,
 			TypeName:   flagTypeName,
+			IsVariadic: flag.Variadic,
 			Aliases:    flag.Aliases,
 			Accessor:   urfaveCliAccessor(flag.Type, flag.Variadic),
 			AltSources: flag.AltSources,
@@ -390,11 +420,14 @@ func walkUrfaveCliCmdTree(
 	cmdCore.SpecFlags = specFlags
 
 	cmdFile := urfaveCliCommandFileTmplData{
-		commandFileCoreTmplData: cmdCore,
-		PackageName:             "gencli",
-		ChildImports:            childImports,
-		UrfaveArgs:              urfaveArgs,
-		UrfaveFlags:             urfaveFlags,
+		commandFileCoreTmplData:  cmdCore,
+		PackageName:              "gencli",
+		ChildImports:             childImports,
+		UrfaveArgs:               urfaveArgs,
+		HasPassthroughArg:        hasPassthroughArg,
+		HasPositionalArg:         hasPositionalArg,
+		HasRequiredPositionalArg: hasRequiredPositionalArg,
+		UrfaveFlags:              urfaveFlags,
 	}
 	*cmdFiles = append(*cmdFiles, cmdFile)
 
@@ -456,32 +489,32 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 			return false
 		},
 		"resolveFlagValue": func(f urfaveCliFlagEntry) string {
+			wrap := func(expr string) string {
+				if f.TypeName == "" {
+					return expr
+				}
+				if f.IsVariadic {
+					return fmt.Sprintf("parse%sSlice(%s)", f.TypeName, expr)
+				}
+				return fmt.Sprintf("%s(%s)", f.TypeName, expr)
+			}
 			// Count flags are written to a variable by the flag's Config.Count.
 			if f.IsCount {
 				return f.CountVar
 			}
 			// No alternative sources — read the value straight from the CLI.
 			if len(f.AltSources) == 0 {
-				if f.TypeName != "" {
-					return fmt.Sprintf("%s(c.%s(%q))", f.TypeName, f.Accessor, f.FlagName)
-				}
-				return fmt.Sprintf("c.%s(%q)", f.Accessor, f.FlagName)
+				return wrap(fmt.Sprintf("c.%s(%q)", f.Accessor, f.FlagName))
 			}
 			// Alternative sources present — fall back to env/config only when the
 			// flag was not provided on the command line (c.IsSet).
 			resolver, ok := urfaveCliAltSourceResolvers[f.GoType]
 			if !ok {
-				if f.TypeName != "" {
-					return fmt.Sprintf("%s(c.%s(%q))", f.TypeName, f.Accessor, f.FlagName)
-				}
-				return fmt.Sprintf("c.%s(%q)", f.Accessor, f.FlagName)
+				return wrap(fmt.Sprintf("c.%s(%q)", f.Accessor, f.FlagName))
 			}
 			srcs := formatAltSources(f.AltSources)
 			expr := fmt.Sprintf("%s(c.IsSet(%q), c.%s(%q), %s)", resolver, f.FlagName, f.Accessor, f.FlagName, srcs)
-			if f.TypeName != "" {
-				expr = fmt.Sprintf("%s(%s)", f.TypeName, expr)
-			}
-			return expr
+			return wrap(expr)
 		},
 	}
 }

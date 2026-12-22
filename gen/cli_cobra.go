@@ -28,12 +28,12 @@ type cliAllCommandsTmplData struct {
 	// HasAltSources is true if any flag declares an alternative source, which
 	// requires emitting gencli/config.gen.go and calling loadConfig at startup.
 	HasAltSources bool
-	// HasFileAltSource is true if any flag declares a $FILE alternative source,
-	// which requires the generated config code to import a JSONPath library.
-	HasFileAltSource bool
 	// HasShortAliases is true if any flag has more than one single-character alias, in which case
 	// run.gen.go includes the helper that binds the additional shorthands.
 	HasShortAliases bool
+	// HasFileAltSource is true if any flag declares a $FILE alternative source,
+	// which requires the generated config code to import a JSONPath library.
+	HasFileAltSource bool
 }
 
 // cliCmdEntry holds the pre-computed template data for a single leaf command.
@@ -51,6 +51,8 @@ type cliFieldEntry struct {
 	GoType    string
 	TypeName  string // generated type name when Choices is non-empty
 	Choices   []cliChoiceEntry
+	// IsVariadic marks a repeatable flag; its field is a slice of TypeName.
+	IsVariadic bool
 }
 
 // cliChoiceEntry holds a single enumerated choice for a generated string type.
@@ -68,6 +70,12 @@ type cobraCommandFileTmplData struct {
 	CobraArgs    []cobraArgEntry
 	CobraFlags   []cobraFlagEntry
 	GlobalFlags  []cobraFlagEntry // non-help/version global flags, shared by all leaf commands
+	// HasPassthroughArg / HasPositionalArg describe the command's arguments so the generated
+	// RunE only declares the variables it uses.
+	HasPassthroughArg bool
+	HasPositionalArg  bool
+	// HasRequiredPositionalArg is true when at least one positional argument is required.
+	HasRequiredPositionalArg bool
 }
 
 // subCmdImport holds data needed to call a child command constructor (same package, no import).
@@ -79,10 +87,14 @@ type subCmdImport struct {
 
 // cobraArgEntry describes how to bind a positional argument in a cobra command.
 type cobraArgEntry struct {
+	Name       string // the argument's name in the spec, used in error messages
 	FieldName  string
-	Position   int
+	Position   int // index among the positional arguments (passthrough arguments are not positional)
 	IsRequired bool
 	TypeName   string // non-empty when the struct field uses a generated type (needs cast)
+	IsVariadic bool   // collects every remaining positional value
+	// IsPassthrough marks an argument collected from everything after the `--` terminator.
+	IsPassthrough bool
 }
 
 // cobraFlagEntry describes how to bind a flag in a cobra command.
@@ -95,6 +107,7 @@ type cobraFlagEntry struct {
 	Default      string
 	Summary      string
 	TypeName     string // non-empty when the struct field uses a generated type (needs cast)
+	IsVariadic   bool   // repeatable flag; with TypeName the field is a slice of that type
 	Choices      []cliChoiceEntry
 	Shorthand    string   // first single-char alias, or empty string (pflag supports exactly one)
 	ExtraShorts  []string // additional single-char aliases; bound as hidden flags sharing the flag's value
@@ -308,11 +321,11 @@ func walkCmdTree(
 		for _, arg := range cmd.Args {
 			fe := cliFieldEntry{
 				FieldName: toPascalCase(arg.Name),
-				GoType:    "string", // positional args are always strings from cobra
+				GoType:    goArgGoType(arg), // positional args arrive as strings from cobra
 			}
-			if len(arg.Choices) > 0 {
+			if len(arg.Choices) > 0 && !arg.Passthrough {
 				fe.TypeName = methodName + toPascalCase(arg.Name)
-				fe.GoType = fe.TypeName
+				fe.GoType = goArgFieldType(arg, fe.TypeName)
 				for _, c := range arg.Choices {
 					valStr := fmt.Sprintf("%v", c.Value)
 					fe.Choices = append(fe.Choices, cliChoiceEntry{
@@ -329,9 +342,13 @@ func walkCmdTree(
 				FieldName: toPascalCase(flag.Name),
 				GoType:    toGoType(flag.Type, flag.Variadic),
 			}
-			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
+			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 				fe.TypeName = methodName + toPascalCase(flag.Name)
 				fe.GoType = fe.TypeName
+				if flag.Variadic {
+					fe.GoType = "[]" + fe.TypeName
+					fe.IsVariadic = true
+				}
 				for _, c := range flag.Choices {
 					valStr := fmt.Sprintf("%v", c.Value)
 					fe.Choices = append(fe.Choices, cliChoiceEntry{
@@ -351,23 +368,31 @@ func walkCmdTree(
 	var cobraArgs []cobraArgEntry
 	var cobraFlags []cobraFlagEntry
 
+	positions := positionalArgIndexes(cmd.Args)
+	hasPassthroughArg, hasPositionalArg, hasRequiredPositionalArg := false, false, false
 	for i, arg := range cmd.Args {
 		argTypeName := ""
-		if len(arg.Choices) > 0 {
+		if len(arg.Choices) > 0 && !arg.Passthrough {
 			argTypeName = methodName + toPascalCase(arg.Name)
 		}
 		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary})
 		cobraArgs = append(cobraArgs, cobraArgEntry{
-			FieldName:  toPascalCase(arg.Name),
-			Position:   i,
-			IsRequired: arg.Required,
-			TypeName:   argTypeName,
+			Name:          arg.Name,
+			FieldName:     toPascalCase(arg.Name),
+			Position:      positions[i],
+			IsRequired:    arg.Required,
+			TypeName:      argTypeName,
+			IsVariadic:    arg.Variadic && !arg.Passthrough,
+			IsPassthrough: arg.Passthrough,
 		})
+		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
+		hasPositionalArg = hasPositionalArg || !arg.Passthrough
+		hasRequiredPositionalArg = hasRequiredPositionalArg || (arg.Required && !arg.Passthrough)
 	}
 
 	for _, flag := range cmd.Flags {
 		flagTypeName := ""
-		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
+		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 			flagTypeName = methodName + toPascalCase(flag.Name)
 		}
 		shorthand, extraShorts, extraAliases := cobraSplitAliases(flag.Aliases)
@@ -389,6 +414,7 @@ func walkCmdTree(
 			Default:      cobraDefaultVal(flag.Default, flag.Type, flag.Variadic),
 			Summary:      flag.Summary,
 			TypeName:     flagTypeName,
+			IsVariadic:   flag.Variadic,
 			Shorthand:    shorthand,
 			ExtraShorts:  extraShorts,
 			ExtraAliases: extraAliases,
@@ -406,11 +432,14 @@ func walkCmdTree(
 	cmdCore.SpecFlags = specFlags
 
 	cmdFile := cobraCommandFileTmplData{
-		commandFileCoreTmplData: cmdCore,
-		PackageName:             "gencli",
-		ChildImports:            childImports,
-		CobraArgs:               cobraArgs,
-		CobraFlags:              cobraFlags,
+		commandFileCoreTmplData:  cmdCore,
+		PackageName:              "gencli",
+		ChildImports:             childImports,
+		CobraArgs:                cobraArgs,
+		HasPassthroughArg:        hasPassthroughArg,
+		HasPositionalArg:         hasPositionalArg,
+		HasRequiredPositionalArg: hasRequiredPositionalArg,
+		CobraFlags:               cobraFlags,
 	}
 	*cmdFiles = append(*cmdFiles, cmdFile)
 
@@ -504,10 +533,7 @@ func cobraTemplateFuncMap() template.FuncMap {
 				return plainCobraFlagExpr(f)
 			}
 			expr := fmt.Sprintf("%s(c.Flags(), %q, %s)", resolver, f.FlagName, formatAltSources(f.AltSources))
-			if f.TypeName != "" {
-				expr = fmt.Sprintf("%s(%s)", f.TypeName, expr)
-			}
-			return expr
+			return castCobraFlagExpr(f, expr)
 		},
 	}
 }
@@ -515,10 +541,20 @@ func cobraTemplateFuncMap() template.FuncMap {
 // plainCobraFlagExpr returns the expression for a flag with no alternative sources: the bound
 // variable, cast to its generated choices type when one exists.
 func plainCobraFlagExpr(f cobraFlagEntry) string {
-	if f.TypeName != "" {
-		return fmt.Sprintf("%s(%s)", f.TypeName, f.VarName)
+	return castCobraFlagExpr(f, f.VarName)
+}
+
+// castCobraFlagExpr converts expr to the flag's generated choices type: a plain conversion for a
+// scalar flag, or the generated parse<Type>Slice helper for a variadic one.
+func castCobraFlagExpr(f cobraFlagEntry, expr string) string {
+	switch {
+	case f.TypeName == "":
+		return expr
+	case f.IsVariadic:
+		return fmt.Sprintf("parse%sSlice(%s)", f.TypeName, expr)
+	default:
+		return fmt.Sprintf("%s(%s)", f.TypeName, expr)
 	}
-	return f.VarName
 }
 
 // scanCobraAltSources reports whether any flag in the slice declares an alternative
@@ -567,12 +603,12 @@ func cobraBindFn(t string, variadic bool) string {
 		}
 	}
 	switch t {
+	case "count":
+		return "CountVarP"
 	case "integer":
 		return "Int64VarP"
 	case "boolean":
 		return "BoolVarP"
-	case "count":
-		return "CountVarP"
 	case "number":
 		return "Float64VarP"
 	default:

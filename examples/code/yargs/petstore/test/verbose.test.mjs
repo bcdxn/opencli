@@ -23,12 +23,13 @@ const cases = [
   { name: "short and long mixed", args: ["-v", "--verbose", "-v", "store", "inventory"], verbosity: 3, invoked: "petstore store inventory invoked" },
   { name: "after the subcommand", args: ["store", "inventory", "-vv"], verbosity: 2, invoked: "petstore store inventory invoked" },
   { name: "split around the subcommand", args: ["-v", "store", "inventory", "--verbose"], verbosity: 2, invoked: "petstore store inventory invoked" },
+  { name: "top level command", args: ["-vv", "list"], verbosity: 2, invoked: "petstore list invoked" },
   { name: "command with a required flag", args: ["-vv", "pet", "find-by-status", "--status", "available"], verbosity: 2, invoked: "petstore pet find-by-status invoked" },
   { name: "command with a required positional arg", args: ["-vv", "store", "order", "delete", "7"], verbosity: 2, invoked: "petstore store order delete invoked" },
   { name: "nested command with optional positional arg", args: ["pet", "add", "-vvv", "./rex.json"], verbosity: 3, invoked: "petstore pet add invoked" },
-  { name: "alongside a short value flag", args: ["pet", "add", "./rex.json", "-n", "Rex", "-vv"], verbosity: 2, invoked: "petstore pet add invoked" },
-  { name: "alongside a long value flag", args: ["pet", "add", "./rex.json", "--name", "Rex", "--verbose", "-v"], verbosity: 2, invoked: "petstore pet add invoked" },
-  { name: "alongside a variadic flag", args: ["pet", "add", "./rex.json", "-p", "a.png", "-p", "b.png", "-vv"], verbosity: 2, invoked: "petstore pet add invoked" },
+  { name: "alongside a short value flag", args: ["pet", "add", "-n", "Rex", "-vv"], verbosity: 2, invoked: "petstore pet add invoked" },
+  { name: "alongside a long value flag", args: ["pet", "add", "--name", "Rex", "--verbose", "-v"], verbosity: 2, invoked: "petstore pet add invoked" },
+  { name: "alongside a variadic flag", args: ["pet", "add", "-p", "a.png", "-p", "b.png", "-vv"], verbosity: 2, invoked: "petstore pet add invoked" },
 ];
 
 for (const c of cases) {

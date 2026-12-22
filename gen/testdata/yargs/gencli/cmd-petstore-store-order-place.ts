@@ -25,7 +25,7 @@ export function newPetstoreStoreOrderPlaceCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, petstoreStoreOrderPlaceArgs> {
   return {
-    command: "place <path-to-order-body>",
+    command: "place [path-to-order-body]",
     describe: "Place an order for a pet",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreStoreOrderPlaceArgs> => {
       return argv

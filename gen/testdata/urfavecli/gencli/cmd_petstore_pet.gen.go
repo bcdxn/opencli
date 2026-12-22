@@ -29,6 +29,7 @@ func NewCmdPetstorePet(a ActionsInterface) *cli.Command {
 	cmd.Commands = append(cmd.Commands, NewCmdPetstorePetGet(a))
 	cmd.Commands = append(cmd.Commands, NewCmdPetstorePetUpdateForm(a))
 	cmd.Commands = append(cmd.Commands, NewCmdPetstorePetDelete(a))
+	cmd.Commands = append(cmd.Commands, NewCmdPetstorePetTag(a))
 	cmd.Commands = append(cmd.Commands, NewCmdPetstorePetUploadImage(a))
 
 	return cmd
@@ -60,6 +61,7 @@ func getSpecPetstorePetCmd() *spec.CommandItem {
 			{Segment: "get", Summary: "Find pet by ID"},
 			{Segment: "update-form", Summary: "Update a pet using form data"},
 			{Segment: "delete", Summary: "Delete a pet"},
+			{Segment: "tag", Summary: "Add one or more tags to a pet"},
 			{Segment: "upload-image", Summary: "Upload an image for a pet"},
 		},
 	}

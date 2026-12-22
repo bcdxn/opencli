@@ -52,8 +52,13 @@ type yargsFieldEntry struct {
 	Choices    []yargsChoiceEntry
 	IsVariadic bool
 	IsRequired bool
-	Default    any
-	AltSources []spec.AlternativeSource // alt-sourced flags may resolve to undefined even when required
+	// IsList is true for variadic and passthrough arguments, which always resolve to an array
+	// (empty when no values were supplied) rather than to `T | undefined`.
+	IsList bool
+	// IsPassthrough marks an argument collected after `--`.
+	IsPassthrough bool
+	Default       any
+	AltSources    []spec.AlternativeSource // alt-sourced flags may resolve to undefined even when required
 }
 
 // yargsChoiceEntry holds one allowed value for an enum field.
@@ -70,8 +75,11 @@ type yargsCommandFileTmplData struct {
 	ChildImports   []yargsChildImport
 	YargsArgs      []yargsArgEntry
 	YargsFlags     []yargsFlagEntry
-	GlobalFlags    []yargsFlagEntry // non-help/version global flags, shared by all leaf commands
-	ConfigImports  []string         // unique resolver names from gencli/config.ts used by this command's alt-source flags
+	// HasPassthroughArg is true when the command declares an argument collected after `--`; the
+	// command's parser is then configured to expose those values untouched.
+	HasPassthroughArg bool
+	GlobalFlags       []yargsFlagEntry // non-help/version global flags, shared by all leaf commands
+	ConfigImports     []string         // unique resolver names from gencli/config.ts used by this command's alt-source flags
 }
 
 // yargsChildImport holds data for importing and registering a child command module.
@@ -86,11 +94,16 @@ type yargsChildImport struct {
 type yargsArgEntry struct {
 	FieldName  string // camelCase field name used in argv (yargs camelises kebab names)
 	RawName    string // unmodified name from spec, used for .positional() and the local argv interface
-	TSType     string
+	TSType     string // scalar TypeScript type, used for the .positional() `type`
+	IfaceType  string // type of the field in the command's local argv interface (an array for lists)
 	IsRequired bool
-	TypeName   string // non-empty when the field uses a generated enum type
-	Choices    []yargsChoiceEntry
-	Default    string //Typescript literal or empty
+	IsVariadic bool // collects every remaining positional value into an array
+	// IsPassthrough marks an argument collected after the POSIX `--` terminator. It is not part of
+	// the positional grammar; its values are read from argv["--"] as an array of strings.
+	IsPassthrough bool
+	TypeName      string // non-empty when the field uses a generated enum type
+	Choices       []yargsChoiceEntry
+	Default       string //Typescript literal or empty
 }
 
 // yargsFlagEntry describes how to bind an option/flag in a yargs command.
@@ -175,7 +188,7 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 				Choices:        choices,
 				Shorthand:      shorthand,
 				ExtraAliases:   extraAliases,
-				Default:        yargsDefaultVal(flag.Default),
+				Default:        yargsFlagDefault(flag.Default, flag.Variadic),
 				Summary:        flag.Summary,
 				AltSources:     flag.AltSources,
 				IsCount:        flag.IsCount(),
@@ -336,13 +349,20 @@ func walkYargsCmdTree(
 		for _, arg := range cmd.Args {
 			fe := yargsFieldEntry{
 				FieldName:  toCamelCase(arg.Name),
-				TSType:     toTSType(arg.Type, false),
+				TSType:     yargsArgFieldType(arg),
 				IsRequired: arg.Required,
-				Default:    arg.Default,
+				IsVariadic: arg.Variadic && !arg.Passthrough,
+				IsList:     arg.Variadic || arg.Passthrough,
+				// passthrough arguments are read from argv["--"], never from the positional grammar
+				IsPassthrough: arg.Passthrough,
+				Default:       arg.Default,
 			}
-			if len(arg.Choices) > 0 {
+			if len(arg.Choices) > 0 && !arg.Passthrough {
 				fe.TypeName = methodName + toPascalCase(arg.Name)
 				fe.TSType = fe.TypeName
+				if arg.Variadic {
+					fe.TSType += "[]"
+				}
 				for _, c := range arg.Choices {
 					valStr := fmt.Sprintf("%v", c.Value)
 					fe.Choices = append(fe.Choices, yargsChoiceEntry{
@@ -379,6 +399,7 @@ func walkYargsCmdTree(
 	}
 
 	var yargsArgs []yargsArgEntry
+	hasPassthroughArg := false
 	var yargsFlags []yargsFlagEntry
 	var specArgs []specArgEntry
 	var specFlags []specFlagEntry
@@ -386,7 +407,7 @@ func walkYargsCmdTree(
 	for _, arg := range cmd.Args {
 		argTypeName := ""
 		var choices []yargsChoiceEntry
-		if len(arg.Choices) > 0 {
+		if len(arg.Choices) > 0 && !arg.Passthrough {
 			argTypeName = methodName + toPascalCase(arg.Name)
 			for _, c := range arg.Choices {
 				valStr := fmt.Sprintf("%v", c.Value)
@@ -397,14 +418,19 @@ func walkYargsCmdTree(
 			}
 		}
 		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary})
+		scalarType := toTSType(arg.Type, false)
 		yargsArgs = append(yargsArgs, yargsArgEntry{
-			FieldName:  toCamelCase(arg.Name),
-			RawName:    arg.Name,
-			TSType:     toTSType(arg.Type, false),
-			IsRequired: arg.Required,
-			TypeName:   argTypeName,
-			Choices:    choices,
+			FieldName:     toCamelCase(arg.Name),
+			RawName:       arg.Name,
+			TSType:        scalarType,
+			IfaceType:     yargsArgFieldType(arg),
+			IsRequired:    arg.Required,
+			IsVariadic:    arg.Variadic && !arg.Passthrough,
+			IsPassthrough: arg.Passthrough,
+			TypeName:      argTypeName,
+			Choices:       choices,
 		})
+		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
 	}
 
 	for _, flag := range cmd.Flags {
@@ -440,7 +466,7 @@ func walkYargsCmdTree(
 			Choices:        choices,
 			Shorthand:      shorthand,
 			ExtraAliases:   extraAliases,
-			Default:        yargsDefaultVal(flag.Default),
+			Default:        yargsFlagDefault(flag.Default, flag.Variadic),
 			AltSources:     flag.AltSources,
 			IsCount:        flag.IsCount(),
 		})
@@ -460,6 +486,7 @@ func walkYargsCmdTree(
 		CommandArgName:          toCamelCase(strings.Join(segments, "-")) + "Args",
 		ChildImports:            childImports,
 		YargsArgs:               yargsArgs,
+		HasPassthroughArg:       hasPassthroughArg,
 		YargsFlags:              yargsFlags,
 	}
 	*cmdFiles = append(*cmdFiles, cmdFile)
@@ -718,8 +745,24 @@ func yargsCommandOutPath(segments []string) string {
 	return "gencli/" + yargsCommandFileName(segments) + ".ts"
 }
 
-// yargsCommandDSL builds the command property for yargs data:
-// command aliases + required positional args as DSL tokens.
+// yargsArgFieldType returns the TypeScript type of a positional argument as the action receives it.
+// Variadic arguments are arrays of their element type and passthrough arguments (everything after
+// `--`) are always arrays of strings; both are empty arrays when nothing was supplied.
+func yargsArgFieldType(arg spec.ArgumentItem) string {
+	if arg.Passthrough {
+		return "string[]"
+	}
+	return toTSType(arg.Type, arg.Variadic)
+}
+
+// yargsCommandDSL builds the command property for yargs data: the command name and its aliases,
+// followed by the positional arguments in yargs' command grammar:
+//
+//	<name>   required            [name]   optional
+//	<name..> required variadic   [name..] optional variadic
+//
+// The brackets are what make yargs enforce an argument; options such as demandOption are ignored
+// for positionals. Passthrough arguments (after `--`) are not part of the grammar.
 func yargsCommandDSL(cmd *spec.CommandItem) string {
 	aliases := []string{cmd.Segment}
 	for _, alias := range cmd.Aliases {
@@ -728,7 +771,18 @@ func yargsCommandDSL(cmd *spec.CommandItem) string {
 
 	args := []string{}
 	for _, arg := range cmd.Args {
-		args = append(args, "<"+arg.Name+">")
+		if arg.Passthrough {
+			continue
+		}
+		name := arg.Name
+		if arg.Variadic {
+			name += ".."
+		}
+		if arg.Required {
+			args = append(args, "<"+name+">")
+		} else {
+			args = append(args, "["+name+"]")
+		}
 	}
 
 	cmdDSL := []string{strings.Join(aliases, "|")}
@@ -753,6 +807,22 @@ func yargsVariadicCoerce(t string) string {
 	default:
 		return ""
 	}
+}
+
+// yargsFlagDefault renders a flag default as a TypeScript literal. A scalar default on a variadic
+// flag is wrapped in a one-element array: yargs does not coerce defaults, so a bare string would
+// both break the inferred argv type (string | string[]) and reach the action as a string.
+func yargsFlagDefault(val any, variadic bool) string {
+	if variadic && val != nil {
+		switch val.(type) {
+		case []string, []int64, []float64, []bool:
+		default:
+			if lit := yargsDefaultVal(val); lit != "" {
+				return "[" + lit + "]"
+			}
+		}
+	}
+	return yargsDefaultVal(val)
 }
 
 // yargsDefaultVal returns a TypeScript literal default value for a flag. The

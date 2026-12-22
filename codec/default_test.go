@@ -213,6 +213,31 @@ func TestUnmarshalVariadicFlagDefaultNormalization(t *testing.T) {
 			jsonObj:  `{"name":"n","type":"boolean","variadic":true,"default":[true,false]}`,
 			wantVal:  []bool{true, false},
 		},
+		// A scalar default on a variadic flag is wrapped so every generator sees a list.
+		{
+			name:     "scalar string wrapped",
+			yamlFrag: "name: n\n        type: string\n        variadic: true\n        default: english",
+			jsonObj:  `{"name":"n","type":"string","variadic":true,"default":"english"}`,
+			wantVal:  []string{"english"},
+		},
+		{
+			name:     "scalar integer wrapped",
+			yamlFrag: "name: n\n        type: integer\n        variadic: true\n        default: 7",
+			jsonObj:  `{"name":"n","type":"integer","variadic":true,"default":7}`,
+			wantVal:  []int64{7},
+		},
+		{
+			name:     "scalar number wrapped",
+			yamlFrag: "name: n\n        type: number\n        variadic: true\n        default: 1.5",
+			jsonObj:  `{"name":"n","type":"number","variadic":true,"default":1.5}`,
+			wantVal:  []float64{1.5},
+		},
+		{
+			name:     "scalar boolean wrapped",
+			yamlFrag: "name: n\n        type: boolean\n        variadic: true\n        default: true",
+			jsonObj:  `{"name":"n","type":"boolean","variadic":true,"default":true}`,
+			wantVal:  []bool{true},
+		},
 	}
 
 	for _, tc := range cases {
