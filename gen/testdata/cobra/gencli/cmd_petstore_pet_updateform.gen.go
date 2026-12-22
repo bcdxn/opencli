@@ -15,6 +15,7 @@ func NewCmdPetstorePetUpdateForm(a ActionsInterface) *cobra.Command {
 		Short: "Update a pet using form data",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			cmdFlags := PetstorePetUpdateFormFlags{
 				Id:     flagId,
 				Name:   flagName,

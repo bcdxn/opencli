@@ -17,6 +17,7 @@ func NewCmdGflagEcho(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			actionStarted = true
 			positional := c.Args().Slice()
 			cmdArgs := GflagEchoArgs{}
 			if len(positional) > 0 {

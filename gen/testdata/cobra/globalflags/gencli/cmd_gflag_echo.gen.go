@@ -12,6 +12,7 @@ func NewCmdGflagEcho(a ActionsInterface) *cobra.Command {
 		Short: "Echo a single argument back",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			positional := args
 			cmdArgs := GflagEchoArgs{}
 			if len(positional) > 0 {

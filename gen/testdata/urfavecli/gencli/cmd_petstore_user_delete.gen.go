@@ -17,6 +17,7 @@ func NewCmdPetstoreUserDelete(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			actionStarted = true
 			cmdFlags := PetstoreUserDeleteFlags{
 				Username: c.String("username"),
 			}

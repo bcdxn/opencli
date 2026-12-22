@@ -16,6 +16,7 @@ func NewCmdPetstorePetUpdate(a ActionsInterface) *cobra.Command {
 		Short: "Update an existing pet",
 		Long:  "Update a pet using a JSON payload or explicit flags.",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			positional := args
 			cmdArgs := PetstorePetUpdateArgs{}
 			if len(positional) > 0 {

@@ -19,6 +19,7 @@ func NewCmdPetstoreUserUpdate(a ActionsInterface) *cobra.Command {
 		Short: "Update a user",
 		Long:  "Update a user's information using a JSON payload or explicit flags.",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			cmdFlags := PetstoreUserUpdateFlags{
 				Username:   flagUsername,
 				FirstName:  flagFirstName,

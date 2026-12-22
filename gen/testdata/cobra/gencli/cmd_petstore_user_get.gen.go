@@ -13,6 +13,7 @@ func NewCmdPetstoreUserGet(a ActionsInterface) *cobra.Command {
 		Short: "Get user by username",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			cmdFlags := PetstoreUserGetFlags{
 				Username: flagUsername,
 			}

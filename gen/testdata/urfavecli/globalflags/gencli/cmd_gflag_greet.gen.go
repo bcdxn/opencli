@@ -17,6 +17,7 @@ func NewCmdGflagGreet(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			actionStarted = true
 			if err := checkAltSource(c.IsSet("name"), "name", "string", false, []AltSource{{Type: "$ENV", Property: "GFLAG_NAME"}, {Type: "$FILE", Property: "$.greeting.name"}}); err != nil {
 				return BadUserInput(err.Error(), func() error {
 					return a.UsageFunc(getSpecGflagGreetCmd())

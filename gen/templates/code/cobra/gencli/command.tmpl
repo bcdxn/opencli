@@ -31,6 +31,7 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 		},
 {{- else}}
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 {{- if .CobraArgs}}
 {{- if .HasPassthroughArg}}
 			// Arguments after the `--` terminator are passthrough arguments; the rest are positional.

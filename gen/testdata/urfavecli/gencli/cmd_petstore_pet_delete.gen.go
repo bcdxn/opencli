@@ -17,6 +17,7 @@ func NewCmdPetstorePetDelete(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			actionStarted = true
 			cmdFlags := PetstorePetDeleteFlags{
 				Id:     c.Int64("id"),
 				ApiKey: c.String("api-key"),

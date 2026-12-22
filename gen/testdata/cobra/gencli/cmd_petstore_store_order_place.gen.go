@@ -16,6 +16,7 @@ func NewCmdPetstoreStoreOrderPlace(a ActionsInterface) *cobra.Command {
 		Short: "Place an order for a pet",
 		Long:  "Create a purchase order using a JSON payload or explicit flags.",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			positional := args
 			cmdArgs := PetstoreStoreOrderPlaceArgs{}
 			if len(positional) > 0 {

@@ -10,6 +10,11 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
+// actionStarted is set by a leaf command as it begins to run, so that an error returned before that
+// point (an unknown command or flag, a value the flag cannot hold) is known to come from parsing the
+// command line, which is bad user input, and not from the action.
+var actionStarted bool
+
 // Run executes the root urfave command with the process arguments and returns an exit code.
 func Run(ctx context.Context, actions ActionsInterface) int {
 	return RunArgs(ctx, actions, os.Args)
@@ -18,6 +23,7 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 // RunArgs executes the root urfave command with the given arguments (args[0] is the program name)
 // and returns an exit code.
 func RunArgs(ctx context.Context, actions ActionsInterface, args []string) int {
+	actionStarted = false
 	// Load config file from disk (JSON/YAML/TOML) for $FILE alternative sources
 	loadConfig()
 
@@ -52,6 +58,11 @@ func RunArgs(ctx context.Context, actions ActionsInterface, args []string) int {
 		if cliErr, ok := errors.AsType[*CLIError](err); ok {
 			cliErr.UsageFunc()
 			return cliErr.Code
+		}
+
+		// The action never started, so the command line itself could not be parsed.
+		if !actionStarted {
+			return ExitCodeBadUserInputErr
 		}
 
 		return ExitCodeInternalErr

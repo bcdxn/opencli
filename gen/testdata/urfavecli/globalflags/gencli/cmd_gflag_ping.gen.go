@@ -17,6 +17,7 @@ func NewCmdGflagPing(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			actionStarted = true
 			if err := checkAltSource(c.IsSet("output-format"), "output-format", "string", false, []AltSource{{Type: "$ENV", Property: "GFLAG_OUTPUT_FORMAT"}, {Type: "$FILE", Property: "$.greeting.outputFormat"}}); err != nil {
 				return BadUserInput(err.Error(), func() error {
 					return a.UsageFunc(getSpecGflagPingCmd())

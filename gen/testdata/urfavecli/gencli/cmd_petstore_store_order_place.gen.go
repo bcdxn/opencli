@@ -17,6 +17,7 @@ func NewCmdPetstoreStoreOrderPlace(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			actionStarted = true
 			positional := c.Args().Slice()
 			cmdArgs := PetstoreStoreOrderPlaceArgs{}
 			if len(positional) > 0 {

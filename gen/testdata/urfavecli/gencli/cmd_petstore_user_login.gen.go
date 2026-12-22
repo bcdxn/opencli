@@ -17,6 +17,7 @@ func NewCmdPetstoreUserLogin(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			actionStarted = true
 			if err := checkAltSource(c.IsSet("username"), "username", "string", false, []AltSource{{Type: "$ENV", Property: "PETSTORE_USER"}, {Type: "$FILE", Property: "$.auth.user"}}); err != nil {
 				return BadUserInput(err.Error(), func() error {
 					return a.UsageFunc(getSpecPetstoreUserLoginCmd())

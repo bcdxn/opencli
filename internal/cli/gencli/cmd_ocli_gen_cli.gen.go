@@ -15,6 +15,7 @@ func NewCmdOcliGenCli(a ActionsInterface) *cobra.Command {
 		Short: "Generate CLI Boilerplate code",
 		Long:  "The `ocli gen cli` command will generate the boilerplate code for\nvarious CLI frameworks from an OpenCLI Spec document.",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			positional := args
 			// A required positional argument must be given (a variadic one at least once), as it must in
 			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is

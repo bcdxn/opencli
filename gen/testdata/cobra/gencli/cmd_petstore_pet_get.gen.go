@@ -13,6 +13,7 @@ func NewCmdPetstorePetGet(a ActionsInterface) *cobra.Command {
 		Short: "Find pet by ID",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			cmdFlags := PetstorePetGetFlags{
 				Id: flagId,
 			}

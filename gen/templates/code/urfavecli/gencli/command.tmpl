@@ -38,6 +38,7 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 		},
 {{- else}}
 		Action: func(ctx context.Context, c *cli.Command) error {
+			actionStarted = true
 {{- if .UrfaveArgs}}
 {{- if .HasPassthroughArg}}
 			// Arguments after the `--` terminator are passthrough arguments; the rest are positional.

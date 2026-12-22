@@ -13,6 +13,7 @@ func NewCmdPetstoreUserDelete(a ActionsInterface) *cobra.Command {
 		Short: "Delete a user",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			cmdFlags := PetstoreUserDeleteFlags{
 				Username: flagUsername,
 			}

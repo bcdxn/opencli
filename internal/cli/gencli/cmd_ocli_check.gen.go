@@ -13,6 +13,7 @@ func NewCmdOcliCheck(a ActionsInterface) *cobra.Command {
 		Short: "Check an OpenCLI Spec document for errors",
 		Long:  "The `check` command will validate an OpenCLI Spec document and return any\nerrors that are found.",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			positional := args
 			// A required positional argument must be given (a variadic one at least once), as it must in
 			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is

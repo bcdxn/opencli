@@ -16,6 +16,7 @@ func NewCmdOcliGenDocs(a ActionsInterface) *cobra.Command {
 		Short: "Generate documentation",
 		Long:  "The `ocli gen docs` command will generate documentation from an OpenCLI\nSpec document. You can specify the format of the documentation to be\ngenerated using the `--format` flag.",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			positional := args
 			// A required positional argument must be given (a variadic one at least once), as it must in
 			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is

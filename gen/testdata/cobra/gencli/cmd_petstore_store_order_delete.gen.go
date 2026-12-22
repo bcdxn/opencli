@@ -12,6 +12,7 @@ func NewCmdPetstoreStoreOrderDelete(a ActionsInterface) *cobra.Command {
 		Short: "Delete purchase order by ID",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			positional := args
 			// A required positional argument must be given (a variadic one at least once), as it must in
 			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is

@@ -13,6 +13,7 @@ func NewCmdGflagGreet(a ActionsInterface) *cobra.Command {
 		Short: "Greet someone by name",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			if err := checkAltSource(c.Flags().Changed("name"), "name", "string", false, []AltSource{{Type: "$ENV", Property: "GFLAG_NAME"}, {Type: "$FILE", Property: "$.greeting.name"}}); err != nil {
 				return BadUserInput(err.Error(), func() error {
 					return a.UsageFunc(getSpecGflagGreetCmd())

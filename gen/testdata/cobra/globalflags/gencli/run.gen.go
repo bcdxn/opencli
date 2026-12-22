@@ -10,8 +10,14 @@ import (
 var flagDebug bool          // global flag, bound to the root command's persistent flags in Run()
 var flagTimeout int64       // global flag, bound to the root command's persistent flags in Run()
 var flagOutputFormat string // global flag, bound to the root command's persistent flags in Run()
+// actionStarted is set by a leaf command as it begins to run, so that an error returned before that
+// point (an unknown command or flag, a value the flag cannot hold) is known to come from parsing the
+// command line, which is bad user input, and not from the action.
+var actionStarted bool
+
 // Run executes the root cobra command and returns an exit code.
 func Run(ctx context.Context, actions ActionsInterface) int {
+	actionStarted = false
 	// Load config file from disk (JSON/YAML/TOML) for $FILE alternative sources
 	loadConfig()
 	// Instantiate root command
@@ -32,6 +38,11 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 		if cliErr, ok := errors.AsType[*CLIError](err); ok {
 			cliErr.UsageFunc()
 			return cliErr.Code
+		}
+
+		// The action never started, so the command line itself could not be parsed.
+		if !actionStarted {
+			return ExitCodeBadUserInputErr
 		}
 
 		return ExitCodeInternalErr

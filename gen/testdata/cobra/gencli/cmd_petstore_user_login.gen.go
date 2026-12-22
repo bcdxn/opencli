@@ -14,6 +14,7 @@ func NewCmdPetstoreUserLogin(a ActionsInterface) *cobra.Command {
 		Short: "Log in a user",
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
+			actionStarted = true
 			if err := checkAltSource(c.Flags().Changed("username"), "username", "string", false, []AltSource{{Type: "$ENV", Property: "PETSTORE_USER"}, {Type: "$FILE", Property: "$.auth.user"}}); err != nil {
 				return BadUserInput(err.Error(), func() error {
 					return a.UsageFunc(getSpecPetstoreUserLoginCmd())
