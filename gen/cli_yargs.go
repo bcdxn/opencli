@@ -188,7 +188,7 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 				Choices:        choices,
 				Shorthand:      shorthand,
 				ExtraAliases:   extraAliases,
-				Default:        yargsDefaultVal(flag.Default),
+				Default:        yargsFlagDefault(flag.Default, flag.Variadic),
 				Summary:        flag.Summary,
 				AltSources:     flag.AltSources,
 				IsCount:        flag.IsCount(),
@@ -466,7 +466,7 @@ func walkYargsCmdTree(
 			Choices:        choices,
 			Shorthand:      shorthand,
 			ExtraAliases:   extraAliases,
-			Default:        yargsDefaultVal(flag.Default),
+			Default:        yargsFlagDefault(flag.Default, flag.Variadic),
 			AltSources:     flag.AltSources,
 			IsCount:        flag.IsCount(),
 		})
@@ -807,6 +807,22 @@ func yargsVariadicCoerce(t string) string {
 	default:
 		return ""
 	}
+}
+
+// yargsFlagDefault renders a flag default as a TypeScript literal. A scalar default on a variadic
+// flag is wrapped in a one-element array: yargs does not coerce defaults, so a bare string would
+// both break the inferred argv type (string | string[]) and reach the action as a string.
+func yargsFlagDefault(val any, variadic bool) string {
+	if variadic && val != nil {
+		switch val.(type) {
+		case []string, []int64, []float64, []bool:
+		default:
+			if lit := yargsDefaultVal(val); lit != "" {
+				return "[" + lit + "]"
+			}
+		}
+	}
+	return yargsDefaultVal(val)
 }
 
 // yargsDefaultVal returns a TypeScript literal default value for a flag. The

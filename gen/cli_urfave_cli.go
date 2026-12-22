@@ -88,6 +88,7 @@ type urfaveCliFlagEntry struct {
 	Default    string // Go literal for the default value
 	Summary    string
 	TypeName   string // non-empty when the struct field uses a generated type (needs cast)
+	IsVariadic bool   // repeatable flag; with TypeName the field is a slice of that type
 	Choices    []cliChoiceEntry
 	Aliases    []string // all aliases (urfave uses Aliases []string, not separate shorthand)
 	Accessor   string   // e.g. "String", "Int64", "Bool", "Float64", "StringSlice", etc.
@@ -331,9 +332,13 @@ func walkUrfaveCliCmdTree(
 				FieldName: toPascalCase(flag.Name),
 				GoType:    toGoType(flag.Type, flag.Variadic),
 			}
-			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
+			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 				fe.TypeName = methodName + toPascalCase(flag.Name)
 				fe.GoType = fe.TypeName
+				if flag.Variadic {
+					fe.GoType = "[]" + fe.TypeName
+					fe.IsVariadic = true
+				}
 				for _, c := range flag.Choices {
 					valStr := fmt.Sprintf("%v", c.Value)
 					fe.Choices = append(fe.Choices, cliChoiceEntry{
@@ -377,7 +382,7 @@ func walkUrfaveCliCmdTree(
 
 	for _, flag := range cmd.Flags {
 		flagTypeName := ""
-		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
+		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 			flagTypeName = methodName + toPascalCase(flag.Name)
 		}
 		specFlags = append(specFlags, specFlagEntry{
@@ -397,6 +402,7 @@ func walkUrfaveCliCmdTree(
 			Default:    urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
 			Summary:    flag.Summary,
 			TypeName:   flagTypeName,
+			IsVariadic: flag.Variadic,
 			Aliases:    flag.Aliases,
 			Accessor:   urfaveCliAccessor(flag.Type, flag.Variadic),
 			AltSources: flag.AltSources,
@@ -483,32 +489,32 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 			return false
 		},
 		"resolveFlagValue": func(f urfaveCliFlagEntry) string {
+			wrap := func(expr string) string {
+				if f.TypeName == "" {
+					return expr
+				}
+				if f.IsVariadic {
+					return fmt.Sprintf("parse%sSlice(%s)", f.TypeName, expr)
+				}
+				return fmt.Sprintf("%s(%s)", f.TypeName, expr)
+			}
 			// Count flags are written to a variable by the flag's Config.Count.
 			if f.IsCount {
 				return f.CountVar
 			}
 			// No alternative sources — read the value straight from the CLI.
 			if len(f.AltSources) == 0 {
-				if f.TypeName != "" {
-					return fmt.Sprintf("%s(c.%s(%q))", f.TypeName, f.Accessor, f.FlagName)
-				}
-				return fmt.Sprintf("c.%s(%q)", f.Accessor, f.FlagName)
+				return wrap(fmt.Sprintf("c.%s(%q)", f.Accessor, f.FlagName))
 			}
 			// Alternative sources present — fall back to env/config only when the
 			// flag was not provided on the command line (c.IsSet).
 			resolver, ok := urfaveCliAltSourceResolvers[f.GoType]
 			if !ok {
-				if f.TypeName != "" {
-					return fmt.Sprintf("%s(c.%s(%q))", f.TypeName, f.Accessor, f.FlagName)
-				}
-				return fmt.Sprintf("c.%s(%q)", f.Accessor, f.FlagName)
+				return wrap(fmt.Sprintf("c.%s(%q)", f.Accessor, f.FlagName))
 			}
 			srcs := formatAltSources(f.AltSources)
 			expr := fmt.Sprintf("%s(c.IsSet(%q), c.%s(%q), %s)", resolver, f.FlagName, f.Accessor, f.FlagName, srcs)
-			if f.TypeName != "" {
-				expr = fmt.Sprintf("%s(%s)", f.TypeName, expr)
-			}
-			return expr
+			return wrap(expr)
 		},
 	}
 }

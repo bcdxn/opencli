@@ -97,7 +97,15 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- end}}
 			}
 {{- range .CobraFlags}}
-{{- if .TypeName}}
+{{- if and .TypeName .IsVariadic}}
+			for _, v := range cmdFlags.{{.FieldName}} {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(v), func() error {
+						return a.UsageFunc({{$.SpecFuncName}}())
+					})
+				}
+			}
+{{- else if .TypeName}}
 			if cmdFlags.{{.FieldName}} != "" && !cmdFlags.{{.FieldName}}.IsValid() {
 				return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(cmdFlags.{{.FieldName}}), func() error {
 					return a.UsageFunc({{$.SpecFuncName}}())

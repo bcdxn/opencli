@@ -184,3 +184,18 @@ commands:
 	)
 	requireContains(t, "params", files["gencli/params.ts"], "color: TestPaintColor", "shades: TestPaintShades[]")
 }
+
+func TestYargsFlagDefault_ScalarOnVariadicIsWrapped(t *testing.T) {
+	if got := yargsFlagDefault("english", true); got != `["english"]` {
+		t.Errorf("variadic scalar default = %s", got)
+	}
+	if got := yargsFlagDefault([]string{"a", "b"}, true); got != `["a", "b"]` {
+		t.Errorf("variadic list default = %s", got)
+	}
+	if got := yargsFlagDefault("english", false); got != `"english"` {
+		t.Errorf("scalar default = %s", got)
+	}
+	if got := yargsFlagDefault(nil, true); got != "" {
+		t.Errorf("nil default = %q", got)
+	}
+}

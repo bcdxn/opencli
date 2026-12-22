@@ -51,6 +51,8 @@ type cliFieldEntry struct {
 	GoType    string
 	TypeName  string // generated type name when Choices is non-empty
 	Choices   []cliChoiceEntry
+	// IsVariadic marks a repeatable flag; its field is a slice of TypeName.
+	IsVariadic bool
 }
 
 // cliChoiceEntry holds a single enumerated choice for a generated string type.
@@ -105,6 +107,7 @@ type cobraFlagEntry struct {
 	Default      string
 	Summary      string
 	TypeName     string // non-empty when the struct field uses a generated type (needs cast)
+	IsVariadic   bool   // repeatable flag; with TypeName the field is a slice of that type
 	Choices      []cliChoiceEntry
 	Shorthand    string   // first single-char alias, or empty string (pflag supports exactly one)
 	ExtraShorts  []string // additional single-char aliases; bound as hidden flags sharing the flag's value
@@ -339,9 +342,13 @@ func walkCmdTree(
 				FieldName: toPascalCase(flag.Name),
 				GoType:    toGoType(flag.Type, flag.Variadic),
 			}
-			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
+			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 				fe.TypeName = methodName + toPascalCase(flag.Name)
 				fe.GoType = fe.TypeName
+				if flag.Variadic {
+					fe.GoType = "[]" + fe.TypeName
+					fe.IsVariadic = true
+				}
 				for _, c := range flag.Choices {
 					valStr := fmt.Sprintf("%v", c.Value)
 					fe.Choices = append(fe.Choices, cliChoiceEntry{
@@ -385,7 +392,7 @@ func walkCmdTree(
 
 	for _, flag := range cmd.Flags {
 		flagTypeName := ""
-		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
+		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 			flagTypeName = methodName + toPascalCase(flag.Name)
 		}
 		shorthand, extraShorts, extraAliases := cobraSplitAliases(flag.Aliases)
@@ -407,6 +414,7 @@ func walkCmdTree(
 			Default:      cobraDefaultVal(flag.Default, flag.Type, flag.Variadic),
 			Summary:      flag.Summary,
 			TypeName:     flagTypeName,
+			IsVariadic:   flag.Variadic,
 			Shorthand:    shorthand,
 			ExtraShorts:  extraShorts,
 			ExtraAliases: extraAliases,
@@ -525,10 +533,7 @@ func cobraTemplateFuncMap() template.FuncMap {
 				return plainCobraFlagExpr(f)
 			}
 			expr := fmt.Sprintf("%s(c.Flags(), %q, %s)", resolver, f.FlagName, formatAltSources(f.AltSources))
-			if f.TypeName != "" {
-				expr = fmt.Sprintf("%s(%s)", f.TypeName, expr)
-			}
-			return expr
+			return castCobraFlagExpr(f, expr)
 		},
 	}
 }
@@ -536,10 +541,20 @@ func cobraTemplateFuncMap() template.FuncMap {
 // plainCobraFlagExpr returns the expression for a flag with no alternative sources: the bound
 // variable, cast to its generated choices type when one exists.
 func plainCobraFlagExpr(f cobraFlagEntry) string {
-	if f.TypeName != "" {
-		return fmt.Sprintf("%s(%s)", f.TypeName, f.VarName)
+	return castCobraFlagExpr(f, f.VarName)
+}
+
+// castCobraFlagExpr converts expr to the flag's generated choices type: a plain conversion for a
+// scalar flag, or the generated parse<Type>Slice helper for a variadic one.
+func castCobraFlagExpr(f cobraFlagEntry, expr string) string {
+	switch {
+	case f.TypeName == "":
+		return expr
+	case f.IsVariadic:
+		return fmt.Sprintf("parse%sSlice(%s)", f.TypeName, expr)
+	default:
+		return fmt.Sprintf("%s(%s)", f.TypeName, expr)
 	}
-	return f.VarName
 }
 
 // scanCobraAltSources reports whether any flag in the slice declares an alternative
