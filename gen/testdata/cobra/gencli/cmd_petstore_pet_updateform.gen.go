@@ -16,15 +16,20 @@ func NewCmdPetstorePetUpdateForm(a ActionsInterface) *cobra.Command {
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
 			actionStarted = true
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+			if !c.Flags().Changed("id") {
+				missing = append(missing, missingFlag{Name: "id", Hint: ""})
+			}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc(getSpecPetstorePetUpdateFormCmd())
+			}); err != nil {
+				return err
+			}
 			cmdFlags := PetstorePetUpdateFormFlags{
 				Id:     flagId,
 				Name:   flagName,
 				Status: PetstorePetUpdateFormStatus(flagStatus),
-			}
-			if !c.Flags().Changed("id") {
-				return BadUserInput("--id is required", func() error {
-					return a.UsageFunc(getSpecPetstorePetUpdateFormCmd())
-				})
 			}
 			if cmdFlags.Status != "" && !cmdFlags.Status.IsValid() {
 				return BadUserInput("invalid value for --status flag: "+string(cmdFlags.Status), func() error {

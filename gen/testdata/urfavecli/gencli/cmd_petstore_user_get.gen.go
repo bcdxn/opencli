@@ -18,13 +18,18 @@ func NewCmdPetstoreUserGet(a ActionsInterface) *cli.Command {
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+			if !c.IsSet("username") {
+				missing = append(missing, missingFlag{Name: "username", Hint: ""})
+			}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc(getSpecPetstoreUserGetCmd())
+			}); err != nil {
+				return err
+			}
 			cmdFlags := PetstoreUserGetFlags{
 				Username: c.String("username"),
-			}
-			if !c.IsSet("username") {
-				return BadUserInput("--username is required", func() error {
-					return a.UsageFunc(getSpecPetstoreUserGetCmd())
-				})
 			}
 			ctx = WithGlobalFlags(ctx, GlobalFlags{
 				Verbose: globalFlagVerboseCount,

@@ -14,13 +14,18 @@ func NewCmdPetstorePetGet(a ActionsInterface) *cobra.Command {
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
 			actionStarted = true
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+			if !c.Flags().Changed("id") {
+				missing = append(missing, missingFlag{Name: "id", Hint: ""})
+			}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc(getSpecPetstorePetGetCmd())
+			}); err != nil {
+				return err
+			}
 			cmdFlags := PetstorePetGetFlags{
 				Id: flagId,
-			}
-			if !c.Flags().Changed("id") {
-				return BadUserInput("--id is required", func() error {
-					return a.UsageFunc(getSpecPetstorePetGetCmd())
-				})
 			}
 			ctx := c.Context()
 			globalFlags := GlobalFlags{

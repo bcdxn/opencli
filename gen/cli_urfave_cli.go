@@ -28,6 +28,9 @@ type urfaveCliAllCommandsTmplData struct {
 	// HasAltSources is true if any flag declares an alternative source, which
 	// requires emitting gencli/config.gen.go and calling loadConfig at startup.
 	HasAltSources bool
+	// HasRequiredFlags is true if any flag is required with no default, in which case errors.gen.go
+	// includes the helper that reports every missing required flag at once.
+	HasRequiredFlags bool
 	// HasFileAltSource is true if any flag declares a $FILE alternative source,
 	// which requires the generated config code to import a JSONPath library.
 	HasFileAltSource bool
@@ -188,9 +191,14 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 		anyPassthroughArg = anyPassthroughArg || cmdFiles[i].HasPassthroughArg
 	}
 	cmdFiles[0].UseShortOptionHandling = anyCountFlag
+	hasRequiredFlags := anyUrfaveMustBeGiven(globalFlags)
+	for i := range cmdFiles {
+		hasRequiredFlags = hasRequiredFlags || anyUrfaveMustBeGiven(cmdFiles[i].UrfaveFlags)
+	}
 
 	allCmdsData := urfaveCliAllCommandsTmplData{
 		ModuleVersion:      opts.ModuleVersion,
+		HasRequiredFlags:   hasRequiredFlags,
 		Binary:             binary,
 		BinaryPascal:       binaryPascal,
 		LeafCommands:       leafCommands,
@@ -487,19 +495,20 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 		// compact inline form.
 		// hoistGlobals reports whether the handler must build the GlobalFlags literal as a local
 		// before injecting it into context: when a global is choice-constrained (validated with
-		// IsValid()) or required (checked for presence).
+		// IsValid()).
 		"hoistGlobals": func(flags []urfaveCliFlagEntry) bool {
 			for _, f := range flags {
-				if f.TypeName != "" || f.MustBeGiven {
+				if f.TypeName != "" {
 					return true
 				}
 			}
 			return false
 		},
-		"altSources":      formatAltSources,
-		"requiredFlagMsg": requiredFlagMessage,
-		"altKind":         goAltKind,
-		"isSliceType":     func(goType string) bool { return strings.HasPrefix(goType, "[]") },
+		"altSources":       formatAltSources,
+		"requiredFlagHint": requiredFlagHint,
+		"anyMustBeGiven":   func(a, b []urfaveCliFlagEntry) bool { return anyUrfaveMustBeGiven(a) || anyUrfaveMustBeGiven(b) },
+		"altKind":          goAltKind,
+		"isSliceType":      func(goType string) bool { return strings.HasPrefix(goType, "[]") },
 		"hasChoiceGlobals": func(flags []urfaveCliFlagEntry) bool {
 			for _, f := range flags {
 				if f.TypeName != "" {
@@ -690,4 +699,14 @@ func formatAltSources(sources []spec.AlternativeSource) string {
 		parts = append(parts, fmt.Sprintf("{Type: %q, Property: %q}", s.Type, s.Property))
 	}
 	return fmt.Sprintf("[]AltSource{%s}", strings.Join(parts, ", "))
+}
+
+// anyUrfaveMustBeGiven reports whether any flag is required with no default.
+func anyUrfaveMustBeGiven(flags []urfaveCliFlagEntry) bool {
+	for _, f := range flags {
+		if f.MustBeGiven {
+			return true
+		}
+	}
+	return false
 }

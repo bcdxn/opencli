@@ -95,6 +95,29 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- end}}
 {{- end}}
 {{- end}}
+{{- if anyMustBeGiven .UrfaveFlags .GlobalFlags}}
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+{{- range .UrfaveFlags}}
+{{- if .MustBeGiven}}
+			if !c.IsSet({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
+				missing = append(missing, missingFlag{Name: {{printf "%q" .FlagName}}, Hint: {{printf "%q" (requiredFlagHint .AltSources)}}})
+			}
+{{- end}}
+{{- end}}
+{{- range .GlobalFlags}}
+{{- if .MustBeGiven}}
+			if !c.IsSet({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
+				missing = append(missing, missingFlag{Name: {{printf "%q" .FlagName}}, Hint: {{printf "%q" (requiredFlagHint .AltSources)}}})
+			}
+{{- end}}
+{{- end}}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc({{.SpecFuncName}}())
+			}); err != nil {
+				return err
+			}
+{{- end}}
 {{- if .UrfaveFlags}}
 {{- range .UrfaveFlags}}
 {{- if and .AltSources (not .IsCount)}}
@@ -111,13 +134,6 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- end}}
 			}
 {{- range .UrfaveFlags}}
-{{- if .MustBeGiven}}
-			if !c.IsSet({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
-				return BadUserInput({{printf "%q" (requiredFlagMsg .FlagName .AltSources)}}, func() error {
-					return a.UsageFunc({{$.SpecFuncName}}())
-				})
-			}
-{{- end}}
 {{- if and .TypeName .IsVariadic}}
 			for _, v := range cmdFlags.{{.FieldName}} {
 				if !v.IsValid() {
@@ -151,13 +167,6 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- end}}
 			}
 {{- range .GlobalFlags}}
-{{- if .MustBeGiven}}
-			if !c.IsSet({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
-				return BadUserInput({{printf "%q" (requiredFlagMsg .FlagName .AltSources)}}, func() error {
-					return a.UsageFunc({{$.SpecFuncName}}())
-				})
-			}
-{{- end}}
 {{- if .TypeName}}
 			if globalFlags.{{.FieldName}} != "" && !globalFlags.{{.FieldName}}.IsValid() {
 				return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(globalFlags.{{.FieldName}}), func() error {

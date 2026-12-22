@@ -31,14 +31,19 @@ func NewCmdPetstorePetUploadImage(a ActionsInterface) *cli.Command {
 			if len(positional) > 0 {
 				cmdArgs.PathToFile = positional[0]
 			}
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+			if !c.IsSet("id") {
+				missing = append(missing, missingFlag{Name: "id", Hint: ""})
+			}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc(getSpecPetstorePetUploadImageCmd())
+			}); err != nil {
+				return err
+			}
 			cmdFlags := PetstorePetUploadImageFlags{
 				Id:                 c.Int64("id"),
 				AdditionalMetadata: c.String("additionalMetadata"),
-			}
-			if !c.IsSet("id") {
-				return BadUserInput("--id is required", func() error {
-					return a.UsageFunc(getSpecPetstorePetUploadImageCmd())
-				})
 			}
 			ctx = WithGlobalFlags(ctx, GlobalFlags{
 				Verbose: globalFlagVerboseCount,

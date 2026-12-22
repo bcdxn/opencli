@@ -23,12 +23,13 @@ func TestRequiredFlagsAreEnforced(t *testing.T) {
 		})
 	}
 
-	// the message goes to the real stdout (the example's IOStreams() is not the injected one), so
-	// only the exit code is asserted here
 	t.Run("missing flag is reported as bad user input", func(t *testing.T) {
 		code, out := runPetstore(t, "pet", "get")
 		if code != badUserInputExitCode {
 			t.Fatalf("expected exit code %d, got %d (output: %q)", badUserInputExitCode, code, out)
+		}
+		if !strings.Contains(out, "--id is required") {
+			t.Fatalf("expected the missing flag to be named, got %q", out)
 		}
 	})
 

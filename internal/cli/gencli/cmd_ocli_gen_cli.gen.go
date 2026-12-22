@@ -29,6 +29,19 @@ func NewCmdOcliGenCli(a ActionsInterface) *cobra.Command {
 			if len(positional) > 0 {
 				cmdArgs.PathToSpec = positional[0]
 			}
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+			if !c.Flags().Changed("out") {
+				missing = append(missing, missingFlag{Name: "out", Hint: ""})
+			}
+			if !c.Flags().Changed("framework") && !altSourceGiven([]AltSource{{Type: "$ENV", Property: "OCLI_CLI_FRAMEWORK"}, {Type: "$FILE", Property: "$.cli.framework"}}) {
+				missing = append(missing, missingFlag{Name: "framework", Hint: "or set $OCLI_CLI_FRAMEWORK or config property $.cli.framework"})
+			}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc(getSpecOcliGenCliCmd())
+			}); err != nil {
+				return err
+			}
 			if err := checkAltSource(c.Flags().Changed("framework"), "framework", "string", false, []AltSource{{Type: "$ENV", Property: "OCLI_CLI_FRAMEWORK"}, {Type: "$FILE", Property: "$.cli.framework"}}); err != nil {
 				return BadUserInput(err.Error(), func() error {
 					return a.UsageFunc(getSpecOcliGenCliCmd())
@@ -38,16 +51,6 @@ func NewCmdOcliGenCli(a ActionsInterface) *cobra.Command {
 				Out:       flagOut,
 				Framework: OcliGenCliFramework(resolveStringFlag(c.Flags(), "framework", []AltSource{{Type: "$ENV", Property: "OCLI_CLI_FRAMEWORK"}, {Type: "$FILE", Property: "$.cli.framework"}})),
 				Strict:    flagStrict,
-			}
-			if !c.Flags().Changed("out") {
-				return BadUserInput("--out is required", func() error {
-					return a.UsageFunc(getSpecOcliGenCliCmd())
-				})
-			}
-			if !c.Flags().Changed("framework") && !altSourceGiven([]AltSource{{Type: "$ENV", Property: "OCLI_CLI_FRAMEWORK"}, {Type: "$FILE", Property: "$.cli.framework"}}) {
-				return BadUserInput("--framework is required (or set $OCLI_CLI_FRAMEWORK or config property $.cli.framework)", func() error {
-					return a.UsageFunc(getSpecOcliGenCliCmd())
-				})
 			}
 			if cmdFlags.Framework != "" && !cmdFlags.Framework.IsValid() {
 				return BadUserInput("invalid value for --framework flag: "+string(cmdFlags.Framework), func() error {

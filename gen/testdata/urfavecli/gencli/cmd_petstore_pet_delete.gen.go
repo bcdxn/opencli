@@ -18,14 +18,19 @@ func NewCmdPetstorePetDelete(a ActionsInterface) *cli.Command {
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+			if !c.IsSet("id") {
+				missing = append(missing, missingFlag{Name: "id", Hint: ""})
+			}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc(getSpecPetstorePetDeleteCmd())
+			}); err != nil {
+				return err
+			}
 			cmdFlags := PetstorePetDeleteFlags{
 				Id:     c.Int64("id"),
 				ApiKey: c.String("api-key"),
-			}
-			if !c.IsSet("id") {
-				return BadUserInput("--id is required", func() error {
-					return a.UsageFunc(getSpecPetstorePetDeleteCmd())
-				})
 			}
 			ctx = WithGlobalFlags(ctx, GlobalFlags{
 				Verbose: globalFlagVerboseCount,

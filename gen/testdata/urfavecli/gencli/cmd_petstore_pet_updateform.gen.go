@@ -18,15 +18,20 @@ func NewCmdPetstorePetUpdateForm(a ActionsInterface) *cli.Command {
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+			if !c.IsSet("id") {
+				missing = append(missing, missingFlag{Name: "id", Hint: ""})
+			}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc(getSpecPetstorePetUpdateFormCmd())
+			}); err != nil {
+				return err
+			}
 			cmdFlags := PetstorePetUpdateFormFlags{
 				Id:     c.Int64("id"),
 				Name:   c.String("name"),
 				Status: PetstorePetUpdateFormStatus(c.String("status")),
-			}
-			if !c.IsSet("id") {
-				return BadUserInput("--id is required", func() error {
-					return a.UsageFunc(getSpecPetstorePetUpdateFormCmd())
-				})
 			}
 			if cmdFlags.Status != "" && !cmdFlags.Status.IsValid() {
 				return BadUserInput("invalid value for --status flag: "+string(cmdFlags.Status), func() error {

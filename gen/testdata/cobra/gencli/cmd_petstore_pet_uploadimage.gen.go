@@ -28,14 +28,19 @@ func NewCmdPetstorePetUploadImage(a ActionsInterface) *cobra.Command {
 			if len(positional) > 0 {
 				cmdArgs.PathToFile = positional[0]
 			}
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+			if !c.Flags().Changed("id") {
+				missing = append(missing, missingFlag{Name: "id", Hint: ""})
+			}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc(getSpecPetstorePetUploadImageCmd())
+			}); err != nil {
+				return err
+			}
 			cmdFlags := PetstorePetUploadImageFlags{
 				Id:                 flagId,
 				AdditionalMetadata: flagAdditionalMetadata,
-			}
-			if !c.Flags().Changed("id") {
-				return BadUserInput("--id is required", func() error {
-					return a.UsageFunc(getSpecPetstorePetUploadImageCmd())
-				})
 			}
 			ctx := c.Context()
 			globalFlags := GlobalFlags{

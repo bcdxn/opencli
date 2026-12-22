@@ -207,10 +207,10 @@ func goAltKind(goType string) string {
 	return `"string"`
 }
 
-// requiredFlagMessage is the user-facing error for a required flag that was not provided. When the
-// flag has alternative sources it names them, e.g. `--token is required (or set $REPRO_TOKEN)`.
-func requiredFlagMessage(flagName string, sources []spec.AlternativeSource) string {
-	msg := "--" + flagName + " is required"
+// requiredFlagHint names the alternative sources of a required flag, for the "or set ..." hint in the
+// error shown when it is missing, e.g. `or set $REPRO_TOKEN or config property $.auth.token`. It is
+// empty for a flag without alternative sources.
+func requiredFlagHint(sources []spec.AlternativeSource) string {
 	var hints []string
 	for _, src := range sources {
 		switch src.Type {
@@ -221,7 +221,7 @@ func requiredFlagMessage(flagName string, sources []spec.AlternativeSource) stri
 		}
 	}
 	if len(hints) == 0 {
-		return msg
+		return ""
 	}
-	return msg + " (or set " + strings.Join(hints, " or ") + ")"
+	return "or set " + strings.Join(hints, " or ")
 }

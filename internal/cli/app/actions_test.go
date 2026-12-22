@@ -925,3 +925,34 @@ func TestOcliGenCliStrictFlag(t *testing.T) {
 		})
 	}
 }
+
+// Required flags are enforced by the generated command line, which reports every one that is missing
+// in a single bad-user-input error: `ocli gen cli` needs both --out and --framework.
+func TestRunReportsAllMissingRequiredFlags(t *testing.T) {
+	t.Setenv("OCLI_CLI_FRAMEWORK", "")
+
+	run := func(args ...string) (int, string) {
+		ios, _, out, _ := gencli.TestIOS()
+		original := os.Args
+		os.Args = append([]string{"ocli"}, args...)
+		t.Cleanup(func() { os.Args = original })
+		code := gencli.Run(t.Context(), Actions{IOS: ios})
+		return code, out.String()
+	}
+
+	code, out := run("gen", "cli", "spec.ocs.yaml")
+	if code != gencli.ExitCodeBadUserInputErr {
+		t.Fatalf("expected exit code %d, got %d (output: %q)", gencli.ExitCodeBadUserInputErr, code, out)
+	}
+	for _, want := range []string{"missing required flags:", "--out", "--framework (or set $OCLI_CLI_FRAMEWORK"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("expected %q in %q", want, out)
+		}
+	}
+
+	// once one is given, only the other is reported, with the singular wording
+	code, out = run("gen", "cli", "--out", t.TempDir(), "spec.ocs.yaml")
+	if code != gencli.ExitCodeBadUserInputErr || !strings.Contains(out, "--framework is required (or set $OCLI_CLI_FRAMEWORK") {
+		t.Errorf("expected only --framework to be reported with exit code %d, got %d (output: %q)", gencli.ExitCodeBadUserInputErr, code, out)
+	}
+}

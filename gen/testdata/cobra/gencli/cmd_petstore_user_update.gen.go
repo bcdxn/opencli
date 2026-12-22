@@ -20,6 +20,16 @@ func NewCmdPetstoreUserUpdate(a ActionsInterface) *cobra.Command {
 		Long:  "Update a user's information using a JSON payload or explicit flags.",
 		RunE: func(c *cobra.Command, args []string) error {
 			actionStarted = true
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+			if !c.Flags().Changed("username") {
+				missing = append(missing, missingFlag{Name: "username", Hint: ""})
+			}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc(getSpecPetstoreUserUpdateCmd())
+			}); err != nil {
+				return err
+			}
 			cmdFlags := PetstoreUserUpdateFlags{
 				Username:   flagUsername,
 				FirstName:  flagFirstName,
@@ -28,11 +38,6 @@ func NewCmdPetstoreUserUpdate(a ActionsInterface) *cobra.Command {
 				Password:   flagPassword,
 				Phone:      flagPhone,
 				UserStatus: flagUserStatus,
-			}
-			if !c.Flags().Changed("username") {
-				return BadUserInput("--username is required", func() error {
-					return a.UsageFunc(getSpecPetstoreUserUpdateCmd())
-				})
 			}
 			ctx := c.Context()
 			globalFlags := GlobalFlags{

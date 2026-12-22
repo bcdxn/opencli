@@ -130,6 +130,16 @@ func (t *DefaultTerminal) Size() (int, int, error) {
 	return terminalSize(ttyOut)
 }
 
+// testTerminal is the Terminal of TestIOS: plain, uncolored output of a fixed size, so help and usage
+// render the same way everywhere and never need a real terminal.
+type testTerminal struct{}
+
+func (testTerminal) IsTerminalOutput() bool     { return false }
+func (testTerminal) Is256ColorSupported() bool  { return false }
+func (testTerminal) IsTrueColorSupported() bool { return false }
+func (testTerminal) Theme() string              { return "dark" }
+func (testTerminal) Size() (int, int, error)    { return 80, 24, nil }
+
 // TestIOS returns an IOStreams backed by bytes.Buffer for use in tests.
 func TestIOS() (IOStreams, *bytes.Buffer, *bytes.Buffer, *bytes.Buffer) {
 	in := &bytes.Buffer{}
@@ -143,6 +153,7 @@ func TestIOS() (IOStreams, *bytes.Buffer, *bytes.Buffer, *bytes.Buffer) {
 		},
 		out:    &fdWriter{fd: 1, Writer: out},
 		errOut: &fdWriter{fd: 2, Writer: errOut},
+		term:   testTerminal{},
 	}
 
 	return ios, in, out, errOut
