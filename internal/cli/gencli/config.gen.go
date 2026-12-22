@@ -111,15 +111,20 @@ func checkAltSource(set bool, flag, kind string, variadic bool, sources []AltSou
 		_, ok := toString(v)
 		return ok
 	}
-	invalid := func(src AltSource, v any) error {
-		return fmt.Errorf("invalid value %v for --%s from %s: expected %s", v, flag, src.Property, kind)
+	// The error names the flag and the source but never the value: it may be a secret.
+	invalid := func(src AltSource) error {
+		source := "config property " + src.Property
+		if src.Type == "$ENV" {
+			source = "$" + src.Property
+		}
+		return fmt.Errorf("invalid value for --%s from %s (expected %s)", flag, source, kind)
 	}
 	for _, src := range sources {
 		if variadic {
 			items := altSourceItems(src)
 			for _, item := range items {
 				if !usable(item) {
-					return invalid(src, item)
+					return invalid(src)
 				}
 			}
 			if len(items) > 0 {
@@ -132,7 +137,7 @@ func checkAltSource(set bool, flag, kind string, variadic bool, sources []AltSou
 			continue
 		}
 		if !usable(v) {
-			return invalid(src, v)
+			return invalid(src)
 		}
 		return nil
 	}

@@ -233,20 +233,21 @@ export function checkAltSource(
   if (wasSetOnCli(names)) return undefined;
   const usable = (v: unknown): boolean =>
     (kind === "number" ? toNumber(v) : kind === "boolean" ? toBool(v) : toString(v))[1];
-  const invalid = (src: AltSource, v: unknown): string =>
-    `invalid value ${String(v)} for --${flag} from ${src.property}: expected ${kind}`;
+  // The error names the flag and the source but never the value: it may be a secret.
+  const invalid = (src: AltSource): string =>
+    `invalid value for --${flag} from ${src.type === "$ENV" ? "$" + src.property : "config property " + src.property} (expected ${kind})`;
   for (const src of sources) {
     if (variadic) {
       const items = altSourceItems(src);
       for (const item of items) {
-        if (!usable(item)) return invalid(src, item);
+        if (!usable(item)) return invalid(src);
       }
       if (items.length > 0) return undefined;
       continue;
     }
     const v = altSourceValue(src);
     if (v === null) continue;
-    if (!usable(v)) return invalid(src, v);
+    if (!usable(v)) return invalid(src);
     return undefined;
   }
   return undefined;

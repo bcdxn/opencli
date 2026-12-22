@@ -96,3 +96,36 @@ func TestCLI_YargsAltSourceValuesAreValidated(t *testing.T) {
 		"export function checkAltSource(",
 	)
 }
+
+// The error for a bad alternative-source value names the flag and the source but never the value,
+// which may be a secret.
+func TestCLI_AltSourceErrorOmitsValue(t *testing.T) {
+	doc := cobraAliasesDoc(t, altSourceSpec)
+
+	cobra := generateCobra(t, doc)
+	urfave, err := CLI(doc, GenCLIWithFramework(UrfaveCliFramework))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	yargs, err := CLI(doc, GenCLIWithFramework(YargsFramework))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	for name, config := range map[string]string{
+		"cobra":  cobra["gencli/config.gen.go"],
+		"urfave": string(urfave["gencli/config.gen.go"]),
+	} {
+		requireContains(t, name, config,
+			`fmt.Errorf("invalid value for --%s from %s (expected %s)", flag, source, kind)`,
+			`source = "$" + src.Property`,
+		)
+		requireNotContains(t, name, config, "invalid value %v", "invalid := func(src AltSource, v any)")
+	}
+	requireContains(t, "yargs", string(yargs["gencli/config.ts"]),
+		"`invalid value for --${flag} from ${",
+		`"$" + src.property`,
+		"(expected ${kind})`",
+	)
+	requireNotContains(t, "yargs", string(yargs["gencli/config.ts"]), "invalid value ${String(")
+}
