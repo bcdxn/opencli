@@ -47,3 +47,41 @@ export function createInternalError(message: string, usageFn: HelpFn): CliError 
 export function createBadUserInputError(message: string, usageFn: HelpFn): CliError {
   return new CliError(message, ExitCode.BadUserInputErr, usageFn);
 }
+
+// Problems numberCoerce found while yargs parsed the command line. yargs wraps anything a coerce
+// function throws in its own error type, which would lose the bad-user-input exit code, so the problem
+// is recorded here and raised by the command handler, before the action runs.
+const invalidNumbers: string[] = [];
+
+/** resetInvalidNumbers forgets problems recorded by an earlier, abandoned parse. */
+export function resetInvalidNumbers(): void {
+  invalidNumbers.length = 0;
+}
+
+/** takeInvalidNumber returns the first recorded problem, if any, and clears the record. */
+export function takeInvalidNumber(): string | undefined {
+  const first = invalidNumbers[0];
+  invalidNumbers.length = 0;
+  return first;
+}
+
+/**
+ * numberCoerce returns a yargs coerce function for a number (or integer) flag. yargs turns text that
+ * is not a number into NaN and accepts fractions for any number flag, so without this an unparseable
+ * value would reach the action silently. It also converts the string elements of a variadic flag.
+ * A bad value is recorded for takeInvalidNumber rather than thrown.
+ */
+export function numberCoerce(flag: string, integer: boolean): (value: any) => any {
+  const check = (raw: unknown): unknown => {
+    const n = typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw;
+    if (typeof n !== "number" || Number.isNaN(n) || (integer && !Number.isInteger(n))) {
+      invalidNumbers.push(`invalid value for --${flag}: expected ${integer ? "an integer" : "a number"}`);
+      return raw;
+    }
+    return n;
+  };
+  return (value) => {
+    if (value === undefined) return value;
+    return Array.isArray(value) ? value.map(check) : check(value);
+  };
+}

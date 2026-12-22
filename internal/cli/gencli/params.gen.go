@@ -68,4 +68,5 @@ type OcliGenCliArgs struct {
 type OcliGenCliFlags struct {
 	Out       string
 	Framework OcliGenCliFramework
+	Strict    bool
 }

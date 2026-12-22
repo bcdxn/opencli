@@ -33,6 +33,11 @@ type yargsAllCmdsTmplData struct {
 	// HasFileAltSource is true if any flag declares a $FILE alternative source,
 	// which requires the generated config code to import a JSONPath library.
 	HasFileAltSource bool
+	// Strict rejects unknown flags and subcommands and non-numeric number values (GenCLIWithStrict).
+	Strict bool
+	// UsesNumberCoerce is true when some flag in the CLI is checked with numberCoerce, so run() has
+	// to clear problems left by an earlier parse.
+	UsesNumberCoerce bool
 }
 
 // yargsCmdEntry holds pre-computed data for a single leaf command (used by actions/params).
@@ -79,6 +84,8 @@ type yargsCommandFileTmplData struct {
 	// command's parser is then configured to expose those values untouched.
 	HasPassthroughArg bool
 	GlobalFlags       []yargsFlagEntry // non-help/version global flags, shared by all leaf commands
+	Strict            bool             // reject unknown subcommands and non-numeric number values (GenCLIWithStrict)
+	UsesNumberCoerce  bool             // the command's own or a global flag is checked with numberCoerce; its handler raises the problem
 	ConfigImports     []string         // unique resolver names from gencli/config.ts used by this command's alt-source flags
 }
 
@@ -120,6 +127,7 @@ type yargsFlagEntry struct {
 	Default        string // TypeScript literal or empty
 	Summary        string // flag summary (used for global option registration)
 	VariadicCoerce string // pre-rendered JS arrow coercing array elements for non-string variadics ("" otherwise)
+	NumberCoerce   string // pre-rendered numberCoerce(...) call rejecting non-numeric values of a scalar number/integer flag
 	AltSources     []spec.AlternativeSource
 	IsCount        bool // `count` flag: registered with yargs' native counting (`-vvv` => 3)
 }
@@ -183,7 +191,8 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 				TSType:         toTSType(flag.Type, flag.Variadic),
 				IsRequired:     flag.Required,
 				IsVariadic:     flag.Variadic,
-				VariadicCoerce: yargsVariadicCoerce(flag.Type),
+				VariadicCoerce: yargsVariadicCoerce(flag.Type, flag.Name),
+				NumberCoerce:   yargsNumberCoerce(flag),
 				TypeName:       flagTypeName,
 				Choices:        choices,
 				Shorthand:      shorthand,
@@ -206,7 +215,24 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		hasFileAltSource = hasFileAltSource || cmdHasFile
 	}
 
+	// Without strict mode yargs keeps its lenient parsing: number flags are coerced to numbers without
+	// being checked, as they were before the numeric check existed.
+	for i := range cmdFiles {
+		cmdFiles[i].Strict = opts.Strict
+		if !opts.Strict {
+			relaxYargsNumberFlags(cmdFiles[i].YargsFlags)
+		}
+	}
+	if !opts.Strict {
+		relaxYargsNumberFlags(globalFlags)
+	}
+	for i := range cmdFiles {
+		cmdFiles[i].UsesNumberCoerce = usesNumberCoerce(cmdFiles[i].YargsFlags) || usesNumberCoerce(globalFlags)
+	}
+
 	allCmdsData := yargsAllCmdsTmplData{
+		Strict:           opts.Strict,
+		UsesNumberCoerce: anyNumberCoerce(globalFlags, cmdFiles),
 		ModuleVersion:    opts.ModuleVersion,
 		Binary:           binary,
 		BinaryPascal:     binaryPascal,
@@ -465,7 +491,8 @@ func walkYargsCmdTree(
 			TSType:         toTSType(flag.Type, flag.Variadic),
 			IsRequired:     flag.Required,
 			IsVariadic:     flag.Variadic,
-			VariadicCoerce: yargsVariadicCoerce(flag.Type),
+			VariadicCoerce: yargsVariadicCoerce(flag.Type, flag.Name),
+			NumberCoerce:   yargsNumberCoerce(flag),
 			TypeName:       flagTypeName,
 			Choices:        choices,
 			Shorthand:      shorthand,
@@ -600,8 +627,9 @@ func yargsTemplateFuncMap() template.FuncMap {
 		// validates values parsed from the command line against .choices(), so a
 		// value sourced from $ENV or $FILE must be checked here before it reaches
 		// the action — mirroring the IsValid() check the Go generators perform.
-		"altNames":   func(f yargsFlagEntry) string { return formatTSAltNames(yargsAltSourceNames(f)) },
-		"altSources": formatTSAltSources,
+		"usesNumberCoerce": usesNumberCoerce,
+		"altNames":         func(f yargsFlagEntry) string { return formatTSAltNames(yargsAltSourceNames(f)) },
+		"altSources":       formatTSAltSources,
 		// altKind returns the quoted checkAltSource kind for a flag's TypeScript type.
 		"altKind": func(tsType string) string {
 			return fmt.Sprintf("%q", strings.TrimSuffix(tsType, "[]"))
@@ -801,6 +829,54 @@ func yargsCommandDSL(cmd *spec.CommandItem) string {
 	return strings.Join(cmdDSL, " ")
 }
 
+// numberCoerceCall renders the generated numberCoerce(...) call for a number or integer flag.
+func numberCoerceCall(flagType, name string) string {
+	return fmt.Sprintf("numberCoerce(%q, %t)", name, flagType == "integer")
+}
+
+// yargsNumberCoerce returns the coerce call that rejects non-numeric values of a scalar number or
+// integer flag, or "" for every other flag (variadic flags use VariadicCoerce, which does the same).
+func yargsNumberCoerce(flag spec.FlagItem) string {
+	if flag.Variadic || flag.IsCount() || (flag.Type != "integer" && flag.Type != "number") {
+		return ""
+	}
+	return numberCoerceCall(flag.Type, flag.Name)
+}
+
+// relaxYargsNumberFlags drops the numeric validation from number and integer flags, leaving the plain
+// coercion yargs needs: scalars use yargs' own number parsing and variadics map their elements.
+func relaxYargsNumberFlags(flags []yargsFlagEntry) {
+	for i := range flags {
+		flags[i].NumberCoerce = ""
+		if strings.Contains(flags[i].VariadicCoerce, "numberCoerce(") {
+			flags[i].VariadicCoerce = "(v) => Array.isArray(v) ? v.map(Number) : v"
+		}
+	}
+}
+
+// anyNumberCoerce reports whether any global or command flag uses numberCoerce.
+func anyNumberCoerce(globalFlags []yargsFlagEntry, cmdFiles []yargsCommandFileTmplData) bool {
+	if usesNumberCoerce(globalFlags) {
+		return true
+	}
+	for _, f := range cmdFiles {
+		if usesNumberCoerce(f.YargsFlags) {
+			return true
+		}
+	}
+	return false
+}
+
+// usesNumberCoerce reports whether any flag's generated option needs the numberCoerce helper.
+func usesNumberCoerce(flags []yargsFlagEntry) bool {
+	for _, f := range flags {
+		if strings.Contains(f.VariadicCoerce+f.NumberCoerce, "numberCoerce(") {
+			return true
+		}
+	}
+	return false
+}
+
 // yargsVariadicCoerce returns a pre-rendered JavaScript arrow function that maps
 // the array elements of a non-string variadic flag to their proper JS type, or ""
 // when no coercion is needed (non-variadics and string variadics). Yargs has no
@@ -808,10 +884,10 @@ func yargsCommandDSL(cmd *spec.CommandItem) string {
 // strings (and the parser's numeric heuristic misses non-integers), so we coerce
 // explicitly. The Array.isArray guard keeps absent flags undefined rather than
 // turning them into empty arrays.
-func yargsVariadicCoerce(t string) string {
+func yargsVariadicCoerce(t, name string) string {
 	switch t {
 	case "integer", "number":
-		return "(v) => Array.isArray(v) ? v.map(Number) : v"
+		return numberCoerceCall(t, name)
 	case "boolean":
 		return `(v) => Array.isArray(v) ? v.map((x) => x === true || x === "true") : v`
 	default:

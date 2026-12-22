@@ -29,6 +29,9 @@ export function newPetstoreUserLoginCmd(
     describe: "Log in a user",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreUserLoginArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         .option("username", {
           type: "string",
         })

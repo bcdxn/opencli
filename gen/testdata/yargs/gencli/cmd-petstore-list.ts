@@ -23,6 +23,9 @@ export function newPetstoreListCmd(
     describe: "List all endpoints available",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreListArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         // Arguments after `--` are exposed as argv["--"], untouched: no number coercion.
         .parserConfiguration({ "populate--": true, "parse-positional-numbers": false })
         .help(false)

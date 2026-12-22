@@ -9,6 +9,7 @@ import (
 func NewCmdOcliGenCli(a ActionsInterface) *cobra.Command {
 	var flagOut string
 	var flagFramework string
+	var flagStrict bool
 	command := &cobra.Command{
 		Use:   "cli",
 		Short: "Generate CLI Boilerplate code",
@@ -27,9 +28,25 @@ func NewCmdOcliGenCli(a ActionsInterface) *cobra.Command {
 			if len(positional) > 0 {
 				cmdArgs.PathToSpec = positional[0]
 			}
+			if err := checkAltSource(c.Flags().Changed("framework"), "framework", "string", false, []AltSource{{Type: "$ENV", Property: "OCLI_CLI_FRAMEWORK"}, {Type: "$FILE", Property: "$.cli.framework"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecOcliGenCliCmd())
+				})
+			}
 			cmdFlags := OcliGenCliFlags{
 				Out:       flagOut,
 				Framework: OcliGenCliFramework(resolveStringFlag(c.Flags(), "framework", []AltSource{{Type: "$ENV", Property: "OCLI_CLI_FRAMEWORK"}, {Type: "$FILE", Property: "$.cli.framework"}})),
+				Strict:    flagStrict,
+			}
+			if !c.Flags().Changed("out") {
+				return BadUserInput("--out is required", func() error {
+					return a.UsageFunc(getSpecOcliGenCliCmd())
+				})
+			}
+			if !c.Flags().Changed("framework") && !altSourceGiven([]AltSource{{Type: "$ENV", Property: "OCLI_CLI_FRAMEWORK"}, {Type: "$FILE", Property: "$.cli.framework"}}) {
+				return BadUserInput("--framework is required (or set $OCLI_CLI_FRAMEWORK or config property $.cli.framework)", func() error {
+					return a.UsageFunc(getSpecOcliGenCliCmd())
+				})
 			}
 			if cmdFlags.Framework != "" && !cmdFlags.Framework.IsValid() {
 				return BadUserInput("invalid value for --framework flag: "+string(cmdFlags.Framework), func() error {
@@ -43,6 +60,7 @@ func NewCmdOcliGenCli(a ActionsInterface) *cobra.Command {
 	command.SilenceUsage = true
 	command.Flags().StringVarP(&flagOut, "out", "o", "", "The path to the directory where the generated code will be output")
 	command.Flags().StringVarP(&flagFramework, "framework", "f", "", "The framework of the CLI boilerplate to generate")
+	command.Flags().BoolVarP(&flagStrict, "strict", "", true, "(Yargs Only) Reject unknown flags and unknown subcommands")
 	command.SetHelpFunc(func(_ *cobra.Command, _ []string) {
 		a.HelpFunc(getSpecOcliGenCliCmd())
 	})
@@ -85,6 +103,13 @@ func getSpecOcliGenCliCmd() *spec.CommandItem {
 				Type:     "string",
 				Variadic: false,
 				Aliases:  []string{"f"},
+			},
+			{
+				Name:     "strict",
+				Summary:  "(Yargs Only) Reject unknown flags and unknown subcommands",
+				Type:     "boolean",
+				Variadic: false,
+				Default:  true,
 			},
 		},
 	}

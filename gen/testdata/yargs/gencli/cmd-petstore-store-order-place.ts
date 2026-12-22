@@ -9,7 +9,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, ExitCode, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreStoreOrderPlaceArgs {
   "path-to-order-body"?: string;
@@ -29,15 +29,20 @@ export function newPetstoreStoreOrderPlaceCmd(
     describe: "Place an order for a pet",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreStoreOrderPlaceArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         .positional("path-to-order-body", {
           describe: "",
           type: "string",
         })
         .option("pet-id", {
           type: "number",
+          coerce: numberCoerce("pet-id", true),
         })
         .option("quantity", {
           type: "number",
+          coerce: numberCoerce("quantity", true),
         })
         .option("status", {
           type: "string",
@@ -79,6 +84,10 @@ export function newPetstoreStoreOrderPlaceCmd(
         actions.help(getPetstoreStoreOrderPlaceCmdHelpData());
         process.exit(0);
       }
+      // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
+      // number instead and it is raised here as a user input error, before the action runs.
+      const _numberErr = takeInvalidNumber();
+      if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getPetstoreStoreOrderPlaceCmdHelpData()));
       const cmdArgs: PetstoreStoreOrderPlaceArgs = {
         pathToOrderBody: argv.pathToOrderBody,
       };

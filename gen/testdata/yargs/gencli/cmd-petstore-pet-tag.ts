@@ -25,6 +25,9 @@ export function newPetstorePetTagCmd(
     describe: "Add one or more tags to a pet",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstorePetTagArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         .positional("id", {
           describe: "",
           type: "string",

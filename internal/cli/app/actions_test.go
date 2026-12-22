@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/bcdxn/opencli/internal/cli/gencli"
@@ -889,5 +890,38 @@ func TestOcliGenCliParseError(t *testing.T) {
 	}
 	if _, ok := err.(*gencli.ValidationError); !ok {
 		t.Errorf("expected ValidationError for parse error, got %T", err)
+	}
+}
+
+// `ocli gen cli --strict` (on by default) makes generated yargs CLIs reject unknown flags and
+// subcommands; `--strict=false` keeps yargs' lenient parsing.
+func TestOcliGenCliStrictFlag(t *testing.T) {
+	specPath := filepath.Join(t.TempDir(), "test-cli.ocs.yaml")
+	if err := os.WriteFile(specPath, []byte(validSpecYAML), 0644); err != nil {
+		t.Fatalf("failed to write temp spec file: %v", err)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		strict bool
+	}{{"strict", true}, {"not strict", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			outDir := t.TempDir()
+			ios, _, _, _ := gencli.TestIOS()
+			actions := Actions{IOS: ios}
+
+			flags := gencli.OcliGenCliFlags{Framework: "yargs", Out: outDir, Strict: tc.strict}
+			if err := actions.OcliGenCli(t.Context(), gencli.OcliGenCliArgs{PathToSpec: specPath}, flags); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			run, err := os.ReadFile(filepath.Join(outDir, "gencli", "run.ts"))
+			if err != nil {
+				t.Fatalf("expected gencli/run.ts to be generated: %v", err)
+			}
+			if got := strings.Contains(string(run), ".strictOptions()"); got != tc.strict {
+				t.Errorf("run.ts strict options = %v, want %v", got, tc.strict)
+			}
+		})
 	}
 }

@@ -161,3 +161,38 @@ test("yargs validation failures exit with the BadUserInput code", () => {
     assert.ok(!out.includes("invoked"), `the action must not run: ${JSON.stringify(out)}`);
   }
 });
+
+// Generated yargs CLIs are strict by default (`ocli gen cli --strict`, on unless `--strict=false`): input
+// yargs would otherwise ignore is a user mistake, as it is in the cobra and urfave/cli CLIs.
+test("unknown flags, unknown commands and non-numeric numbers are user input errors", () => {
+  const cases = [
+    [["pet", "get", "--id", "7", "--bogus"], "Unknown argument"],
+    [["pet", "get", "--id", "7", "-x"], "Unknown argument"],
+    [["nosuchcommand"], "Unknown command"],
+    [["pet", "nosuch"], "Unknown command"],
+    [["pet", "get", "--id", "abc"], "expected an integer"],
+    [["pet", "get", "--id", "1.5"], "expected an integer"],
+  ];
+  for (const [args, message] of cases) {
+    const { code, out } = petstore(...args);
+    assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")} should exit ${BAD_USER_INPUT}, got ${code}`);
+    assert.ok(out.includes(message), `petstore ${args.join(" ")}: expected ${JSON.stringify(message)} in ${JSON.stringify(out)}`);
+    assert.ok(!out.includes("invoked"), `the action must not run: ${JSON.stringify(out)}`);
+  }
+});
+
+// Strict mode must not reject valid input: extra positional values stay the action's business, values
+// after `--` are never parsed, and global flags work around the command.
+test("strict mode accepts valid input", () => {
+  for (const args of [
+    ["store", "order", "delete", "7", "extra"],
+    ["list", "foo"],
+    ["pet", "tag", "7", "a", "--", "--not-a-flag", "x"],
+    ["-vv", "pet", "get", "--id", "7"],
+    ["pet", "get", "--id=7", "-v"],
+    ["pet", "get", "--id", "7", "--help"],
+  ]) {
+    const { code, out, err } = petstore(...args);
+    assert.equal(code, 0, `petstore ${args.join(" ")}: exit ${code}; stderr: ${err}; stdout: ${out}`);
+  }
+});

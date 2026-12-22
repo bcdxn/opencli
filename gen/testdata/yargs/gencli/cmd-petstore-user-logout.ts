@@ -21,6 +21,9 @@ export function newPetstoreUserLogoutCmd(
     describe: "Log out the current user",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreUserLogoutArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         .help(false)
         .option("help", {
           alias: "h",

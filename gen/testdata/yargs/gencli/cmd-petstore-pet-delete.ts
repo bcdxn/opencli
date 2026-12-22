@@ -7,7 +7,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, ExitCode, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors";
 // Local argv shape for this command's builder.
 interface petstorePetDeleteArgs {
   "id": number;
@@ -24,8 +24,12 @@ export function newPetstorePetDeleteCmd(
     describe: "Delete a pet",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstorePetDeleteArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         .option("id", {
           type: "number",
+          coerce: numberCoerce("id", true),
           demandOption: true,
         })
         .option("api-key", {
@@ -64,6 +68,10 @@ export function newPetstorePetDeleteCmd(
         actions.help(getPetstorePetDeleteCmdHelpData());
         process.exit(0);
       }
+      // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
+      // number instead and it is raised here as a user input error, before the action runs.
+      const _numberErr = takeInvalidNumber();
+      if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getPetstorePetDeleteCmdHelpData()));
       const cmdFlags: PetstorePetDeleteFlags = {
         id: argv.id as number,
         apiKey: argv.apiKey as string,

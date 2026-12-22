@@ -12,7 +12,7 @@ import {
 } from "./config";
 
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, ExitCode, createBadUserInputError, takeInvalidNumber } from "./errors";
 export function newGflagCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}> {

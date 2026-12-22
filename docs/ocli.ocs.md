@@ -251,6 +251,17 @@ The framework of the CLI boilerplate to generate
 - `env:$OCLI_CLI_FRAMEWORK`
 - `file:$.cli.framework`
 
+##### `--strict`
+
+(Yargs Only) Reject unknown flags and unknown subcommands
+
+Generated yargs CLIs are strict by default: an unknown flag or subcommand, or text that is
+not a number given to a `number` or `integer` flag, exits with the bad user input code.
+Disable this behavior by setting `--strict=false`. Only applicable when generating
+Yargs-based CLIs.
+
+`boolean` `default:true`
+
 #### Examples
 
 ```sh

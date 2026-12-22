@@ -29,11 +29,21 @@ func NewCmdOcliGenDocs(a ActionsInterface) *cobra.Command {
 			if len(positional) > 0 {
 				cmdArgs.PathToSpec = positional[0]
 			}
+			if err := checkAltSource(c.Flags().Changed("format"), "format", "string", false, []AltSource{{Type: "$ENV", Property: "OCLI_DOCS_FORMAT"}, {Type: "$FILE", Property: "$.docs.format"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecOcliGenDocsCmd())
+				})
+			}
 			cmdFlags := OcliGenDocsFlags{
 				Format:   OcliGenDocsFormat(resolveStringFlag(c.Flags(), "format", []AltSource{{Type: "$ENV", Property: "OCLI_DOCS_FORMAT"}, {Type: "$FILE", Property: "$.docs.format"}})),
 				Out:      flagOut,
 				NoFooter: flagNoFooter,
 				NoBadge:  flagNoBadge,
+			}
+			if !c.Flags().Changed("format") && !altSourceGiven([]AltSource{{Type: "$ENV", Property: "OCLI_DOCS_FORMAT"}, {Type: "$FILE", Property: "$.docs.format"}}) {
+				return BadUserInput("--format is required (or set $OCLI_DOCS_FORMAT or config property $.docs.format)", func() error {
+					return a.UsageFunc(getSpecOcliGenDocsCmd())
+				})
 			}
 			if cmdFlags.Format != "" && !cmdFlags.Format.IsValid() {
 				return BadUserInput("invalid value for --format flag: "+string(cmdFlags.Format), func() error {

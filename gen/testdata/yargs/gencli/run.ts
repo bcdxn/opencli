@@ -8,7 +8,7 @@ import { newPetstoreUserCmd } from "./cmd-petstore-user";
 import { loadConfig, setCliArgv } from "./config";
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode } from "./errors";
+import { CliError, ExitCode, resetInvalidNumbers } from "./errors";
 import { defaultHelpFn, defaultUsageFn } from "./help";
 
 export async function run(
@@ -21,6 +21,8 @@ export async function run(
   setCliArgv(hideBin(argv));
   // Load config file from disk (JSON/YAML/TOML) for $FILE alternative sources.
   loadConfig();
+  // Forget number problems recorded by an earlier, abandoned parse in this process.
+  resetInvalidNumbers();
   await yargs(hideBin(argv))
     .scriptName("petstore")
     .help(false)
@@ -34,6 +36,8 @@ export async function run(
       type: "count",
     })
     .demandCommand(1)
+    .strictOptions()
+    .strictCommands()
     .option("help", {
       alias: "h",
       type: "boolean",

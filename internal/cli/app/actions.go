@@ -249,6 +249,7 @@ func (a Actions) OcliGenCli(_ context.Context, args gencli.OcliGenCliArgs, flags
 
 	opts := make([]gen.GenCLIOption, 0)
 	opts = append(opts, gen.GenCLIWithFramework(cliFramework))
+	opts = append(opts, gen.GenCLIWithStrict(flags.Strict))
 
 	// Generate CLI code
 	output, err := gen.CLI(doc, opts...)

@@ -24,6 +24,9 @@ export function newPetstorePetFindByStatusCmd(
     describe: "Find pets by status",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstorePetFindByStatusArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         .option("status", {
           type: "string",
           choices: ["available", "pending", "sold"],

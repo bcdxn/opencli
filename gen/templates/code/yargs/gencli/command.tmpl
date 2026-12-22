@@ -34,7 +34,7 @@ import {
 {{else}}
 {{end -}}
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, ExitCode, createBadUserInputError{{if usesNumberCoerce .YargsFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, takeInvalidNumber{{end}} } from "./errors";
 
 {{- if not .IsGroup}}
 // Local argv shape for this command's builder.
@@ -69,6 +69,10 @@ export function {{.FuncName}}(
 {{- end}}
 {{- if .IsGroup}}
         .demandCommand(1)
+{{- else if .Strict}}
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
 {{- end}}
 {{- range .YargsArgs}}{{if not .IsPassthrough}}
         .positional({{tsString .RawName}}, {
@@ -103,6 +107,9 @@ export function {{.FuncName}}(
           {{if .VariadicCoerce}}coerce: {{.VariadicCoerce}},{{else}}string: true,{{end}}
 {{- else}}
           type: {{if eq .TSType "number"}}"number"{{else if eq .TSType "boolean"}}"boolean"{{else}}"string"{{end}},
+{{- if .NumberCoerce}}
+          coerce: {{.NumberCoerce}},
+{{- end}}
 {{- end}}
 {{- if .Choices}}
           choices: [{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{tsString $c.Value}}{{end}}],
@@ -155,6 +162,12 @@ export function {{.FuncName}}(
         }),
       );
 {{- else}}
+{{- if .UsesNumberCoerce}}
+      // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
+      // number instead and it is raised here as a user input error, before the action runs.
+      const _numberErr = takeInvalidNumber();
+      if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage({{.SpecFuncName}}()));
+{{- end}}
 {{- $reqAlt := requiredAltFlags .YargsFlags}}
 {{- $reqAltGlobal := requiredAltFlags .GlobalFlags}}
 {{- range .YargsFlags}}{{if and .AltSources (not .IsCount)}}

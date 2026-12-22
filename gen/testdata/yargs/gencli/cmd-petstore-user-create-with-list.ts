@@ -23,6 +23,9 @@ export function newPetstoreUserCreateWithListCmd(
     describe: "Create multiple users with a list",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreUserCreateWithListArgs> => {
       return argv
+        // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
+        // positional values are left to the action, as in the other generated CLIs.
+        .strictCommands(false)
         .positional("path-to-users-body", {
           describe: "",
           type: "string",
