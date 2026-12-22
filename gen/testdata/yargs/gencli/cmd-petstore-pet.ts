@@ -50,10 +50,9 @@ export function newPetstorePetCmd(
 
           console.log(msg);
           actions.usage(getPetstorePetCmdHelpData());
-          if (
-            msg.includes("Missing required arguments") ||
-            msg.includes("Not enough non-option arguments")
-          ) {
+          // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
+          // Error object; those are user mistakes. An Error means something broke while running the command.
+          if (!err) {
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);

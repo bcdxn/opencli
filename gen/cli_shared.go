@@ -206,3 +206,22 @@ func goAltKind(goType string) string {
 	}
 	return `"string"`
 }
+
+// requiredFlagMessage is the user-facing error for a required flag that was not provided. When the
+// flag has alternative sources it names them, e.g. `--token is required (or set $REPRO_TOKEN)`.
+func requiredFlagMessage(flagName string, sources []spec.AlternativeSource) string {
+	msg := "--" + flagName + " is required"
+	var hints []string
+	for _, src := range sources {
+		switch src.Type {
+		case "$ENV":
+			hints = append(hints, "$"+src.Property)
+		case "$FILE":
+			hints = append(hints, "config property "+src.Property)
+		}
+	}
+	if len(hints) == 0 {
+		return msg
+	}
+	return msg + " (or set " + strings.Join(hints, " or ") + ")"
+}

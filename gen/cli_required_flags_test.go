@@ -1,6 +1,10 @@
 package gen
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/bcdxn/opencli/spec"
+)
 
 const requiredFlagsSpec = `
 global:
@@ -38,12 +42,12 @@ func TestCLI_CobraRequiredFlags(t *testing.T) {
 	cmd := files["gencli/cmd_test_run.gen.go"]
 
 	requireContains(t, "command flag", cmd,
-		`if !c.Flags().Changed("id") { return BadUserInput("missing required flag: --id"`,
+		`if !c.Flags().Changed("id") { return BadUserInput("--id is required"`,
 		// a flag with alternative sources is also satisfied when one of them provides a value, whatever
 		// that value is (0 and false are real values)
-		`if !c.Flags().Changed("token") && !altSourceGiven([]AltSource{{Type: "$ENV", Property: "TEST_TOKEN"}}) { return BadUserInput("missing required flag: --token"`,
+		`if !c.Flags().Changed("token") && !altSourceGiven([]AltSource{{Type: "$ENV", Property: "TEST_TOKEN"}}) { return BadUserInput("--token is required (or set $TEST_TOKEN)"`,
 		// global flags are checked in every command
-		`if !c.Flags().Changed("region") { return BadUserInput("missing required flag: --region"`,
+		`if !c.Flags().Changed("region") { return BadUserInput("--region is required"`,
 	)
 	// a default satisfies a required flag, and optional flags are never checked
 	requireNotContains(t, "command flag", cmd,
@@ -60,11 +64,11 @@ func TestCLI_UrfaveRequiredFlags(t *testing.T) {
 	cmd := string(files["gencli/cmd_test_run.gen.go"])
 
 	requireContains(t, "command flag", cmd,
-		`if !c.IsSet("id") { return BadUserInput("missing required flag: --id"`,
-		`if !c.IsSet("token") && !altSourceGiven([]AltSource{{Type: "$ENV", Property: "TEST_TOKEN"}}) { return BadUserInput("missing required flag: --token"`,
+		`if !c.IsSet("id") { return BadUserInput("--id is required"`,
+		`if !c.IsSet("token") && !altSourceGiven([]AltSource{{Type: "$ENV", Property: "TEST_TOKEN"}}) { return BadUserInput("--token is required (or set $TEST_TOKEN)"`,
 		// the GlobalFlags literal is built as a local so the required global can be checked
 		"globalFlags := GlobalFlags{",
-		`if !c.IsSet("region") { return BadUserInput("missing required flag: --region"`,
+		`if !c.IsSet("region") { return BadUserInput("--region is required"`,
 	)
 	requireNotContains(t, "command flag", cmd,
 		`IsSet("mode")`,
@@ -89,5 +93,22 @@ commands:
 			t.Fatalf("unexpected error: %v", err)
 		}
 		requireNotContains(t, string(fw), string(files["gencli/cmd_test_run.gen.go"]), "missing required flag")
+	}
+}
+
+func TestRequiredFlagMessage(t *testing.T) {
+	for name, tt := range map[string]struct {
+		sources []spec.AlternativeSource
+		want    string
+	}{
+		"no sources":    {nil, "--token is required"},
+		"env":           {[]spec.AlternativeSource{{Type: "$ENV", Property: "APP_TOKEN"}}, "--token is required (or set $APP_TOKEN)"},
+		"env then file": {[]spec.AlternativeSource{{Type: "$ENV", Property: "APP_TOKEN"}, {Type: "$FILE", Property: "$.auth.token"}}, "--token is required (or set $APP_TOKEN or config property $.auth.token)"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := requiredFlagMessage("token", tt.sources); got != tt.want {
+				t.Errorf("requiredFlagMessage = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

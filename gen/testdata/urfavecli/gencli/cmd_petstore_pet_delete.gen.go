@@ -22,7 +22,7 @@ func NewCmdPetstorePetDelete(a ActionsInterface) *cli.Command {
 				ApiKey: c.String("api-key"),
 			}
 			if !c.IsSet("id") {
-				return BadUserInput("missing required flag: --id", func() error {
+				return BadUserInput("--id is required", func() error {
 					return a.UsageFunc(getSpecPetstorePetDeleteCmd())
 				})
 			}

@@ -17,7 +17,7 @@ func NewCmdPetstorePetFindByStatus(a ActionsInterface) *cobra.Command {
 				Status: PetstorePetFindByStatusStatus(flagStatus),
 			}
 			if !c.Flags().Changed("status") {
-				return BadUserInput("missing required flag: --status", func() error {
+				return BadUserInput("--status is required", func() error {
 					return a.UsageFunc(getSpecPetstorePetFindByStatusCmd())
 				})
 			}

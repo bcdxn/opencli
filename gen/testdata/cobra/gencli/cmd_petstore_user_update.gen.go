@@ -29,7 +29,7 @@ func NewCmdPetstoreUserUpdate(a ActionsInterface) *cobra.Command {
 				UserStatus: flagUserStatus,
 			}
 			if !c.Flags().Changed("username") {
-				return BadUserInput("missing required flag: --username", func() error {
+				return BadUserInput("--username is required", func() error {
 					return a.UsageFunc(getSpecPetstoreUserUpdateCmd())
 				})
 			}

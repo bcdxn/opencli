@@ -496,9 +496,10 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 			}
 			return false
 		},
-		"altSources":  formatAltSources,
-		"altKind":     goAltKind,
-		"isSliceType": func(goType string) bool { return strings.HasPrefix(goType, "[]") },
+		"altSources":      formatAltSources,
+		"requiredFlagMsg": requiredFlagMessage,
+		"altKind":         goAltKind,
+		"isSliceType":     func(goType string) bool { return strings.HasPrefix(goType, "[]") },
 		"hasChoiceGlobals": func(flags []urfaveCliFlagEntry) bool {
 			for _, f := range flags {
 				if f.TypeName != "" {

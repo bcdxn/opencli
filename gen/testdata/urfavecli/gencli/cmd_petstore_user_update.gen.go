@@ -27,7 +27,7 @@ func NewCmdPetstoreUserUpdate(a ActionsInterface) *cli.Command {
 				UserStatus: c.Int64("userStatus"),
 			}
 			if !c.IsSet("username") {
-				return BadUserInput("missing required flag: --username", func() error {
+				return BadUserInput("--username is required", func() error {
 					return a.UsageFunc(getSpecPetstoreUserUpdateCmd())
 				})
 			}

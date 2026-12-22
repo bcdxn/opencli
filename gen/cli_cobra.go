@@ -524,9 +524,10 @@ func cobraTemplateFuncMap() template.FuncMap {
 			}
 			return false
 		},
-		"altSources":  formatAltSources,
-		"altKind":     goAltKind,
-		"isSliceType": func(goType string) bool { return strings.HasPrefix(goType, "[]") },
+		"altSources":      formatAltSources,
+		"requiredFlagMsg": requiredFlagMessage,
+		"altKind":         goAltKind,
+		"isSliceType":     func(goType string) bool { return strings.HasPrefix(goType, "[]") },
 		// resolveFlagValue returns the Go expression that yields a flag's value inside
 		// RunE. Without alternative sources it is just the bound variable (optionally cast
 		// to a generated choices type). With alternative sources it calls the matching

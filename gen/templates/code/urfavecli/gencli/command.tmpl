@@ -112,7 +112,7 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- range .UrfaveFlags}}
 {{- if .MustBeGiven}}
 			if !c.IsSet({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
-				return BadUserInput("missing required flag: --{{.FlagName}}", func() error {
+				return BadUserInput({{printf "%q" (requiredFlagMsg .FlagName .AltSources)}}, func() error {
 					return a.UsageFunc({{$.SpecFuncName}}())
 				})
 			}
@@ -152,7 +152,7 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- range .GlobalFlags}}
 {{- if .MustBeGiven}}
 			if !c.IsSet({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
-				return BadUserInput("missing required flag: --{{.FlagName}}", func() error {
+				return BadUserInput({{printf "%q" (requiredFlagMsg .FlagName .AltSources)}}, func() error {
 					return a.UsageFunc({{$.SpecFuncName}}())
 				})
 			}

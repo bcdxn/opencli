@@ -32,7 +32,7 @@ func NewCmdPetstorePetUploadImage(a ActionsInterface) *cobra.Command {
 				AdditionalMetadata: flagAdditionalMetadata,
 			}
 			if !c.Flags().Changed("id") {
-				return BadUserInput("missing required flag: --id", func() error {
+				return BadUserInput("--id is required", func() error {
 					return a.UsageFunc(getSpecPetstorePetUploadImageCmd())
 				})
 			}

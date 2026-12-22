@@ -108,7 +108,7 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- range .CobraFlags}}
 {{- if .MustBeGiven}}
 			if !c.Flags().Changed({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
-				return BadUserInput("missing required flag: --{{.FlagName}}", func() error {
+				return BadUserInput({{printf "%q" (requiredFlagMsg .FlagName .AltSources)}}, func() error {
 					return a.UsageFunc({{$.SpecFuncName}}())
 				})
 			}
@@ -149,7 +149,7 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- range .GlobalFlags}}
 {{- if .MustBeGiven}}
 			if !c.Flags().Changed({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
-				return BadUserInput("missing required flag: --{{.FlagName}}", func() error {
+				return BadUserInput({{printf "%q" (requiredFlagMsg .FlagName .AltSources)}}, func() error {
 					return a.UsageFunc({{$.SpecFuncName}}())
 				})
 			}

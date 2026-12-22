@@ -21,7 +21,7 @@ func NewCmdPetstorePetUpdateForm(a ActionsInterface) *cobra.Command {
 				Status: PetstorePetUpdateFormStatus(flagStatus),
 			}
 			if !c.Flags().Changed("id") {
-				return BadUserInput("missing required flag: --id", func() error {
+				return BadUserInput("--id is required", func() error {
 					return a.UsageFunc(getSpecPetstorePetUpdateFormCmd())
 				})
 			}

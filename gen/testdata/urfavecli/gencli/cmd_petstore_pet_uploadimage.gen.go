@@ -35,7 +35,7 @@ func NewCmdPetstorePetUploadImage(a ActionsInterface) *cli.Command {
 				AdditionalMetadata: c.String("additionalMetadata"),
 			}
 			if !c.IsSet("id") {
-				return BadUserInput("missing required flag: --id", func() error {
+				return BadUserInput("--id is required", func() error {
 					return a.UsageFunc(getSpecPetstorePetUploadImageCmd())
 				})
 			}

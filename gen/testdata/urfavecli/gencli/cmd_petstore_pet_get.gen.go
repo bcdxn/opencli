@@ -21,7 +21,7 @@ func NewCmdPetstorePetGet(a ActionsInterface) *cli.Command {
 				Id: c.Int64("id"),
 			}
 			if !c.IsSet("id") {
-				return BadUserInput("missing required flag: --id", func() error {
+				return BadUserInput("--id is required", func() error {
 					return a.UsageFunc(getSpecPetstorePetGetCmd())
 				})
 			}

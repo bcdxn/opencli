@@ -21,7 +21,7 @@ func NewCmdPetstoreUserDelete(a ActionsInterface) *cli.Command {
 				Username: c.String("username"),
 			}
 			if !c.IsSet("username") {
-				return BadUserInput("missing required flag: --username", func() error {
+				return BadUserInput("--username is required", func() error {
 					return a.UsageFunc(getSpecPetstoreUserDeleteCmd())
 				})
 			}

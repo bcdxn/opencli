@@ -17,7 +17,7 @@ func NewCmdPetstoreStoreOrderGet(a ActionsInterface) *cobra.Command {
 				Id: flagId,
 			}
 			if !c.Flags().Changed("id") {
-				return BadUserInput("missing required flag: --id", func() error {
+				return BadUserInput("--id is required", func() error {
 					return a.UsageFunc(getSpecPetstoreStoreOrderGetCmd())
 				})
 			}

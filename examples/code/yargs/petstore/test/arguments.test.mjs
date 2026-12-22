@@ -127,3 +127,37 @@ test("a missing required variadic argument is enforced by yargs", () => {
     assert.ok(!out.includes("invoked"), JSON.stringify(out));
   }
 });
+
+// A required flag is enforced by yargs' demandOption. yargs words that error "Missing required
+// argument: id" for one flag and "Missing required arguments: ..." for several, and both are user
+// input errors.
+test("missing required flags exit with the BadUserInput code", () => {
+  for (const args of [["pet", "get"], ["-v", "pet", "get"], ["pet", "get", "--help-me"]]) {
+    const { code, out } = petstore(...args);
+    assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")} should exit ${BAD_USER_INPUT}, got ${code}`);
+    assert.ok(!out.includes("invoked"), `the action must not run when a required flag is missing: ${JSON.stringify(out)}`);
+    assert.ok(/Missing required argument/.test(out), `expected yargs' message in ${JSON.stringify(out)}`);
+  }
+  const ok = petstore("pet", "get", "--id", "7");
+  assert.equal(ok.code, 0);
+  assert.ok(ok.out.includes("petstore pet get invoked"));
+});
+
+// yargs' own validation failures all reach the generated fail handler without an Error object, and
+// every one of them is a user mistake: a value outside a flag's choices ("Invalid values"), too few
+// positional arguments and a missing group subcommand, as well as a missing required flag.
+test("yargs validation failures exit with the BadUserInput code", () => {
+  const cases = [
+    [["pet", "add", "--status", "bogus"], "Invalid values"],
+    [["pet", "find-by-status", "--status", "nope"], "Invalid values"],
+    [["pet", "tag", "7"], "Not enough non-option arguments"],
+    [["pet"], "Not enough non-option arguments"],
+    [["pet", "get"], "Missing required argument"],
+  ];
+  for (const [args, message] of cases) {
+    const { code, out } = petstore(...args);
+    assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")} should exit ${BAD_USER_INPUT}, got ${code}`);
+    assert.ok(out.includes(message), `petstore ${args.join(" ")}: expected ${JSON.stringify(message)} in ${JSON.stringify(out)}`);
+    assert.ok(!out.includes("invoked"), `the action must not run: ${JSON.stringify(out)}`);
+  }
+});
