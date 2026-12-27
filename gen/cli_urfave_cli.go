@@ -21,6 +21,8 @@ type urfaveCliAllCommandsTmplData struct {
 	LeafCommands  []cliCmdEntry
 	ExitCodes     []spec.ExitCode
 	GlobalFlags   []urfaveCliFlagEntry
+	// SpecGlobalFlags are the global flags that help documents.
+	SpecGlobalFlags []specFlagEntry
 	// Config file paths from global.config (only formats that are declared)
 	ConfigJSON string
 	ConfigTOML string
@@ -204,6 +206,7 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 		LeafCommands:       leafCommands,
 		ExitCodes:          exitCodes,
 		GlobalFlags:        globalFlags,
+		SpecGlobalFlags:    specGlobalFlagEntries(doc, urfaveSpecFlagEntry),
 		ConfigJSON:         configJSON,
 		ConfigTOML:         configTOML,
 		ConfigYAML:         configYAML,
@@ -397,15 +400,7 @@ func walkUrfaveCliCmdTree(
 		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 			flagTypeName = methodName + toPascalCase(flag.Name)
 		}
-		specFlags = append(specFlags, specFlagEntry{
-			Name:       flag.Name,
-			Summary:    flag.Summary,
-			Aliases:    flag.Aliases,
-			Type:       flag.Type,
-			Variadic:   flag.Variadic,
-			Default:    urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
-			HasDefault: flag.Default != nil,
-		})
+		specFlags = append(specFlags, urfaveSpecFlagEntry(flag))
 		urfaveFlags = append(urfaveFlags, urfaveCliFlagEntry{
 			FieldName:   toPascalCase(flag.Name),
 			FlagName:    flag.Name,
@@ -505,6 +500,7 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 			return false
 		},
 		"altSources":       formatAltSources,
+		"specAltSources":   formatSpecAltSources,
 		"requiredFlagHint": requiredFlagHint,
 		"anyMustBeGiven":   func(a, b []urfaveCliFlagEntry) bool { return anyUrfaveMustBeGiven(a) || anyUrfaveMustBeGiven(b) },
 		"altKind":          goAltKind,
@@ -685,6 +681,21 @@ func urfaveCliDefaultVal(val any, t string, variadic bool) string {
 	default:
 		// should never panic because the codec normalizes defaults before generation is run
 		panic(fmt.Sprintf("unsupported type: must be a slice of string, int64, float64, or bool - %T", val))
+	}
+}
+
+// urfaveSpecFlagEntry is the spec data of a flag as emitted into the generated help.
+func urfaveSpecFlagEntry(flag spec.FlagItem) specFlagEntry {
+	return specFlagEntry{
+		Name:       flag.Name,
+		Summary:    flag.Summary,
+		Aliases:    flag.Aliases,
+		Type:       flag.Type,
+		Variadic:   flag.Variadic,
+		Default:    urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
+		HasDefault: flag.Default != nil,
+		Required:   flag.Required,
+		AltSources: flag.AltSources,
 	}
 }
 

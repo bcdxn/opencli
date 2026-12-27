@@ -32,5 +32,7 @@ export interface CommandHelpDataFlag {
   type?: string;
   // the default value as help shows it, e.g.: (default "rex")
   defaultText?: string;
+  // what the spec says about where the value must or can come from, e.g.: (required) [env: REPRO_TOKEN]
+  notesText?: string;
   aliases?: string[];
 }

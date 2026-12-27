@@ -66,6 +66,7 @@ func getSpecPetstoreStoreOrderGetCmd() *spec.CommandItem {
 				Summary:  "The ID of the order to retrieve",
 				Type:     "integer",
 				Variadic: false,
+				Required: true,
 			},
 		},
 	}

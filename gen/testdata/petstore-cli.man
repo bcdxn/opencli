@@ -36,31 +36,42 @@ petstore --help
 
 .
 .SH GLOBAL OPTIONS
+.RS 4
 
-.TP
-\fB\-\-help\fR, \fB\-h\fR
-contextual help
+\fB\-\-help\fP, \fB\-h\fR
+.RS 4
+contextual help 
 .PP
-Type: \fIboolean\fR
+Type: \fIboolean\fP
 .
+.
+.
+.RE
 
-.TP
-\fB\-\-version\fR
-print the version of the CLI
+\fB\-\-version\fP
+.RS 4
+print the version of the CLI 
 .PP
-Type: \fIboolean\fR
+Type: \fIboolean\fP
 .
+.
+.
+.RE
 
-.TP
-\fB\-\-verbose\fR, \fB\-v\fR
+\fB\-\-verbose\fP, \fB\-v\fR
+.RS 4
 increase output verbosity
-.PP
+.br
 Repeat the flag for more detail: `-v` prints progress, `-vv` adds request details and
 `-vvv` adds full request and response bodies. Short flags may be combined (`-vvv`).
-
+ 
 .PP
-Type: \fIcount\fR
+Type: \fIcount\fP
 .
+.
+.
+.RE
+.RE
 .
 .SH CONFIG FILES
 .TP
@@ -1169,4 +1180,7 @@ MIT
 .SH VERSION
 1.0.0
 .
+
+
+
 

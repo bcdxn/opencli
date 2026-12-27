@@ -166,7 +166,7 @@ Path to the OpenCLI Spec document
 
 The format of the documentation to generate
 
-`string` `enum`
+`string` `enum` `required`
 
 ###### Supported Values of `--format`
 
@@ -184,7 +184,7 @@ The format of the documentation to generate
 
 The path to the directory where the generated docs will be written
 
-`string` `default:./docs`
+`string` `default:./docs` `required`
 
 ##### `--no-footer`
 
@@ -232,13 +232,13 @@ The spec used to generate the code
 
 The path to the directory where the generated code will be output
 
-`string`
+`string` `required`
 
 ##### `--framework`, `-f`
 
 The framework of the CLI boilerplate to generate
 
-`string` `enum`
+`string` `enum` `required`
 
 ###### Supported Values of `--framework`
 

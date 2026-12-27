@@ -166,6 +166,11 @@ func DefaultHelpFunc(a ActionsInterface, cmd *spec.CommandItem) {
 		lipgloss.Fprint(stdout, lastSection)
 	}
 
+	if global := globalFlagsSection(a, specGlobalFlags()); global != "" {
+		lastSection = global
+		lipgloss.Fprint(stdout, lastSection)
+	}
+
 	if lastSection != "" && !strings.HasSuffix(lastSection, "\n") {
 		lipgloss.Fprint(stdout, "\n")
 	}
@@ -191,6 +196,11 @@ func DefaultUsageFunc(a ActionsInterface, cmd *spec.CommandItem) error {
 	if cmd.VisibleFlags {
 		lipgloss.Fprintf(stdout, "\n\n%s\n", bold.Render("FLAGS:"))
 		lipgloss.Fprint(stdout, availableFlags(a, cmd))
+	}
+
+	global := globalFlagsSection(a, specGlobalFlags())
+	lipgloss.Fprint(stdout, global)
+	if cmd.VisibleFlags || global != "" {
 		lipgloss.Fprint(stdout, "\n")
 	}
 
@@ -315,16 +325,38 @@ func availableArgs(a ActionsInterface, cmd *spec.CommandItem) string {
 	return lipgloss.JoinVertical(lipgloss.Top, rows...)
 }
 
+// specGlobalFlags returns the global flags the spec declares (other than help and version), which
+// apply to every command and are listed in every command's help.
+func specGlobalFlags() []spec.FlagItem {
+	return nil
+}
+
+// globalFlagsSection renders the GLOBAL FLAGS section, heading included, or returns an empty string
+// when there are no global flags.
+func globalFlagsSection(a ActionsInterface, flags []spec.FlagItem) string {
+	if len(flags) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("\n\n%s\n%s", bold.Render("GLOBAL FLAGS:"), flagTable(a, flags))
+}
+
+// availableFlags renders the table of the command's own flags.
 func availableFlags(a ActionsInterface, cmd *spec.CommandItem) string {
+	return flagTable(a, cmd.Flags)
+}
+
+// flagTable renders flags as a table: aliases, name and type on the left, description and notes on
+// the right.
+func flagTable(a ActionsInterface, flags []spec.FlagItem) string {
 	w, _, _ := a.IOStreams().TerminalSize()
 	if w > maxWidth {
 		w = maxWidth
 	}
 
-	aliases := make([]string, len(cmd.Flags))
-	names := make([]string, len(cmd.Flags))
-	types := make([]string, len(cmd.Flags))
-	for i, flag := range cmd.Flags {
+	aliases := make([]string, len(flags))
+	names := make([]string, len(flags))
+	types := make([]string, len(flags))
+	for i, flag := range flags {
 		aliases[i] = flagPrimaryAlias(flag)
 		if aliases[i] != "" {
 			aliases[i] += ", "
@@ -370,7 +402,7 @@ func availableFlags(a ActionsInterface, cmd *spec.CommandItem) string {
 		Width(w - leftColWidth)
 
 	rows := []string{}
-	for _, flag := range cmd.Flags {
+	for _, flag := range flags {
 		alias := flagPrimaryAlias(flag)
 		if alias != "" {
 			alias += ", "
@@ -393,16 +425,9 @@ func availableFlags(a ActionsInterface, cmd *spec.CommandItem) string {
 		}
 
 		formattedSummary = strings.TrimSuffix(formattedSummary, "\n")
-		// Secondary information (default value, additional aliases) is rendered faint on its own
+		// Secondary information (default value, notes, additional aliases) is rendered faint on its own
 		// lines beneath the description to set it apart from the description itself.
-		meta := []string{}
-		if def := flagDefaultText(flag); def != "" {
-			meta = append(meta, faint.Render(def))
-		}
-		if extra := flagAdditionalAliases(flag); len(extra) > 0 {
-			meta = append(meta, faint.Render("Also: "+strings.Join(extra, ", ")))
-		}
-		for _, line := range meta {
+		for _, line := range flagMetaLines(flag) {
 			if formattedSummary != "" {
 				formattedSummary += "\n"
 			}
@@ -491,6 +516,49 @@ func flagDefaultText(flag spec.FlagItem) string {
 		defaultValue = fmt.Sprintf("%q", value)
 	}
 	return fmt.Sprintf("(default %s)", defaultValue)
+}
+
+// flagNotesText returns what the spec says about where the flag's value must or can come from, e.g.:
+// (required) [env: REPRO_TOKEN], or an empty string if there is nothing to note. A flag with a default
+// is never reported as required, since the default satisfies it.
+func flagNotesText(flag spec.FlagItem) string {
+	var notes []string
+	if flag.Required && flag.Default == nil {
+		notes = append(notes, "(required)")
+	}
+	if len(flag.AltSources) > 0 {
+		notes = append(notes, "["+strings.Join(altSourceNames(flag.AltSources), ", ")+"]")
+	}
+	return strings.Join(notes, " ")
+}
+
+// altSourceNames names each alternative source as help shows it: env: NAME or file: PROPERTY.
+func altSourceNames(sources []spec.AlternativeSource) []string {
+	names := make([]string, len(sources))
+	for i, src := range sources {
+		kind := "file"
+		if src.Type == "$ENV" {
+			kind = "env"
+		}
+		names[i] = kind + ": " + src.Property
+	}
+	return names
+}
+
+// flagMetaLines returns the faint lines shown beneath a flag's description: its default, its
+// required / alternative-source notes and its additional aliases, each only when there is one.
+func flagMetaLines(flag spec.FlagItem) []string {
+	lines := []string{}
+	if def := flagDefaultText(flag); def != "" {
+		lines = append(lines, faint.Render(def))
+	}
+	if notes := flagNotesText(flag); notes != "" {
+		lines = append(lines, faint.Render(notes))
+	}
+	if extra := flagAdditionalAliases(flag); len(extra) > 0 {
+		lines = append(lines, faint.Render("Also: "+strings.Join(extra, ", ")))
+	}
+	return lines
 }
 
 func columnWidth(rows []string) int {

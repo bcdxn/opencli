@@ -91,7 +91,7 @@ function getPetstoreStoreOrderGetCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     flags: [
-      { name: "id", summary: "The ID of the order to retrieve", aliases: [], type: "integer" },
+      { name: "id", summary: "The ID of the order to retrieve", aliases: [], type: "integer", notesText: "(required)" },
     ],
   };
 }

@@ -21,6 +21,8 @@ type cliAllCommandsTmplData struct {
 	LeafCommands  []cliCmdEntry
 	ExitCodes     []spec.ExitCode
 	GlobalFlags   []cobraFlagEntry
+	// SpecGlobalFlags are the global flags that help documents.
+	SpecGlobalFlags []specFlagEntry
 	// Config file paths from global.config (only formats that are declared)
 	ConfigJSON string
 	ConfigTOML string
@@ -214,6 +216,7 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		LeafCommands:     leafCommands,
 		ExitCodes:        exitCodes,
 		GlobalFlags:      globalFlags,
+		SpecGlobalFlags:  specGlobalFlagEntries(doc, cobraSpecFlagEntry),
 		ConfigJSON:       configJSON,
 		ConfigTOML:       configTOML,
 		ConfigYAML:       configYAML,
@@ -405,15 +408,7 @@ func walkCmdTree(
 			flagTypeName = methodName + toPascalCase(flag.Name)
 		}
 		shorthand, extraShorts, extraAliases := cobraSplitAliases(flag.Aliases)
-		specFlags = append(specFlags, specFlagEntry{
-			Name:       flag.Name,
-			Summary:    flag.Summary,
-			Aliases:    flag.Aliases,
-			Type:       flag.Type,
-			Variadic:   flag.Variadic,
-			Default:    cobraDefaultVal(flag.Default, flag.Type, flag.Variadic),
-			HasDefault: flag.Default != nil,
-		})
+		specFlags = append(specFlags, cobraSpecFlagEntry(flag))
 		cobraFlags = append(cobraFlags, cobraFlagEntry{
 			FieldName:    toPascalCase(flag.Name),
 			VarName:      "flag" + toPascalCase(flag.Name),
@@ -530,6 +525,7 @@ func cobraTemplateFuncMap() template.FuncMap {
 			return false
 		},
 		"altSources":       formatAltSources,
+		"specAltSources":   formatSpecAltSources,
 		"requiredFlagHint": requiredFlagHint,
 		"anyMustBeGiven":   func(a, b []cobraFlagEntry) bool { return anyMustBeGiven(a) || anyMustBeGiven(b) },
 		"altKind":          goAltKind,
@@ -628,6 +624,21 @@ func cobraBindFn(t string, variadic bool) string {
 		return "Float64VarP"
 	default:
 		return "StringVarP"
+	}
+}
+
+// cobraSpecFlagEntry is the spec data of a flag as emitted into the generated help.
+func cobraSpecFlagEntry(flag spec.FlagItem) specFlagEntry {
+	return specFlagEntry{
+		Name:       flag.Name,
+		Summary:    flag.Summary,
+		Aliases:    flag.Aliases,
+		Type:       flag.Type,
+		Variadic:   flag.Variadic,
+		Default:    cobraDefaultVal(flag.Default, flag.Type, flag.Variadic),
+		HasDefault: flag.Default != nil,
+		Required:   flag.Required,
+		AltSources: flag.AltSources,
 	}
 }
 

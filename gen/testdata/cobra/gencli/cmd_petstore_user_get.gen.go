@@ -66,6 +66,7 @@ func getSpecPetstoreUserGetCmd() *spec.CommandItem {
 				Summary:  "The username to look up",
 				Type:     "string",
 				Variadic: false,
+				Required: true,
 			},
 		},
 	}

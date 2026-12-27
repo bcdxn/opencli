@@ -96,7 +96,7 @@ function getPetstorePetDeleteCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     flags: [
-      { name: "id", summary: "The ID of the pet to delete", aliases: [], type: "integer" },
+      { name: "id", summary: "The ID of the pet to delete", aliases: [], type: "integer", notesText: "(required)" },
       { name: "api-key", summary: "API key header used to authorize the delete request", aliases: [], type: "string" },
     ],
   };

@@ -73,10 +73,11 @@ func getSpecGflagGreetCmd() *spec.CommandItem {
 		},
 		Flags: []spec.FlagItem{
 			{
-				Name:     "name",
-				Summary:  "who to greet (only alice or bob)",
-				Type:     "string",
-				Variadic: false,
+				Name:       "name",
+				Summary:    "who to greet (only alice or bob)",
+				Type:       "string",
+				Variadic:   false,
+				AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "GFLAG_NAME"}, {Type: "$FILE", Property: "$.greeting.name"}},
 			},
 		},
 	}
