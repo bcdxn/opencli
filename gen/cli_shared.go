@@ -1,6 +1,7 @@
 package gen
 
 import (
+	"fmt"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -224,4 +225,60 @@ func requiredFlagHint(sources []spec.AlternativeSource) string {
 		return ""
 	}
 	return "or set " + strings.Join(hints, " or ")
+}
+
+// formatSpecAltSources formats alternative sources as a Go composite literal of the spec package's
+// type, for the spec.FlagItem values that generated help renders.
+func formatSpecAltSources(sources []spec.AlternativeSource) string {
+	parts := make([]string, len(sources))
+	for i, s := range sources {
+		parts[i] = fmt.Sprintf("{Type: %q, Property: %q}", s.Type, s.Property)
+	}
+	return "[]spec.AlternativeSource{" + strings.Join(parts, ", ") + "}"
+}
+
+// helpFlagNotes is the text help appends to a flag: whether it must be given and where else its
+// value can come from, e.g.: `(required) [env: REPRO_TOKEN, file: $.auth.token]`. A flag with a
+// default is never reported as required, since the default satisfies it. Generated Go help builds
+// the same text at runtime (flagNotesText); yargs help receives it precomputed.
+func helpFlagNotes(flag spec.FlagItem) string {
+	var notes []string
+	if flag.Required && flag.Default == nil {
+		notes = append(notes, "(required)")
+	}
+	if sources := helpAltSourceNames(flag.AltSources); len(sources) > 0 {
+		notes = append(notes, "["+strings.Join(sources, ", ")+"]")
+	}
+	return strings.Join(notes, " ")
+}
+
+// helpAltSourceNames names each alternative source as help shows it, e.g.: `env: REPRO_TOKEN` or
+// `file: $.auth.token`.
+func helpAltSourceNames(sources []spec.AlternativeSource) []string {
+	names := make([]string, 0, len(sources))
+	for _, src := range sources {
+		kind := "file"
+		if src.Type == "$ENV" {
+			kind = "env"
+		}
+		names = append(names, kind+": "+src.Property)
+	}
+	return names
+}
+
+// specGlobalFlagEntries returns the global flags that help documents: every declared global flag
+// except `help` and `version` (which the frameworks handle themselves) and hidden flags. newEntry
+// builds the framework's own entry for each one.
+func specGlobalFlagEntries(doc *spec.Document, newEntry func(spec.FlagItem) specFlagEntry) []specFlagEntry {
+	if doc.Global == nil {
+		return nil
+	}
+	var entries []specFlagEntry
+	for _, flag := range doc.Global.Flags {
+		if flag.Hidden || flag.Name == "help" || flag.Name == "version" {
+			continue
+		}
+		entries = append(entries, newEntry(flag))
+	}
+	return entries
 }

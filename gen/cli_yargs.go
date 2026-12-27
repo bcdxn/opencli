@@ -23,6 +23,8 @@ type yargsAllCmdsTmplData struct {
 	ChildImports  []yargsChildImport // direct children of root (used by run.ts)
 	ExitCodes     []spec.ExitCode
 	GlobalFlags   []yargsFlagEntry
+	// SpecGlobalFlags are the global flags that help documents.
+	SpecGlobalFlags []specFlagEntry
 	// Config file paths from global.config (only formats that are declared)
 	ConfigJSON string
 	ConfigTOML string
@@ -239,6 +241,7 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		LeafCommands:     leafCommands,
 		ChildImports:     rootChildImports,
 		GlobalFlags:      globalFlags,
+		SpecGlobalFlags:  specGlobalFlagEntries(doc, yargsSpecFlagEntry),
 		ConfigJSON:       configJSON,
 		ConfigTOML:       configTOML,
 		ConfigYAML:       configYAML,
@@ -484,7 +487,7 @@ func walkYargsCmdTree(
 			}
 			extraAliases = append(extraAliases, a)
 		}
-		specFlags = append(specFlags, specFlagEntry{Name: flag.Name, Summary: flag.Summary, Aliases: extraAliases, Type: flag.Type, Variadic: flag.Variadic, DefaultText: helpDefaultText(flag.Default)})
+		specFlags = append(specFlags, yargsSpecFlagEntry(flag))
 		yargsFlags = append(yargsFlags, yargsFlagEntry{
 			FieldName:      toCamelCase(flag.Name),
 			RawName:        flag.Name,
@@ -541,6 +544,19 @@ func yargsBuildChildImports(cmds []*spec.CommandItem, parentSegments []string) [
 		})
 	}
 	return imports
+}
+
+// yargsSpecFlagEntry is the spec data of a flag as emitted into the generated help.
+func yargsSpecFlagEntry(flag spec.FlagItem) specFlagEntry {
+	return specFlagEntry{
+		Name:        flag.Name,
+		Summary:     flag.Summary,
+		Aliases:     flag.Aliases,
+		Type:        flag.Type,
+		Variadic:    flag.Variadic,
+		DefaultText: helpDefaultText(flag.Default),
+		NotesText:   helpFlagNotes(flag),
+	}
 }
 
 func renderYargsTemplate(tmplPath string, funcMap template.FuncMap, data any) ([]byte, error) {

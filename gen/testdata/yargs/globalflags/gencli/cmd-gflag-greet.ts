@@ -111,7 +111,7 @@ function getGflagGreetCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     flags: [
-      { name: "name", summary: "who to greet (only alice or bob)", aliases: [], type: "string" },
+      { name: "name", summary: "who to greet (only alice or bob)", aliases: [], type: "string", notesText: "[env: GFLAG_NAME, file: $.greeting.name]" },
     ],
   };
 }

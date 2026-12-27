@@ -88,7 +88,7 @@ function getPetstorePetFindByStatusCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     flags: [
-      { name: "status", summary: "The status to filter pets by", aliases: [], type: "string" },
+      { name: "status", summary: "The status to filter pets by", aliases: [], type: "string", notesText: "(required)" },
     ],
   };
 }

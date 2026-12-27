@@ -81,6 +81,7 @@ func getSpecPetstorePetUpdateFormCmd() *spec.CommandItem {
 				Summary:  "The ID of the pet to update",
 				Type:     "integer",
 				Variadic: false,
+				Required: true,
 			},
 			{
 				Name:     "name",

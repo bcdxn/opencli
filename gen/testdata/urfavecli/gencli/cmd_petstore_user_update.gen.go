@@ -100,6 +100,7 @@ func getSpecPetstoreUserUpdateCmd() *spec.CommandItem {
 				Summary:  "The username of the user to update",
 				Type:     "string",
 				Variadic: false,
+				Required: true,
 			},
 			{
 				Name:     "firstName",

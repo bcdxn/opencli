@@ -86,7 +86,7 @@ function getPetstoreUserGetCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     flags: [
-      { name: "username", summary: "The username to look up", aliases: [], type: "string" },
+      { name: "username", summary: "The username to look up", aliases: [], type: "string", notesText: "(required)" },
     ],
   };
 }

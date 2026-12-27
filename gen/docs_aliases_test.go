@@ -53,7 +53,7 @@ func TestDocs_AliasDashes(t *testing.T) {
 	}
 
 	man := docsFor(t, MAN)
-	for _, want := range []string{`\fB\-v\fR`, `\fB\-\-loud\fR`, `\fB\-\-form\fR`, `\fB\-k\fR`, `\fIcount\fR`} {
+	for _, want := range []string{`\fB\-v\fR`, `\fB\-\-loud\fR`, `\fB\-\-form\fR`, `\fB\-k\fR`, `\fIcount\fP`} {
 		if !strings.Contains(man, want) {
 			t.Errorf("man: expected %q in:\n%s", want, man)
 		}

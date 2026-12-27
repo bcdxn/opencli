@@ -152,7 +152,8 @@ commands:
 				`return "--" + alias`,
 				`faint.Render("Also: "+strings.Join(extra, ", "))`,
 				"func flagDefaultText(",
-				`meta = append(meta, faint.Render(def))`,
+				"func flagMetaLines(",
+				`lines = append(lines, faint.Render(def))`,
 				"aliases[i] = flagPrimaryAlias(flag)",
 			} {
 				if !strings.Contains(help, want) {

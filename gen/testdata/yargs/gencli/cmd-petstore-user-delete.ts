@@ -86,7 +86,7 @@ function getPetstoreUserDeleteCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     flags: [
-      { name: "username", summary: "The username of the user to delete", aliases: [], type: "string" },
+      { name: "username", summary: "The username of the user to delete", aliases: [], type: "string", notesText: "(required)" },
     ],
   };
 }

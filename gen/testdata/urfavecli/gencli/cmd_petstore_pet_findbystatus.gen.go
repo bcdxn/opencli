@@ -69,6 +69,7 @@ func getSpecPetstorePetFindByStatusCmd() *spec.CommandItem {
 				Summary:  "The status to filter pets by",
 				Type:     "string",
 				Variadic: false,
+				Required: true,
 			},
 		},
 	}

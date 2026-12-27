@@ -69,6 +69,7 @@ func getSpecPetstorePetDeleteCmd() *spec.CommandItem {
 				Summary:  "The ID of the pet to delete",
 				Type:     "integer",
 				Variadic: false,
+				Required: true,
 			},
 			{
 				Name:     "api-key",

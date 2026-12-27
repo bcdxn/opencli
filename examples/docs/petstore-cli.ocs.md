@@ -264,7 +264,7 @@ Find pets by status
 
 The status to filter pets by
 
-`string` `enum`
+`string` `enum` `required`
 
 ###### Supported Values of `--status`
 
@@ -312,7 +312,7 @@ Find pet by ID
 
 The ID of the pet to retrieve
 
-`integer`
+`integer` `required`
 
 #### Examples
 
@@ -335,7 +335,7 @@ Update a pet using form data
 
 The ID of the pet to update
 
-`integer`
+`integer` `required`
 
 ##### `--name`
 
@@ -367,7 +367,7 @@ Delete a pet
 
 The ID of the pet to delete
 
-`integer`
+`integer` `required`
 
 ##### `--api-key`
 
@@ -451,7 +451,7 @@ The path to the file to upload
 
 The ID of the pet
 
-`integer`
+`integer` `required`
 
 ##### `--additionalMetadata`
 
@@ -559,7 +559,7 @@ Find purchase order by ID
 
 The ID of the order to retrieve
 
-`integer`
+`integer` `required`
 
 #### Examples
 
@@ -747,7 +747,7 @@ Get user by username
 
 The username to look up
 
-`string`
+`string` `required`
 
 ---
 
@@ -764,7 +764,7 @@ Update a user's information using a JSON payload or explicit flags.
 
 The username of the user to update
 
-`string`
+`string` `required`
 
 ##### `--firstName`
 

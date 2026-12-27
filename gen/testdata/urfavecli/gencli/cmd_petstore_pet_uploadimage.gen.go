@@ -89,6 +89,7 @@ func getSpecPetstorePetUploadImageCmd() *spec.CommandItem {
 				Summary:  "The ID of the pet",
 				Type:     "integer",
 				Variadic: false,
+				Required: true,
 			},
 			{
 				Name:     "additionalMetadata",

@@ -65,16 +65,18 @@ func getSpecPetstoreUserLoginCmd() *spec.CommandItem {
 		},
 		Flags: []spec.FlagItem{
 			{
-				Name:     "username",
-				Summary:  "The user's username",
-				Type:     "string",
-				Variadic: false,
+				Name:       "username",
+				Summary:    "The user's username",
+				Type:       "string",
+				Variadic:   false,
+				AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "PETSTORE_USER"}, {Type: "$FILE", Property: "$.auth.user"}},
 			},
 			{
-				Name:     "password",
-				Summary:  "The user's password",
-				Type:     "string",
-				Variadic: false,
+				Name:       "password",
+				Summary:    "The user's password",
+				Type:       "string",
+				Variadic:   false,
+				AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "PETSTORE_PASS"}, {Type: "$FILE", Property: "$.auth.pass"}},
 			},
 		},
 	}

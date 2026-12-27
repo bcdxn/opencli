@@ -48,7 +48,7 @@ func (a Actions) UsageFunc(cmd *spec.CommandItem) error {
 	return gencli.DefaultUsageFunc(a, cmd)
 }
 func (a Actions) IOStreams() gencli.IOStreams {
-	return gencli.DefaultIOS()
+	return a.IOS
 }
 func (a Actions) Version() string {
 	return a.version

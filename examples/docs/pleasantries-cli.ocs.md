@@ -23,7 +23,7 @@ A name to include in the greeting
 
 #### Flags
 
-##### `--language`, `-l`
+##### `--language`, `-l`, `--lang`
 
 The language of the greeting
 

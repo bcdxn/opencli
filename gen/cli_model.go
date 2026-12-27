@@ -1,6 +1,10 @@
 package gen
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/bcdxn/opencli/spec"
+)
 
 // specArgEntry holds the minimal spec data for an argument (used in getSpec*Cmd()).
 type specArgEntry struct {
@@ -17,9 +21,15 @@ type specFlagEntry struct {
 	Variadic   bool
 	Default    string
 	HasDefault bool
+	// Required and AltSources are what help reports about where the flag's value must or can come from.
+	Required   bool
+	AltSources []spec.AlternativeSource
 	// DefaultText is the default as generated help shows it, e.g.: (default "rex"); empty if none.
 	// Only the yargs generator fills it in; the Go CLIs format the default at runtime.
 	DefaultText string
+	// NotesText is the flag's required / alternative-source note as yargs help shows it (see
+	// helpFlagNotes); empty if there is nothing to note. Only the yargs generator fills it in.
+	NotesText string
 }
 
 // commandFileCoreTmplData is the shared template data used across framework command files.

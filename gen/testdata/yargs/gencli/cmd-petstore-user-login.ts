@@ -103,8 +103,8 @@ function getPetstoreUserLoginCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     flags: [
-      { name: "username", summary: "The user's username", aliases: [], type: "string" },
-      { name: "password", summary: "The user's password", aliases: [], type: "string" },
+      { name: "username", summary: "The user's username", aliases: [], type: "string", notesText: "[env: PETSTORE_USER, file: $.auth.user]" },
+      { name: "password", summary: "The user's password", aliases: [], type: "string", notesText: "[env: PETSTORE_PASS, file: $.auth.pass]" },
     ],
   };
 }

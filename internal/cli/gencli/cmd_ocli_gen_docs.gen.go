@@ -95,11 +95,13 @@ func getSpecOcliGenDocsCmd() *spec.CommandItem {
 		},
 		Flags: []spec.FlagItem{
 			{
-				Name:     "format",
-				Summary:  "The format of the documentation to generate",
-				Type:     "string",
-				Variadic: false,
-				Aliases:  []string{"f"},
+				Name:       "format",
+				Summary:    "The format of the documentation to generate",
+				Type:       "string",
+				Variadic:   false,
+				Aliases:    []string{"f"},
+				Required:   true,
+				AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "OCLI_DOCS_FORMAT"}, {Type: "$FILE", Property: "$.docs.format"}},
 			},
 			{
 				Name:     "out",
@@ -108,6 +110,7 @@ func getSpecOcliGenDocsCmd() *spec.CommandItem {
 				Variadic: false,
 				Aliases:  []string{"o"},
 				Default:  "./docs",
+				Required: true,
 			},
 			{
 				Name:     "no-footer",

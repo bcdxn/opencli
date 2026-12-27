@@ -65,6 +65,7 @@ func getSpecPetstoreUserDeleteCmd() *spec.CommandItem {
 				Summary:  "The username of the user to delete",
 				Type:     "string",
 				Variadic: false,
+				Required: true,
 			},
 		},
 	}
