@@ -78,3 +78,37 @@ func TestDocs_ManGlobalFlagsAreNotRoffMacros(t *testing.T) {
 		}
 	}
 }
+
+// Flag names and aliases are escaped for roff in both the global and the command flag entries, so a
+// literal backslash is not read as an escape sequence.
+func TestDocs_ManEscapesFlagNamesAndAliases(t *testing.T) {
+	doc, err := codec.UnmarshalYAML([]byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: Test
+  version: 1.0.0
+  binary: test
+global:
+  flags:
+    - name: 'path\name'
+      type: string
+      aliases: ['alias\one']
+commands:
+  test run [flags]:
+    flags:
+      - name: 'cmd\flag'
+        type: string
+        aliases: ['cmd\alias']
+`))
+	if err != nil {
+		t.Fatalf("unexpected error unmarshaling doc: %v", err)
+	}
+	out, err := Docs(doc, DocsWithFormat(MAN))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, raw := range []string{`path\name`, `alias\one`, `cmd\flag`, `cmd\alias`} {
+		if strings.Contains(string(out), raw) {
+			t.Errorf("man page contains the unescaped %q", raw)
+		}
+	}
+}

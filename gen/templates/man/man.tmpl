@@ -185,7 +185,7 @@ Allowed values:
 {{define "manFlagEntries"}}
 {{- range .}}
 {{if not .Hidden}}
-\fB\-\-{{.Name}}\fP{{range .Aliases}}, \fB\-{{if not (isShortAlias .)}}\-{{end}}{{.}}\fR{{end}}
+\fB\-\-{{.Name | roffEscape}}\fP{{range .Aliases}}, \fB\-{{if not (isShortAlias .)}}\-{{end}}{{. | roffEscape}}\fR{{end}}
 .RS 4
 {{- if .Summary}}
 {{.Summary | roffEscape}}
