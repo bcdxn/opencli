@@ -27,7 +27,7 @@ commands:
         default: "english"
         aliases:
           - "l"
-          - "lang"
+          - "locale"
     examples:
       - title: "greet the user"
         content: |

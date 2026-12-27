@@ -42,7 +42,7 @@ func TestHelpWithoutGlobalFlagsHasNoGlobalSection(t *testing.T) {
 // A flag's default and additional aliases are listed beneath its description.
 func TestHelpShowsDefaultAndAdditionalAliases(t *testing.T) {
 	_, out := run(t, "greet", "--help")
-	for _, want := range []string{`(default "english")`, "Also: --lang"} {
+	for _, want := range []string{`(default "english")`, "Also: --locale"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("expected %q in output:\n%s", want, out)
 		}
