@@ -10,24 +10,33 @@ import (
 
 func TestResolveExitCodes(t *testing.T) {
 	t.Run("defaults without exitCodes", func(t *testing.T) {
-		got := resolveExitCodes(nil)
+		_, got, err := resolveExitCodes(&spec.Document{})
+		if err != nil {
+			t.Fatal(err)
+		}
 		if got != (exitCodeValues{OK: 0, Internal: 1, BadUserInput: 2}) {
 			t.Fatalf("unexpected defaults: %+v", got)
 		}
 	})
 	t.Run("spec values override by status", func(t *testing.T) {
-		got := resolveExitCodes([]spec.ExitCode{
+		_, got, err := resolveExitCodes(&spec.Document{Global: &spec.Global{ExitCodes: []spec.ExitCode{
 			{Code: 0, Status: "OK"},
 			{Code: 10, Status: "INTERNAL_CLI_ERROR"},
 			{Code: 64, Status: "BAD_USER_INPUT_ERROR"},
 			{Code: 77, Status: "UNAUTHORIZED_ERROR"},
-		})
+		}}})
+		if err != nil {
+			t.Fatal(err)
+		}
 		if got != (exitCodeValues{OK: 0, Internal: 10, BadUserInput: 64}) {
 			t.Fatalf("unexpected values: %+v", got)
 		}
 	})
 	t.Run("missing status keeps default", func(t *testing.T) {
-		got := resolveExitCodes([]spec.ExitCode{{Code: 64, Status: "BAD_USER_INPUT_ERROR"}})
+		_, got, err := resolveExitCodes(&spec.Document{Global: &spec.Global{ExitCodes: []spec.ExitCode{{Code: 64, Status: "BAD_USER_INPUT_ERROR"}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
 		if got != (exitCodeValues{OK: 0, Internal: 1, BadUserInput: 64}) {
 			t.Fatalf("unexpected values: %+v", got)
 		}
@@ -88,9 +97,21 @@ func TestCLI_ExitCodeCollisionWithDefault(t *testing.T) {
 	}
 	// INTERNAL_CLI_ERROR = 2 collides with the default of the undeclared BAD_USER_INPUT_ERROR.
 	doc.Global.ExitCodes = []spec.ExitCode{{Code: 2, Status: "INTERNAL_CLI_ERROR"}}
+	opts := &genCLIOptions{ModuleVersion: "test", Strict: true}
+	generators := map[string]func(*spec.Document, *genCLIOptions) (map[string][]byte, error){
+		"cobra":  genCLICobra,
+		"urfave": genCLIUrfaveCli,
+		"yargs":  genCLIYargs,
+	}
+	// Call each generator directly: they must reject collisions themselves, not rely on CLI.
+	for name, gen := range generators {
+		if _, err := gen(doc, opts); err == nil || !strings.Contains(err.Error(), "exit code 2 is used by both") {
+			t.Errorf("%s: expected collision error, got %v", name, err)
+		}
+	}
 	for _, fw := range []CLIFramework{CobraFramework, UrfaveCliFramework, YargsFramework} {
-		if _, err := CLI(doc, GenCLIWithFramework(fw)); err == nil || !strings.Contains(err.Error(), "exit code 2 is used by both") {
-			t.Errorf("%s: expected collision error, got %v", fw, err)
+		if _, err := CLI(doc, GenCLIWithFramework(fw)); err == nil {
+			t.Errorf("%s: CLI accepted colliding exit codes", fw)
 		}
 	}
 }

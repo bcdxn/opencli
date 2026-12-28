@@ -130,6 +130,11 @@ type cobraFlagEntry struct {
 var cobraTemplateFiles embed.FS
 
 func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, error) {
+	exitCodes, exitCodeVals, err := resolveExitCodes(doc)
+	if err != nil {
+		return nil, err
+	}
+
 	out := make(map[string][]byte)
 
 	binary := doc.Info.Binary
@@ -148,11 +153,9 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		cmdFiles[0].Description = doc.Info.Description
 	}
 
-	var exitCodes []spec.ExitCode
 	var globalFlags []cobraFlagEntry
 	configJSON, configTOML, configYAML := "", "", ""
 	if doc.Global != nil {
-		exitCodes = doc.Global.ExitCodes
 		configJSON = doc.Global.Config.JSON
 		configTOML = doc.Global.Config.TOML
 		configYAML = doc.Global.Config.YAML
@@ -216,7 +219,7 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		BinaryPascal:     binaryPascal,
 		LeafCommands:     leafCommands,
 		ExitCodes:        exitCodes,
-		ExitCodeVals:     resolveExitCodes(exitCodes),
+		ExitCodeVals:     exitCodeVals,
 		GlobalFlags:      globalFlags,
 		SpecGlobalFlags:  specGlobalFlagEntries(doc, cobraSpecFlagEntry),
 		ConfigJSON:       configJSON,

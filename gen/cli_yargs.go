@@ -139,6 +139,11 @@ type yargsFlagEntry struct {
 var yargsTemplateFiles embed.FS
 
 func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, error) {
+	exitCodes, exitCodeVals, err := resolveExitCodes(doc)
+	if err != nil {
+		return nil, err
+	}
+
 	out := make(map[string][]byte)
 
 	binary := doc.Info.Binary
@@ -241,6 +246,8 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		BinaryPascal:     binaryPascal,
 		LeafCommands:     leafCommands,
 		ChildImports:     rootChildImports,
+		ExitCodes:        exitCodes,
+		ExitCodeVals:     exitCodeVals,
 		GlobalFlags:      globalFlags,
 		SpecGlobalFlags:  specGlobalFlagEntries(doc, yargsSpecFlagEntry),
 		ConfigJSON:       configJSON,
@@ -255,15 +262,6 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 			Summary:  doc.Info.Summary,
 		},
 	}
-	if doc.Global != nil {
-		allCmdsData.ExitCodes = doc.Global.ExitCodes
-		allCmdsData.ExitCodeVals = resolveExitCodes(doc.Global.ExitCodes)
-	}
-
-	if doc.Global == nil {
-		allCmdsData.ExitCodeVals = resolveExitCodes(nil)
-	}
-
 	funcMap := yargsTemplateFuncMap()
 
 	type gencliFile struct {
