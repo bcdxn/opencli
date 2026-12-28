@@ -239,3 +239,16 @@ test("--help after -- does not print help", () => {
   assert.equal(help.code, 0, JSON.stringify(help.out));
   assert.ok(!help.out.includes("unknown argument"), JSON.stringify(help.out));
 });
+
+// `--` only ends the options: for a command without a passthrough argument, the values after it are
+// positional values, so a file name that looks like a flag can still be given.
+test("values after -- bind to positionals when there is no passthrough argument", () => {
+  for (const args of [["pet", "add", "--", "-rex.json"], ["pet", "add", "-n", "Rex", "--", "-rex.json"]]) {
+    const { code, out } = petstore(...args);
+    assert.equal(code, 0, JSON.stringify(out));
+    assert.ok(out.includes("path-to-req-body: -rex.json"), JSON.stringify(out));
+  }
+  const extra = petstore("pet", "add", "--", "a.json", "b.json");
+  assert.equal(extra.code, BAD_USER_INPUT, JSON.stringify(extra.out));
+  assert.ok(extra.out.includes('unknown argument "b.json"'), JSON.stringify(extra.out));
+});

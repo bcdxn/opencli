@@ -60,6 +60,9 @@ func (a Actions) PetstoreList(ctx context.Context, args gencli.PetstoreListArgs)
 
 func (a Actions) PetstorePetAdd(ctx context.Context, args gencli.PetstorePetAddArgs, flags gencli.PetstorePetAddFlags) error {
 	a.invoked(ctx, "petstore pet add")
+	if args.PathToReqBody != "" {
+		fmt.Fprintf(a.IOS.Out(), "path-to-req-body: %s\n", args.PathToReqBody)
+	}
 	return nil
 }
 

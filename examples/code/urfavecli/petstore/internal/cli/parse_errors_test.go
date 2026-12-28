@@ -83,3 +83,21 @@ func TestExtraPositionalValuesAreRejected(t *testing.T) {
 		})
 	}
 }
+
+// `--` only ends the options: for a command without a passthrough argument, the values after it are
+// positional values, so a file name that looks like a flag can still be given.
+func TestValuesAfterDashDashBindToPositionals(t *testing.T) {
+	for _, args := range [][]string{
+		{"pet", "add", "--", "-rex.json"},
+		{"pet", "add", "-n", "Rex", "--", "-rex.json"},
+	} {
+		code, out := runPetstore(t, args...)
+		if code != 0 || !strings.Contains(out, "path-to-req-body: -rex.json") {
+			t.Fatalf("%v: expected the value to bind, got exit %d: %q", args, code, out)
+		}
+	}
+	code, out := runPetstore(t, "pet", "add", "--", "a.json", "b.json")
+	if code != badUserInputExitCode || !strings.Contains(out, `unknown argument "b.json"`) {
+		t.Fatalf("expected the leftover to be rejected, got exit %d: %q", code, out)
+	}
+}

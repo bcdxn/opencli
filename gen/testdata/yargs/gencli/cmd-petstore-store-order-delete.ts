@@ -66,9 +66,19 @@ export function newPetstoreStoreOrderDeleteCmd(
         actions.help(getPetstoreStoreOrderDeleteCmdHelpData());
         process.exit(ExitCode.OK);
       }
-      // argv._ holds the command path followed by values no positional argument took.
-      if (argv._.length > 3) {
-        throw createBadUserInputError(`unknown argument ${JSON.stringify(String(argv._[3]))}`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
+      // argv._ holds the command path followed by values no positional argument took. yargs binds
+      // positionals before it reads the values after `--`, so those are left over too: they are
+      // still positional values (`--` only ends the options), so bind them to the free arguments.
+      {
+        const _rest = argv._.slice(3).map(String);
+        if ((argv as any).id === undefined && _rest.length > 0) {
+          const _v = _rest.shift() as string;
+          if (Number.isNaN(Number(_v))) throw createBadUserInputError(`invalid value for id argument: ${_v}`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
+          (argv as any).id = Number(_v);
+        }
+        if (_rest.length > 0) {
+          throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
+        }
       }
       const cmdArgs: PetstoreStoreOrderDeleteArgs = {
         id: argv.id,

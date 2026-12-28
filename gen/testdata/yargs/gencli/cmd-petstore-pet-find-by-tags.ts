@@ -63,9 +63,14 @@ export function newPetstorePetFindByTagsCmd(
         actions.help(getPetstorePetFindByTagsCmdHelpData());
         process.exit(ExitCode.OK);
       }
-      // argv._ holds the command path followed by values no positional argument took.
-      if (argv._.length > 2) {
-        throw createBadUserInputError(`unknown argument ${JSON.stringify(String(argv._[2]))}`, () => actions.usage(getPetstorePetFindByTagsCmdHelpData()));
+      // argv._ holds the command path followed by values no positional argument took. yargs binds
+      // positionals before it reads the values after `--`, so those are left over too: they are
+      // still positional values (`--` only ends the options), so bind them to the free arguments.
+      {
+        const _rest = argv._.slice(2).map(String);
+        if (_rest.length > 0) {
+          throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstorePetFindByTagsCmdHelpData()));
+        }
       }
       const cmdFlags: PetstorePetFindByTagsFlags = {
         tags: argv.tags as string[],
