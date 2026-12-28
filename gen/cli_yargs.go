@@ -22,6 +22,7 @@ type yargsAllCmdsTmplData struct {
 	RootImport    yargsChildImport   // import stub for the root command (used by run.ts)
 	ChildImports  []yargsChildImport // direct children of root (used by run.ts)
 	ExitCodes     []spec.ExitCode
+	ExitCodeVals  exitCodeValues
 	GlobalFlags   []yargsFlagEntry
 	// SpecGlobalFlags are the global flags that help documents.
 	SpecGlobalFlags []specFlagEntry
@@ -138,6 +139,11 @@ type yargsFlagEntry struct {
 var yargsTemplateFiles embed.FS
 
 func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, error) {
+	exitCodes, exitCodeVals, err := resolveExitCodes(doc)
+	if err != nil {
+		return nil, err
+	}
+
 	out := make(map[string][]byte)
 
 	binary := doc.Info.Binary
@@ -240,6 +246,8 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		BinaryPascal:     binaryPascal,
 		LeafCommands:     leafCommands,
 		ChildImports:     rootChildImports,
+		ExitCodes:        exitCodes,
+		ExitCodeVals:     exitCodeVals,
 		GlobalFlags:      globalFlags,
 		SpecGlobalFlags:  specGlobalFlagEntries(doc, yargsSpecFlagEntry),
 		ConfigJSON:       configJSON,
@@ -254,10 +262,6 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 			Summary:  doc.Info.Summary,
 		},
 	}
-	if doc.Global != nil {
-		allCmdsData.ExitCodes = doc.Global.ExitCodes
-	}
-
 	funcMap := yargsTemplateFuncMap()
 
 	type gencliFile struct {

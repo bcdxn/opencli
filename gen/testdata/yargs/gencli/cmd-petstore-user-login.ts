@@ -47,7 +47,7 @@ export function newPetstoreUserLoginCmd(
         .fail(async (msg: string, err: Error) => {
           if (process.argv.includes("--help") || process.argv.includes("-h")) {
             actions.help(getPetstoreUserLoginCmdHelpData());
-            process.exit(0);
+            process.exit(ExitCode.OK);
           }
 
           if (err instanceof CliError) {
@@ -69,7 +69,7 @@ export function newPetstoreUserLoginCmd(
     handler: async (argv: yargs.ArgumentsCamelCase<petstoreUserLoginArgs>) => {
       if (argv.help) {
         actions.help(getPetstoreUserLoginCmdHelpData());
-        process.exit(0);
+        process.exit(ExitCode.OK);
       }
       {
         const _altErr = checkAltSource(["username"], "username", "string", false, [{ type: "$ENV", property: "PETSTORE_USER" }, { type: "$FILE", property: "$.auth.user" }]);

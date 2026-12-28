@@ -39,7 +39,7 @@ export function newPetstoreUserGetCmd(
         .fail(async (msg: string, err: Error) => {
           if (process.argv.includes("--help") || process.argv.includes("-h")) {
             actions.help(getPetstoreUserGetCmdHelpData());
-            process.exit(0);
+            process.exit(ExitCode.OK);
           }
 
           if (err instanceof CliError) {
@@ -61,7 +61,7 @@ export function newPetstoreUserGetCmd(
     handler: async (argv: yargs.ArgumentsCamelCase<petstoreUserGetArgs>) => {
       if (argv.help) {
         actions.help(getPetstoreUserGetCmdHelpData());
-        process.exit(0);
+        process.exit(ExitCode.OK);
       }
       const cmdFlags: PetstoreUserGetFlags = {
         username: argv.username as string,

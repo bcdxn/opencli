@@ -8,8 +8,13 @@ import path from "node:path";
 
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "index.js");
 
+// Help output is asserted as plain text, so keep a color setting in the caller's environment (e.g.:
+// FORCE_COLOR, which `node --test` and some IDE runners set) from wrapping it in ANSI escape codes.
+const { FORCE_COLOR: _forceColor, ...baseEnv } = process.env;
+const plainEnv = { ...baseEnv, NO_COLOR: "1" };
+
 function petstore(...args) {
-  const result = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
+  const result = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", env: plainEnv });
   return { code: result.status, out: result.stdout, err: result.stderr };
 }
 

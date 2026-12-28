@@ -35,7 +35,7 @@ export function newPetstoreUserCmd(
         .fail(async (msg: string, err: Error) => {
           if (process.argv.includes("--help") || process.argv.includes("-h")) {
             actions.help(getPetstoreUserCmdHelpData());
-            process.exit(0);
+            process.exit(ExitCode.OK);
           }
 
           if (err instanceof CliError) {
@@ -57,7 +57,7 @@ export function newPetstoreUserCmd(
     handler: async (argv: yargs.ArgumentsCamelCase<{}>) => {
       if (argv.help) {
         actions.help(getPetstoreUserCmdHelpData());
-        process.exit(0);
+        process.exit(ExitCode.OK);
       }
       return Promise.reject(
         createBadUserInputError("missing required sub command", () => {

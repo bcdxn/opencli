@@ -27,7 +27,7 @@ export function newPetstoreStoreOrderCmd(
         .fail(async (msg: string, err: Error) => {
           if (process.argv.includes("--help") || process.argv.includes("-h")) {
             actions.help(getPetstoreStoreOrderCmdHelpData());
-            process.exit(0);
+            process.exit(ExitCode.OK);
           }
 
           if (err instanceof CliError) {
@@ -49,7 +49,7 @@ export function newPetstoreStoreOrderCmd(
     handler: async (argv: yargs.ArgumentsCamelCase<{}>) => {
       if (argv.help) {
         actions.help(getPetstoreStoreOrderCmdHelpData());
-        process.exit(0);
+        process.exit(ExitCode.OK);
       }
       return Promise.reject(
         createBadUserInputError("missing required sub command", () => {

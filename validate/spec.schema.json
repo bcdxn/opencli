@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/bcdxn/opencli/refs/tags/spec/v1.0.0-alpha.17/spec.schema.json",
+  "$id": "https://raw.githubusercontent.com/bcdxn/opencli/refs/tags/spec/v1.0.0-alpha.18/spec.schema.json",
   "title": "OpenCLI Specification",
   "description": "This is the root object of an OpenCLI Specification-compliant document.",
   "type": "object",
@@ -8,7 +8,7 @@
     "opencliVersion": {
       "type": "string",
       "description": "This property MUST be the exact version number of the OpenCLI Specification that this OpenCLI Document uses. The opencli field SHOULD be used by tooling to interpret the OpenCLI Document. This field is not related to the CLI `info.version` string.",
-      "enum": ["1.0.0-alpha.17"]
+      "enum": ["1.0.0-alpha.18"]
     },
     "info": {
       "$ref": "#/$defs/InfoObject"
@@ -556,11 +556,11 @@
     },
     "ExitCodeObject": {
       "type": "object",
-      "description": "The exit code returned by the CLI upon termination to report its execution status.",
+      "description": "The exit code returned by the CLI upon termination to report its execution status. Codes must be unique, including the defaults (OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2) for any of those statuses not declared. ",
       "properties": {
         "code": {
           "type": "integer",
-          "description": "The literal code that is returned by the CLI to the operating system and/or parent process indicating status. Non-zero codes indicate an error."
+          "description": "The code the CLI returns to the operating system or parent process. Zero means success; any other code indicates an error. POSIX systems keep only the low 8 bits, so values should be 0-255; this is not enforced."
         },
         "status": {
           "type": "string",

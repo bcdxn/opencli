@@ -42,7 +42,7 @@ export function newPetstoreStoreOrderDeleteCmd(
         .fail(async (msg: string, err: Error) => {
           if (process.argv.includes("--help") || process.argv.includes("-h")) {
             actions.help(getPetstoreStoreOrderDeleteCmdHelpData());
-            process.exit(0);
+            process.exit(ExitCode.OK);
           }
 
           if (err instanceof CliError) {
@@ -64,7 +64,7 @@ export function newPetstoreStoreOrderDeleteCmd(
     handler: async (argv: yargs.ArgumentsCamelCase<petstoreStoreOrderDeleteArgs>) => {
       if (argv.help) {
         actions.help(getPetstoreStoreOrderDeleteCmdHelpData());
-        process.exit(0);
+        process.exit(ExitCode.OK);
       }
       const cmdArgs: PetstoreStoreOrderDeleteArgs = {
         id: argv.id,

@@ -131,7 +131,7 @@ export function {{.FuncName}}(
         .fail(async (msg: string, err: Error) => {
           if (process.argv.includes("--help") || process.argv.includes("-h")) {
             actions.help({{.SpecFuncName}}());
-            process.exit(0);
+            process.exit(ExitCode.OK);
           }
 
           if (err instanceof CliError) {
@@ -153,7 +153,7 @@ export function {{.FuncName}}(
     handler: async (argv: yargs.ArgumentsCamelCase<{{if not .IsGroup}}{{.CommandArgName}}{{else}}{}{{end}}>) => {
       if (argv.help) {
         actions.help({{.SpecFuncName}}());
-        process.exit(0);
+        process.exit(ExitCode.OK);
       }
 {{- if .IsGroup}}
       return Promise.reject(
