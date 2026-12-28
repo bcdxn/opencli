@@ -8,7 +8,7 @@ import { newPetstoreUserCmd } from "./cmd-petstore-user";
 import { loadConfig, setCliArgv } from "./config";
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
-import { CliError, describeYargsFailure, ExitCode, resetInvalidNumbers } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, resetInvalidNumbers } from "./errors";
 import { defaultHelpFn, defaultUsageFn } from "./help";
 
 export async function run(
@@ -43,7 +43,7 @@ export async function run(
       type: "boolean",
     })
     .fail(async (msg: string, err: Error) => {
-      if (process.argv.includes("--help") || process.argv.includes("-h")) {
+      if (helpRequested(process.argv)) {
         defaultHelpFn(getRootCmdHelpData());
         process.exit(ExitCode.OK);
       }

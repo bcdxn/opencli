@@ -40,6 +40,14 @@ export class ValidationError extends Error {
   }
 }
 
+// helpRequested reports whether --help or -h was given as a flag. Anything after `--` is data for the
+// command (a passthrough argument), so `-- --help` does not ask for help.
+export function helpRequested(argv: string[]): boolean {
+  const dash = argv.indexOf("--");
+  const flags = dash < 0 ? argv : argv.slice(0, dash);
+  return flags.includes("--help") || flags.includes("-h");
+}
+
 // describeYargsFailure words yargs' own messages like the other generated CLIs: an unrecognized
 // subcommand is reported as `unknown command "<token>"`.
 export function describeYargsFailure(msg: string): string {

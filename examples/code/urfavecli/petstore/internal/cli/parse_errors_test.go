@@ -66,6 +66,7 @@ func TestMissingSubcommandIsRequired(t *testing.T) {
 // action never runs. A command that does take positional arguments validates them as arguments.
 func TestExtraPositionalValuesAreRejected(t *testing.T) {
 	for _, args := range [][]string{
+		{"list", "extra", "--", "--help"},                     // --help after -- is data, not a help request
 		{"list", "foo"},                                       // values without -- are not passthrough
 		{"store", "inventory", "extra"},                       // takes no arguments
 		{"pet", "get", "--id", "7", "extra"},                  // takes no arguments

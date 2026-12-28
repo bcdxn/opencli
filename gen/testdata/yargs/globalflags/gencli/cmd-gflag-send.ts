@@ -16,7 +16,7 @@ import {
 } from "./config";
 
 import { CommandPrintData } from "./types";
-import { CliError, describeYargsFailure, ExitCode, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors";
 // Local argv shape for this command's builder.
 interface gflagSendArgs {
   "recipient"?: string;
@@ -54,7 +54,7 @@ export function newGflagSendCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested(process.argv)) {
             actions.help(getGflagSendCmdHelpData());
             process.exit(ExitCode.OK);
           }

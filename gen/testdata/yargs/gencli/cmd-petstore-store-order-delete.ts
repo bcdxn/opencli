@@ -7,7 +7,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
-import { CliError, describeYargsFailure, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreStoreOrderDeleteArgs {
   "id": number;
@@ -40,7 +40,7 @@ export function newPetstoreStoreOrderDeleteCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested(process.argv)) {
             actions.help(getPetstoreStoreOrderDeleteCmdHelpData());
             process.exit(ExitCode.OK);
           }

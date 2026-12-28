@@ -14,7 +14,7 @@ import {
 } from "./config";
 
 import { CommandPrintData } from "./types";
-import { CliError, describeYargsFailure, ExitCode, createBadUserInputError, takeInvalidNumber } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError, takeInvalidNumber } from "./errors";
 // Local argv shape for this command's builder.
 interface gflagPingArgs {
   "debug"?: boolean;
@@ -41,7 +41,7 @@ export function newGflagPingCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested(process.argv)) {
             actions.help(getGflagPingCmdHelpData());
             process.exit(ExitCode.OK);
           }

@@ -12,7 +12,7 @@ import {
 } from "./config";
 
 import { CommandPrintData } from "./types";
-import { CliError, describeYargsFailure, ExitCode, createBadUserInputError, takeInvalidNumber } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError, takeInvalidNumber } from "./errors";
 export function newGflagCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}> {
@@ -33,7 +33,7 @@ export function newGflagCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested(process.argv)) {
             actions.help(getGflagCmdHelpData());
             process.exit(ExitCode.OK);
           }

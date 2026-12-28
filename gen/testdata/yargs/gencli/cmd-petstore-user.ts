@@ -9,7 +9,7 @@ import { newPetstoreUserUpdateCmd } from "./cmd-petstore-user-update";
 import { newPetstoreUserDeleteCmd } from "./cmd-petstore-user-delete";
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
-import { CliError, describeYargsFailure, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 export function newPetstoreUserCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}> {
@@ -33,7 +33,7 @@ export function newPetstoreUserCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested(process.argv)) {
             actions.help(getPetstoreUserCmdHelpData());
             process.exit(ExitCode.OK);
           }

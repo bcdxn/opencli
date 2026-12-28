@@ -4,7 +4,7 @@ import { newPetstoreStoreInventoryCmd } from "./cmd-petstore-store-inventory";
 import { newPetstoreStoreOrderCmd } from "./cmd-petstore-store-order";
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
-import { CliError, describeYargsFailure, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 export function newPetstoreStoreCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}> {
@@ -23,7 +23,7 @@ export function newPetstoreStoreCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested(process.argv)) {
             actions.help(getPetstoreStoreCmdHelpData());
             process.exit(ExitCode.OK);
           }

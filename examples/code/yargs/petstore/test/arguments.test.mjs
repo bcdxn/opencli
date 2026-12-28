@@ -228,3 +228,14 @@ test("extra positional values are rejected", () => {
     assert.ok(!out.includes("invoked"), `the action must not run: ${JSON.stringify(out)}`);
   }
 });
+
+// `--help` after `--` is data for the passthrough argument, not a request for help, so it must not hide
+// an unknown argument; as a flag it still wins.
+test("--help after -- does not print help", () => {
+  const bad = petstore("list", "extra", "--", "--help");
+  assert.equal(bad.code, BAD_USER_INPUT, JSON.stringify(bad.out));
+  assert.ok(bad.out.includes('unknown argument "extra"'), JSON.stringify(bad.out));
+  const help = petstore("list", "extra", "--help");
+  assert.equal(help.code, 0, JSON.stringify(help.out));
+  assert.ok(!help.out.includes("unknown argument"), JSON.stringify(help.out));
+});

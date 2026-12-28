@@ -11,7 +11,7 @@ import { newPetstorePetTagCmd } from "./cmd-petstore-pet-tag";
 import { newPetstorePetUploadImageCmd } from "./cmd-petstore-pet-upload-image";
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
-import { CliError, describeYargsFailure, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 export function newPetstorePetCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}> {
@@ -37,7 +37,7 @@ export function newPetstorePetCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested(process.argv)) {
             actions.help(getPetstorePetCmdHelpData());
             process.exit(ExitCode.OK);
           }

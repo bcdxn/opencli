@@ -10,7 +10,7 @@ import { loadConfig, setCliArgv } from "./config";
 {{- end}}
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
-import { CliError, describeYargsFailure, ExitCode{{if usesNumberCoerce .GlobalFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, resetInvalidNumbers{{end}} } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested{{if usesNumberCoerce .GlobalFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, resetInvalidNumbers{{end}} } from "./errors";
 import { defaultHelpFn, defaultUsageFn } from "./help";
 
 export async function run(
@@ -73,7 +73,7 @@ export async function run(
       type: "boolean",
     })
     .fail(async (msg: string, err: Error) => {
-      if (process.argv.includes("--help") || process.argv.includes("-h")) {
+      if (helpRequested(process.argv)) {
         defaultHelpFn(getRootCmdHelpData());
         process.exit(ExitCode.OK);
       }
