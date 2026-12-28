@@ -42,7 +42,7 @@ export function newPetstoreUserCreateWithListCmd(
         .fail(async (msg: string, err: Error) => {
           if (process.argv.includes("--help") || process.argv.includes("-h")) {
             actions.help(getPetstoreUserCreateWithListCmdHelpData());
-            process.exit(0);
+            process.exit(ExitCode.OK);
           }
 
           if (err instanceof CliError) {
@@ -64,7 +64,7 @@ export function newPetstoreUserCreateWithListCmd(
     handler: async (argv: yargs.ArgumentsCamelCase<petstoreUserCreateWithListArgs>) => {
       if (argv.help) {
         actions.help(getPetstoreUserCreateWithListCmdHelpData());
-        process.exit(0);
+        process.exit(ExitCode.OK);
       }
       const cmdArgs: PetstoreUserCreateWithListArgs = {
         pathToUsersBody: argv.pathToUsersBody,

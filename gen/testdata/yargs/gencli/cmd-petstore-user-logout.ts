@@ -33,7 +33,7 @@ export function newPetstoreUserLogoutCmd(
         .fail(async (msg: string, err: Error) => {
           if (process.argv.includes("--help") || process.argv.includes("-h")) {
             actions.help(getPetstoreUserLogoutCmdHelpData());
-            process.exit(0);
+            process.exit(ExitCode.OK);
           }
 
           if (err instanceof CliError) {
@@ -55,7 +55,7 @@ export function newPetstoreUserLogoutCmd(
     handler: async (argv: yargs.ArgumentsCamelCase<petstoreUserLogoutArgs>) => {
       if (argv.help) {
         actions.help(getPetstoreUserLogoutCmdHelpData());
-        process.exit(0);
+        process.exit(ExitCode.OK);
       }
       setGlobalFlags({
         verbose: argv.verbose as number,

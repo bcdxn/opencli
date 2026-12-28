@@ -63,7 +63,7 @@ export function newPetstorePetAddCmd(
         .fail(async (msg: string, err: Error) => {
           if (process.argv.includes("--help") || process.argv.includes("-h")) {
             actions.help(getPetstorePetAddCmdHelpData());
-            process.exit(0);
+            process.exit(ExitCode.OK);
           }
 
           if (err instanceof CliError) {
@@ -85,7 +85,7 @@ export function newPetstorePetAddCmd(
     handler: async (argv: yargs.ArgumentsCamelCase<petstorePetAddArgs>) => {
       if (argv.help) {
         actions.help(getPetstorePetAddCmdHelpData());
-        process.exit(0);
+        process.exit(ExitCode.OK);
       }
       const cmdArgs: PetstorePetAddArgs = {
         pathToReqBody: argv.pathToReqBody,

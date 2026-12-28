@@ -22,6 +22,7 @@ type yargsAllCmdsTmplData struct {
 	RootImport    yargsChildImport   // import stub for the root command (used by run.ts)
 	ChildImports  []yargsChildImport // direct children of root (used by run.ts)
 	ExitCodes     []spec.ExitCode
+	ExitCodeVals  exitCodeValues
 	GlobalFlags   []yargsFlagEntry
 	// SpecGlobalFlags are the global flags that help documents.
 	SpecGlobalFlags []specFlagEntry
@@ -256,6 +257,11 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 	}
 	if doc.Global != nil {
 		allCmdsData.ExitCodes = doc.Global.ExitCodes
+		allCmdsData.ExitCodeVals = resolveExitCodes(doc.Global.ExitCodes)
+	}
+
+	if doc.Global == nil {
+		allCmdsData.ExitCodeVals = resolveExitCodes(nil)
 	}
 
 	funcMap := yargsTemplateFuncMap()

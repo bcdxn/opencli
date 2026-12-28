@@ -41,7 +41,7 @@ export function newPetstorePetFindByStatusCmd(
         .fail(async (msg: string, err: Error) => {
           if (process.argv.includes("--help") || process.argv.includes("-h")) {
             actions.help(getPetstorePetFindByStatusCmdHelpData());
-            process.exit(0);
+            process.exit(ExitCode.OK);
           }
 
           if (err instanceof CliError) {
@@ -63,7 +63,7 @@ export function newPetstorePetFindByStatusCmd(
     handler: async (argv: yargs.ArgumentsCamelCase<petstorePetFindByStatusArgs>) => {
       if (argv.help) {
         actions.help(getPetstorePetFindByStatusCmdHelpData());
-        process.exit(0);
+        process.exit(ExitCode.OK);
       }
       const cmdFlags: PetstorePetFindByStatusFlags = {
         status: argv.status as PetstorePetFindByStatusStatus,

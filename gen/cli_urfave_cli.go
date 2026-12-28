@@ -20,6 +20,7 @@ type urfaveCliAllCommandsTmplData struct {
 	BinaryPascal  string
 	LeafCommands  []cliCmdEntry
 	ExitCodes     []spec.ExitCode
+	ExitCodeVals  exitCodeValues
 	GlobalFlags   []urfaveCliFlagEntry
 	// SpecGlobalFlags are the global flags that help documents.
 	SpecGlobalFlags []specFlagEntry
@@ -205,6 +206,7 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 		BinaryPascal:       binaryPascal,
 		LeafCommands:       leafCommands,
 		ExitCodes:          exitCodes,
+		ExitCodeVals:       resolveExitCodes(exitCodes),
 		GlobalFlags:        globalFlags,
 		SpecGlobalFlags:    specGlobalFlagEntries(doc, urfaveSpecFlagEntry),
 		ConfigJSON:         configJSON,

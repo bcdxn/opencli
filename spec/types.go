@@ -188,3 +188,38 @@ var (
 func (c CommandKind) String() string {
 	return string(c)
 }
+
+// ResolvedExitCodes are the exit codes generated code raises: success, an internal CLI error and bad
+// user input.
+type ResolvedExitCodes struct {
+	OK           int
+	Internal     int
+	BadUserInput int
+}
+
+// ResolveExitCodes maps the statuses generated code can raise (OK, INTERNAL_CLI_ERROR and
+// BAD_USER_INPUT_ERROR) to their codes in the spec. A status the spec does not declare keeps its
+// default of 0, 1 or 2 respectively. It returns an error when two of the three end up with the same
+// code, which includes a declared code that collides with the default of an undeclared status.
+func ResolveExitCodes(codes []ExitCode) (ResolvedExitCodes, error) {
+	v := ResolvedExitCodes{OK: 0, Internal: 1, BadUserInput: 2}
+	for _, c := range codes {
+		switch c.Status {
+		case "OK":
+			v.OK = c.Code
+		case "INTERNAL_CLI_ERROR":
+			v.Internal = c.Code
+		case "BAD_USER_INPUT_ERROR":
+			v.BadUserInput = c.Code
+		}
+	}
+	switch {
+	case v.OK == v.Internal:
+		return v, fmt.Errorf("exit codes for OK and INTERNAL_CLI_ERROR are both %d; declare distinct codes (statuses missing from global.exitCodes default to OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2)", v.OK)
+	case v.OK == v.BadUserInput:
+		return v, fmt.Errorf("exit codes for OK and BAD_USER_INPUT_ERROR are both %d; declare distinct codes (statuses missing from global.exitCodes default to OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2)", v.OK)
+	case v.Internal == v.BadUserInput:
+		return v, fmt.Errorf("exit codes for INTERNAL_CLI_ERROR and BAD_USER_INPUT_ERROR are both %d; declare distinct codes (statuses missing from global.exitCodes default to OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2)", v.Internal)
+	}
+	return v, nil
+}

@@ -69,7 +69,7 @@ export function newPetstoreUserCreateCmd(
         .fail(async (msg: string, err: Error) => {
           if (process.argv.includes("--help") || process.argv.includes("-h")) {
             actions.help(getPetstoreUserCreateCmdHelpData());
-            process.exit(0);
+            process.exit(ExitCode.OK);
           }
 
           if (err instanceof CliError) {
@@ -91,7 +91,7 @@ export function newPetstoreUserCreateCmd(
     handler: async (argv: yargs.ArgumentsCamelCase<petstoreUserCreateArgs>) => {
       if (argv.help) {
         actions.help(getPetstoreUserCreateCmdHelpData());
-        process.exit(0);
+        process.exit(ExitCode.OK);
       }
       // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
       // number instead and it is raised here as a user input error, before the action runs.

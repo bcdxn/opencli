@@ -20,6 +20,7 @@ type cliAllCommandsTmplData struct {
 	BinaryPascal  string
 	LeafCommands  []cliCmdEntry
 	ExitCodes     []spec.ExitCode
+	ExitCodeVals  exitCodeValues
 	GlobalFlags   []cobraFlagEntry
 	// SpecGlobalFlags are the global flags that help documents.
 	SpecGlobalFlags []specFlagEntry
@@ -215,6 +216,7 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		BinaryPascal:     binaryPascal,
 		LeafCommands:     leafCommands,
 		ExitCodes:        exitCodes,
+		ExitCodeVals:     resolveExitCodes(exitCodes),
 		GlobalFlags:      globalFlags,
 		SpecGlobalFlags:  specGlobalFlagEntries(doc, cobraSpecFlagEntry),
 		ConfigJSON:       configJSON,

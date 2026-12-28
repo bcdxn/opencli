@@ -57,7 +57,7 @@ export async function run(
     .fail(async (msg: string, err: Error) => {
       if (process.argv.includes("--help") || process.argv.includes("-h")) {
         defaultHelpFn(getRootCmdHelpData());
-        process.exit(0);
+        process.exit(ExitCode.OK);
       }
 
       if (err instanceof CliError) {

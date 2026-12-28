@@ -90,6 +90,12 @@ func CLI(doc *spec.Document, options ...GenCLIOption) (map[string][]byte, error)
 		return nil, fmt.Errorf("invalid CLI framework: %s", opts.Framework)
 	}
 
+	if doc.Global != nil {
+		if _, err := spec.ResolveExitCodes(doc.Global.ExitCodes); err != nil {
+			return nil, err
+		}
+	}
+
 	switch opts.Framework {
 	case CobraFramework:
 		return genCLICobra(doc, opts)

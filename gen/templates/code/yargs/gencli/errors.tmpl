@@ -2,9 +2,9 @@
 import { HelpFn } from "./help";
 
 export const ExitCode = {
-  OK: 0,
-  InternalErr: 1,
-  BadUserInputErr: 2,
+  OK: {{.ExitCodeVals.OK}},
+  InternalErr: {{.ExitCodeVals.Internal}},
+  BadUserInputErr: {{.ExitCodeVals.BadUserInput}},
 } as const;
 
 export type ExitCode = (typeof ExitCode)[keyof typeof ExitCode];

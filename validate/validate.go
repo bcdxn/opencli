@@ -229,6 +229,12 @@ func runLogicalValidations(doc *spec.Document) error {
 		}
 	}
 
+	if doc.Global != nil {
+		if err := validateExitCodes(doc.Global.ExitCodes); err != nil {
+			return err
+		}
+	}
+
 	// Validate global flags and record the names/aliases they reserve for every command
 	globalFlagNames := make(map[string]string)
 	if doc.Global != nil {
@@ -511,5 +517,34 @@ func validateFlagList(flags []spec.FlagItem, location func(i int) string, global
 		}
 	}
 
+	return nil
+}
+
+// validateExitCodes checks that no status and no code is declared twice in global.exitCodes. Generated
+// code resolves exit codes by status, and a shared code would make two outcomes indistinguishable to
+// the caller.
+func validateExitCodes(codes []spec.ExitCode) error {
+	statuses := make(map[string]int)
+	byCode := make(map[int]int)
+	for i, c := range codes {
+		path := fmt.Sprintf("global.exitCodes[%d]", i)
+		if prev, exists := statuses[c.Status]; exists {
+			return &ValidationError{
+				Message: fmt.Sprintf("duplicate exit code status '%s' (also defined at index %d)", c.Status, prev),
+				Path:    path,
+			}
+		}
+		if prev, exists := byCode[c.Code]; exists {
+			return &ValidationError{
+				Message: fmt.Sprintf("duplicate exit code %d for status '%s' (already used by '%s' at index %d)", c.Code, c.Status, codes[prev].Status, prev),
+				Path:    path,
+			}
+		}
+		statuses[c.Status] = i
+		byCode[c.Code] = i
+	}
+	if _, err := spec.ResolveExitCodes(codes); err != nil {
+		return &ValidationError{Message: err.Error(), Path: "global.exitCodes"}
+	}
 	return nil
 }

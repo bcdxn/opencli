@@ -282,3 +282,13 @@ func specGlobalFlagEntries(doc *spec.Document, newEntry func(spec.FlagItem) spec
 	}
 	return entries
 }
+
+// exitCodeValues are the exit codes generated code uses, resolved from the spec's global.exitCodes.
+type exitCodeValues = spec.ResolvedExitCodes
+
+// resolveExitCodes resolves the exit codes for template data. Collisions are rejected up front by
+// CLI, so the error is ignored here.
+func resolveExitCodes(codes []spec.ExitCode) exitCodeValues {
+	v, _ := spec.ResolveExitCodes(codes)
+	return v
+}

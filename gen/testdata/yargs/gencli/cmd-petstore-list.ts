@@ -37,7 +37,7 @@ export function newPetstoreListCmd(
         .fail(async (msg: string, err: Error) => {
           if (process.argv.includes("--help") || process.argv.includes("-h")) {
             actions.help(getPetstoreListCmdHelpData());
-            process.exit(0);
+            process.exit(ExitCode.OK);
           }
 
           if (err instanceof CliError) {
@@ -59,7 +59,7 @@ export function newPetstoreListCmd(
     handler: async (argv: yargs.ArgumentsCamelCase<petstoreListArgs>) => {
       if (argv.help) {
         actions.help(getPetstoreListCmdHelpData());
-        process.exit(0);
+        process.exit(ExitCode.OK);
       }
       const cmdArgs: PetstoreListArgs = {
         httpArguments: argv["--"] ?? [],
