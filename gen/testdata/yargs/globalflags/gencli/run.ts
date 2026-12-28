@@ -76,6 +76,10 @@ export async function run(
       process.exit(ExitCode.InternalErr);
     })
     .parseAsync();
+
+  // Reaching this line means the command ran to completion (failures exit from fail() above), so
+  // report the spec's success code which defaults to 0.
+  process.exitCode = ExitCode.OK;
 }
 
 function getRootCmdHelpData(): CommandPrintData {

@@ -1,12 +1,15 @@
 package gen
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/bcdxn/opencli/codec"
 	"github.com/bcdxn/opencli/spec"
 )
+
+var processExitRe = regexp.MustCompile(`process\.exit\(([^)]*)\)`)
 
 func TestResolveExitCodes(t *testing.T) {
 	t.Run("defaults without exitCodes", func(t *testing.T) {
@@ -64,8 +67,18 @@ func TestCLI_CustomExitCodes(t *testing.T) {
 				if strings.HasSuffix(path, "errors.gen.go") || strings.HasSuffix(path, "errors.ts") {
 					errs = string(c)
 				}
-				if fw == YargsFramework && strings.Contains(string(c), "process.exit(0)") {
-					t.Errorf("%s still hard-codes process.exit(0)", path)
+				if fw != YargsFramework {
+					continue
+				}
+				// Every exit must come from the spec's codes, never a literal.
+				for _, m := range processExitRe.FindAllStringSubmatch(string(c), -1) {
+					if arg := m[1]; !strings.HasPrefix(arg, "ExitCode.") && arg != "err.code" {
+						t.Errorf("%s: process.exit(%s) does not use a spec exit code", path, arg)
+					}
+				}
+				// A successful run falls off the end of run(), so it must set the success code itself.
+				if strings.HasSuffix(path, "gencli/run.ts") && !strings.Contains(string(c), "process.exitCode = ExitCode.OK;") {
+					t.Errorf("%s never applies the OK exit code on success", path)
 				}
 			}
 			for _, s := range snippets {
