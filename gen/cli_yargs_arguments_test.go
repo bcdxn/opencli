@@ -87,6 +87,19 @@ commands:
         required: true
 `
 
+// Values bound after `--` go through one converter per argument, scalar or variadic, that checks the
+// type (a number is not NaN, a boolean is `true` or `false`) and the choices.
+func TestCLI_YargsRebindsValuesAfterDashWithOneConverter(t *testing.T) {
+	files := generateFramework2(t, yargsArgKindsSpec)
+	sum := files["gencli/cmd-test-sum.ts"] // variadic number argument
+	requireContains(t, "sum", sum,
+		"const _conv_nums = (v: string): any =>",
+		"Number.isNaN(n)",
+		"_rest.splice(0).map(_conv_nums)",
+	)
+	requireNotContains(t, "sum", sum, "Number(v)))")
+}
+
 func TestCLI_YargsArgumentKinds(t *testing.T) {
 	files := generateFramework2(t, yargsArgKindsSpec)
 

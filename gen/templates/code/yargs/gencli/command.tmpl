@@ -173,24 +173,36 @@ export function {{.FuncName}}(
       {
         const _rest = argv._.slice({{.CommandDepth}}).map(String);
 {{- range .YargsArgs}}
-{{- if .IsPassthrough}}
-{{- else if .IsVariadic}}
+{{- if not .IsPassthrough}}
+        // One converter for this argument's values after `--`, scalar or variadic: it checks the type
+        // and the choices and reports a bad value as bad user input.
+        const _conv_{{.FieldName}} = (v: string): any => {
+{{- if eq .TSType "number"}}
+          const n = Number(v);
+          if (v.trim() === "" || Number.isNaN(n)) throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v}`, () => actions.usage({{$.SpecFuncName}}()));
+{{- if .Choices}}
+          if (![{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{tsString $c.Value}}{{end}}].some((c) => Number(c) === n)) throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v}`, () => actions.usage({{$.SpecFuncName}}()));
+{{- end}}
+          return n;
+{{- else if eq .TSType "boolean"}}
+          if (v !== "true" && v !== "false") throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v}`, () => actions.usage({{$.SpecFuncName}}()));
+          return v === "true";
+{{- else}}
+{{- if .Choices}}
+          if (![{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{tsString $c.Value}}{{end}}].includes(v)) throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v}`, () => actions.usage({{$.SpecFuncName}}()));
+{{- end}}
+          return v;
+{{- end}}
+        };
+{{- if .IsVariadic}}
         if (_rest.length > 0) {
-          (argv as any).{{.FieldName}} = [...((argv as any).{{.FieldName}} ?? []), ...(_rest.splice(0).map((v) => {{if eq .TSType "number"}}Number(v){{else}}v{{end}}))];
+          (argv as any).{{.FieldName}} = [...((argv as any).{{.FieldName}} ?? []), ..._rest.splice(0).map(_conv_{{.FieldName}})];
         }
 {{- else}}
         if ((argv as any).{{.FieldName}} === undefined && _rest.length > 0) {
-          const _v = _rest.shift() as string;
-{{- if eq .TSType "number"}}
-          if (Number.isNaN(Number(_v))) throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${_v}`, () => actions.usage({{$.SpecFuncName}}()));
-          (argv as any).{{.FieldName}} = Number(_v);
-{{- else}}
-{{- if .Choices}}
-          if (![{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{tsString $c.Value}}{{end}}].includes(_v)) throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${_v}`, () => actions.usage({{$.SpecFuncName}}()));
-{{- end}}
-          (argv as any).{{.FieldName}} = _v;
-{{- end}}
+          (argv as any).{{.FieldName}} = _conv_{{.FieldName}}(_rest.shift() as string);
         }
+{{- end}}
 {{- end}}
 {{- end}}
 {{- if not .HasVariadicPositional}}

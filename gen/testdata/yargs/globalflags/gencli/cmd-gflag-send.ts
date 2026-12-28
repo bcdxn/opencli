@@ -88,9 +88,13 @@ export function newGflagSendCmd(
       // still positional values (`--` only ends the options), so bind them to the free arguments.
       {
         const _rest = argv._.slice(1).map(String);
+        // One converter for this argument's values after `--`, scalar or variadic: it checks the type
+        // and the choices and reports a bad value as bad user input.
+        const _conv_recipient = (v: string): any => {
+          return v;
+        };
         if ((argv as any).recipient === undefined && _rest.length > 0) {
-          const _v = _rest.shift() as string;
-          (argv as any).recipient = _v;
+          (argv as any).recipient = _conv_recipient(_rest.shift() as string);
         }
         if (_rest.length > 0) {
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getGflagSendCmdHelpData()));

@@ -83,12 +83,21 @@ export function newPetstorePetTagCmd(
       // still positional values (`--` only ends the options), so bind them to the free arguments.
       {
         const _rest = argv._.slice(2).map(String);
+        // One converter for this argument's values after `--`, scalar or variadic: it checks the type
+        // and the choices and reports a bad value as bad user input.
+        const _conv_id = (v: string): any => {
+          return v;
+        };
         if ((argv as any).id === undefined && _rest.length > 0) {
-          const _v = _rest.shift() as string;
-          (argv as any).id = _v;
+          (argv as any).id = _conv_id(_rest.shift() as string);
         }
+        // One converter for this argument's values after `--`, scalar or variadic: it checks the type
+        // and the choices and reports a bad value as bad user input.
+        const _conv_tags = (v: string): any => {
+          return v;
+        };
         if (_rest.length > 0) {
-          (argv as any).tags = [...((argv as any).tags ?? []), ...(_rest.splice(0).map((v) => v))];
+          (argv as any).tags = [...((argv as any).tags ?? []), ..._rest.splice(0).map(_conv_tags)];
         }
       }
       if ((argv as any).id === undefined) {

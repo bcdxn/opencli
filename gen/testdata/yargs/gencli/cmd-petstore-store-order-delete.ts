@@ -74,10 +74,15 @@ export function newPetstoreStoreOrderDeleteCmd(
       // still positional values (`--` only ends the options), so bind them to the free arguments.
       {
         const _rest = argv._.slice(3).map(String);
+        // One converter for this argument's values after `--`, scalar or variadic: it checks the type
+        // and the choices and reports a bad value as bad user input.
+        const _conv_id = (v: string): any => {
+          const n = Number(v);
+          if (v.trim() === "" || Number.isNaN(n)) throw createBadUserInputError(`invalid value for id argument: ${v}`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
+          return n;
+        };
         if ((argv as any).id === undefined && _rest.length > 0) {
-          const _v = _rest.shift() as string;
-          if (Number.isNaN(Number(_v))) throw createBadUserInputError(`invalid value for id argument: ${_v}`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
-          (argv as any).id = Number(_v);
+          (argv as any).id = _conv_id(_rest.shift() as string);
         }
         if (_rest.length > 0) {
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
