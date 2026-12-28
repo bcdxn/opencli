@@ -45,6 +45,14 @@ func splitAtDash(args []string) (positional, passthrough []string) {
 	return positional, passthrough
 }
 
+// positionalArgs returns the positional values of a command that has no passthrough argument: the
+// `--` terminator is not a value, and the values after it are positional ones (`--` only ends the
+// options), so they are kept, in order, after the ones before it.
+func positionalArgs(args []string) []string {
+	positional, rest := splitAtDash(args)
+	return append(append([]string{}, positional...), rest...)
+}
+
 // actionStarted is set by a leaf command as it begins to run, so that an error returned before that
 // point (an unknown command or flag, a value the flag cannot hold) is known to come from parsing the
 // command line, which is bad user input, and not from the action.

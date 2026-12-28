@@ -20,7 +20,7 @@ func NewCmdPetstoreUserDelete(a ActionsInterface) *cli.Command {
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
 			// Values beyond the declared positional arguments are not understood by the command.
-			positional := c.Args().Slice()
+			positional := positionalArgs(c.Args().Slice())
 			if len(positional) > 0 {
 				return BadUserInput("unknown argument "+strconv.Quote(positional[0]), func() error {
 					return a.UsageFunc(getSpecPetstoreUserDeleteCmd())

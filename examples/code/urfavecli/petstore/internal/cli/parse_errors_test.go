@@ -102,3 +102,21 @@ func TestValuesAfterDashDashBindToPositionals(t *testing.T) {
 		t.Fatalf("expected the leftover to be rejected, got exit %d: %q", code, out)
 	}
 }
+
+// urfave/cli stops parsing at a negative number such as `-1` and leaves the `--` terminator in the
+// command's arguments; the terminator is not a value, so it is neither counted nor bound.
+func TestTerminatorAfterNegativeValueIsNotAnArgument(t *testing.T) {
+	for _, args := range [][]string{
+		{"store", "order", "delete", "-1", "--"},
+		{"store", "order", "delete", "--", "-1"},
+	} {
+		if code, out := runPetstore(t, args...); code != 0 || !strings.Contains(out, "invoked") {
+			t.Fatalf("%v: expected the command to run, got exit %d: %q", args, code, out)
+		}
+	}
+	// values after the terminator are still positional values, so a second one is rejected
+	code, out := runPetstore(t, "store", "order", "delete", "-1", "--", "7")
+	if code != badUserInputExitCode || !strings.Contains(out, `unknown argument "7"`) {
+		t.Fatalf("expected unknown argument \"7\", got exit %d: %q", code, out)
+	}
+}

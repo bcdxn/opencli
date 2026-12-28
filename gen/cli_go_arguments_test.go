@@ -139,7 +139,7 @@ func TestCLI_UrfaveArgumentKinds(t *testing.T) {
 		"Id string",
 	)
 	requireContains(t, "paint", files["gencli/cmd_test_paint.gen.go"],
-		"positional := c.Args().Slice()",
+		"positional := positionalArgs(c.Args().Slice())",
 		"cmdArgs.Colors = append(cmdArgs.Colors, item)",
 		"item := TestPaintColors(v)",
 	)
@@ -154,7 +154,7 @@ func TestCLI_UrfaveArgumentKinds(t *testing.T) {
 
 	// urfave/cli drops `--` from a command's arguments (but keeps it after a negative number), so Run
 	// records where it was, with -1 meaning no terminator, and the split removes a retained one
-	requireContains(t, "run", files["gencli/run.gen.go"],
+	requireContains(t, "run", string(files["gencli/run.gen.go"]),
 		"var argsAfterDash = -1",
 		`positional[len(positional)-1] == "--"`,
 		"func countAfterDash(args []string) int",
@@ -166,8 +166,10 @@ func TestCLI_UrfaveArgumentKinds(t *testing.T) {
 	)
 }
 
-// The dash-tracking helper is only emitted when some command has a passthrough argument.
-func TestCLI_UrfaveNoPassthroughNoDashTracking(t *testing.T) {
+// The dash-tracking helpers are emitted even when no command has a passthrough argument: urfave/cli
+// can leave the `--` terminator in a command's arguments (after a negative number such as `-1`), and
+// every command needs the recorded boundary to tell the terminator from a value.
+func TestCLI_UrfaveAlwaysTracksDash(t *testing.T) {
 	doc := cobraAliasesDoc(t, `
 commands:
   test {command} <arguments> [flags]:
@@ -182,13 +184,12 @@ commands:
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	for path, content := range files {
-		for _, banned := range []string{"argsAfterDash", "splitAtDash", "countAfterDash"} {
-			if strings.Contains(string(content), banned) {
-				t.Errorf("%s must not contain %q when no command has a passthrough argument", path, banned)
-			}
-		}
-	}
+	requireContains(t, "run", string(files["gencli/run.gen.go"]),
+		"func splitAtDash(args []string)",
+		"func positionalArgs(args []string) []string",
+		"argsAfterDash = countAfterDash(args)",
+	)
+	requireContains(t, "run cmd", string(files["gencli/cmd_test_run.gen.go"]), "positional := positionalArgs(c.Args().Slice())")
 }
 
 // Generated Go CLIs enforce the same thing yargs does: a required positional argument must be given (a
