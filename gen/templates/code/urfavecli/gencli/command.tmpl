@@ -52,12 +52,12 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- if .UrfaveArgs}}
 {{- if .HasPassthroughArg}}
 			// Arguments after the `--` terminator are passthrough arguments; the rest are positional.
-			positional, passthrough := splitAtDash(c.Args().Slice())
+			positional, passthrough := splitAtDash(c)
 {{- if not .HasPositionalArg}}
 			_ = positional
 {{- end}}
 {{- else}}
-			positional := positionalArgs(c.Args().Slice())
+			positional := positionalArgs(c)
 {{- end}}
 {{- if .HasRequiredPositionalArg}}
 			// A required positional argument must be given (a variadic one at least once), as it must in
@@ -108,7 +108,7 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- if not .HasVariadicPositional}}
 			// Values beyond the declared positional arguments are not understood by the command.
 {{- if not .UrfaveArgs}}
-			positional := positionalArgs(c.Args().Slice())
+			positional := positionalArgs(c)
 {{- end}}
 			if len(positional) > {{.MaxPositional}} {
 				return BadUserInput("unknown argument "+strconv.Quote(positional[{{.MaxPositional}}]), func() error {

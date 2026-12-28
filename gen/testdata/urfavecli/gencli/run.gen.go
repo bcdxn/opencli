@@ -12,19 +12,17 @@ import (
 
 var globalFlagVerboseCount int // global count flag --verbose, written by the flag's Config.Count
 
-// argsAfterDash is how many command line arguments followed the `--` terminator on the last Run,
-// or -1 when there was none. urfave/cli usually drops the terminator from a command's arguments, so
-// Run records where it was and splitAtDash uses that to tell passthrough arguments from positional
-// ones. A command run without going through Run (for example, a generated command constructor
-// invoked directly) has no terminator recorded, so all of its arguments are treated as positional.
-var argsAfterDash = -1
-
-// countAfterDash returns the number of arguments after the first `--` terminator in args, where
-// args[0] is the program name, or -1 when there is no terminator.
-func countAfterDash(args []string) int {
-	for i := 1; i < len(args); i++ {
-		if args[i] == "--" {
-			return len(args) - i - 1
+// argsAfterDash is how many of the command's arguments followed the `--` terminator on the command
+// line, or -1 when there was none. urfave/cli drops the terminator from a command's arguments (or, after
+// a negative number such as `-1`, keeps it), so where it was is read from the root command, whose
+// arguments are the raw command line after the root flags. It is computed from the command being run, so
+// it holds for a command run directly as well as through Run, and nothing is shared between runs.
+func argsAfterDash(c *cli.Command) int {
+	lineage := c.Lineage()
+	raw := lineage[len(lineage)-1].Args().Slice()
+	for i, arg := range raw {
+		if arg == "--" {
+			return len(raw) - i - 1
 		}
 	}
 	return -1
@@ -33,8 +31,9 @@ func countAfterDash(args []string) int {
 // splitAtDash splits a command's arguments into the positional ones (before the `--` terminator)
 // and the passthrough ones (after it). urfave/cli stops parsing at a negative number such as `-1`
 // and then keeps the terminator in the arguments, so a terminator left at the boundary is removed.
-func splitAtDash(args []string) (positional, passthrough []string) {
-	n := argsAfterDash
+func splitAtDash(c *cli.Command) (positional, passthrough []string) {
+	args := c.Args().Slice()
+	n := argsAfterDash(c)
 	if n < 0 || n > len(args) {
 		return args, nil
 	}
@@ -48,8 +47,8 @@ func splitAtDash(args []string) (positional, passthrough []string) {
 // positionalArgs returns the positional values of a command that has no passthrough argument: the
 // `--` terminator is not a value, and the values after it are positional ones (`--` only ends the
 // options), so they are kept, in order, after the ones before it.
-func positionalArgs(args []string) []string {
-	positional, rest := splitAtDash(args)
+func positionalArgs(c *cli.Command) []string {
+	positional, rest := splitAtDash(c)
 	return append(append([]string{}, positional...), rest...)
 }
 
@@ -65,15 +64,9 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 
 // RunArgs executes the root urfave command with the given arguments (args[0] is the program name)
 // and returns an exit code.
-//
-// Prefer it to calling a generated command's Run directly: urfave/cli drops the `--` terminator
-// before a command runs, so RunArgs is what records where it was for this invocation. A command run
-// any other way treats all of its arguments as positional.
 func RunArgs(ctx context.Context, actions ActionsInterface, args []string) int {
 	actionStarted = false
-	argsAfterDash = countAfterDash(args)
-	defer func() { argsAfterDash = -1 }() // never leak this invocation's boundary into another run
-	globalFlagVerboseCount = 0            // counting flags only ever increment; start from zero on every run
+	globalFlagVerboseCount = 0 // counting flags only ever increment; start from zero on every run
 	// Load config file from disk (JSON/YAML/TOML) for $FILE alternative sources
 	loadConfig()
 

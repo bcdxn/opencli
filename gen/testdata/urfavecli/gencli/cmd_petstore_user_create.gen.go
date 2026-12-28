@@ -19,7 +19,7 @@ func NewCmdPetstoreUserCreate(a ActionsInterface) *cli.Command {
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
-			positional := positionalArgs(c.Args().Slice())
+			positional := positionalArgs(c)
 			cmdArgs := PetstoreUserCreateArgs{}
 			if len(positional) > 0 {
 				cmdArgs.PathToUserBody = positional[0]

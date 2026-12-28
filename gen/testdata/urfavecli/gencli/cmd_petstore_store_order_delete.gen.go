@@ -19,7 +19,7 @@ func NewCmdPetstoreStoreOrderDelete(a ActionsInterface) *cli.Command {
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
-			positional := positionalArgs(c.Args().Slice())
+			positional := positionalArgs(c)
 			// A required positional argument must be given (a variadic one at least once), as it must in
 			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
 			// left to the action.

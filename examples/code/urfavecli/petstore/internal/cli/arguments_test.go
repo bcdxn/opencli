@@ -154,8 +154,8 @@ func TestListConstraintsAreLeftToTheAction(t *testing.T) {
 	}
 }
 
-// RunArgs takes its arguments explicitly, and the `--` boundary it records is per invocation: it
-// neither depends on os.Args nor leaks into a later command run any other way.
+// The `--` boundary is read from the command being run, not recorded in package state: RunArgs takes its
+// arguments explicitly, and a command built with its constructor and run directly sees the same boundary.
 func TestPassthroughBoundaryIsPerInvocation(t *testing.T) {
 	run := func(args ...string) string {
 		streams, _, out, _ := gencli.TestIOS()
@@ -174,19 +174,28 @@ func TestPassthroughBoundaryIsPerInvocation(t *testing.T) {
 		}
 	})
 
-	t.Run("a previous run leaves nothing behind", func(t *testing.T) {
-		run("list", "--", "--foo", "bar")
+	t.Run("a command run directly sees the boundary too", func(t *testing.T) {
+		run("list", "--", "--foo", "bar") // an earlier run must not matter
 
-		// A command built with its constructor and run directly never goes through RunArgs, so it
-		// sees no terminator: everything is positional instead of using the previous run's boundary.
-		// `list` takes no positional arguments, so the values are rejected; had the stale boundary
-		// been reused they would have been taken as passthrough and the run would have succeeded.
-		streams, _, _, _ := gencli.TestIOS()
-		actions := NewActions("test")
-		actions.IOS = streams
-		err := gencli.NewCmdPetstore(actions).Run(context.Background(), []string{"petstore", "list", "--", "--foo"})
-		if err == nil || !strings.Contains(err.Error(), `unknown argument "--foo"`) {
-			t.Fatalf("error = %v, want an unknown argument error: a constructor-based run must not inherit a stale boundary", err)
+		direct := func(args ...string) (string, error) {
+			streams, _, out, _ := gencli.TestIOS()
+			actions := NewActions("test")
+			actions.IOS = streams
+			err := gencli.NewCmdPetstore(actions).Run(context.Background(), append([]string{"petstore"}, args...))
+			return out.String(), err
+		}
+
+		out, err := direct("list", "--", "--foo")
+		if want := []string{`passthrough: ["--foo"]`}; err != nil || !slices.Equal(argumentLines(out), want) {
+			t.Fatalf("arguments = %q (err %v), want %q", argumentLines(out), err, want)
+		}
+		// urfave/cli keeps the terminator after a negative number; it is not an argument
+		if _, err := direct("store", "order", "delete", "-1", "--"); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		// ...but a `--` given as data is
+		if out, err := direct("store", "order", "delete", "--", "--"); err != nil || !strings.Contains(out, "invoked") {
+			t.Fatalf("a literal -- value must bind, got %q (err %v)", out, err)
 		}
 	})
 }

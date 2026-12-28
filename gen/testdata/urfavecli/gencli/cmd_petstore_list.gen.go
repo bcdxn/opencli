@@ -20,7 +20,7 @@ func NewCmdPetstoreList(a ActionsInterface) *cli.Command {
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
 			// Arguments after the `--` terminator are passthrough arguments; the rest are positional.
-			positional, passthrough := splitAtDash(c.Args().Slice())
+			positional, passthrough := splitAtDash(c)
 			_ = positional
 			cmdArgs := PetstoreListArgs{}
 			cmdArgs.HttpArguments = passthrough
