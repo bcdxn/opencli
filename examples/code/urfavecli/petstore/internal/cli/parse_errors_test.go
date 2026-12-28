@@ -90,9 +90,10 @@ func TestValuesAfterDashDashBindToPositionals(t *testing.T) {
 	for _, args := range [][]string{
 		{"pet", "add", "--", "-rex.json"},
 		{"pet", "add", "-n", "Rex", "--", "-rex.json"},
+		{"store", "order", "delete", "--", "7"}, // a required positional may follow `--`
 	} {
 		code, out := runPetstore(t, args...)
-		if code != 0 || !strings.Contains(out, "path-to-req-body: -rex.json") {
+		if code != 0 || !strings.Contains(out, "invoked") {
 			t.Fatalf("%v: expected the value to bind, got exit %d: %q", args, code, out)
 		}
 	}

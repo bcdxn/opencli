@@ -36,14 +36,14 @@ test("optional positional arguments may be supplied", () => {
   assert.ok(out.includes("petstore pet add invoked"));
 });
 
-// Required positional arguments are enforced by yargs itself (the <name> in the command string),
-// reported through the generated usage output with the BadUserInput exit code.
+// Required positional arguments are enforced by the generated handler (yargs would check them before
+// reading the values after `--`), reported through the usage output with the BadUserInput exit code.
 test("required positional arguments are enforced", () => {
-  for (const args of [["store", "order", "delete"], ["pet", "upload-image"], ["user", "create-with-list"]]) {
+  for (const args of [["store", "order", "delete"], ["pet", "upload-image", "--id", "1"], ["user", "create-with-list"]]) {
     const { code, out } = petstore(...args);
     assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")} should exit ${BAD_USER_INPUT}, got ${code}`);
     assert.ok(!out.includes("invoked"), `the action must not run when a required argument is missing: ${JSON.stringify(out)}`);
-    assert.ok(out.includes("Not enough non-option arguments"), `expected yargs' message in ${JSON.stringify(out)}`);
+    assert.ok(out.includes("missing required argument"), `expected the missing argument message in ${JSON.stringify(out)}`);
   }
   const ok = petstore("store", "order", "delete", "7");
   assert.equal(ok.code, 0);
@@ -140,7 +140,7 @@ test("missing required flags exit with the BadUserInput code", () => {
     const { code, out } = petstore(...args);
     assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")} should exit ${BAD_USER_INPUT}, got ${code}`);
     assert.ok(!out.includes("invoked"), `the action must not run when a required flag is missing: ${JSON.stringify(out)}`);
-    assert.ok(/Missing required argument/.test(out), `expected yargs' message in ${JSON.stringify(out)}`);
+    assert.ok(/Missing required argument/.test(out), `expected the missing argument message in ${JSON.stringify(out)}`);
   }
   const ok = petstore("pet", "get", "--id", "7");
   assert.equal(ok.code, 0);
@@ -154,7 +154,7 @@ test("yargs validation failures exit with the BadUserInput code", () => {
   const cases = [
     [["pet", "add", "--status", "bogus"], "Invalid values"],
     [["pet", "find-by-status", "--status", "nope"], "Invalid values"],
-    [["pet", "tag", "7"], "Not enough non-option arguments"],
+    [["pet", "tag", "7"], "missing required argument"],
     [["pet"], "Not enough non-option arguments"],
     [["pet", "get"], "Missing required argument"],
   ];
@@ -251,4 +251,11 @@ test("values after -- bind to positionals when there is no passthrough argument"
   const extra = petstore("pet", "add", "--", "a.json", "b.json");
   assert.equal(extra.code, BAD_USER_INPUT, JSON.stringify(extra.out));
   assert.ok(extra.out.includes('unknown argument "b.json"'), JSON.stringify(extra.out));
+});
+
+// A required positional given only after `--` still counts as given.
+test("a required positional may follow --", () => {
+  const { code, out } = petstore("store", "order", "delete", "--", "7");
+  assert.equal(code, 0, JSON.stringify(out));
+  assert.ok(out.includes("petstore store order delete invoked"), JSON.stringify(out));
 });

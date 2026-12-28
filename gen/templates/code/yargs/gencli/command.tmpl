@@ -85,8 +85,8 @@ export function {{.FuncName}}(
           choices: [{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{tsString $c.Value}}{{end}}],
 {{- end}}
 {{- if .IsRequired}}
-          // yargs enforces required positionals through the <name> in the command string; this only
-          // makes the inferred argv type non-optional.
+          // Required positionals are enforced by the handler (yargs would check them before it reads the
+          // values after `--`); this only makes the inferred argv type non-optional.
           demandOption: true,
 {{- end}}
         })
@@ -196,6 +196,11 @@ export function {{.FuncName}}(
 {{- end}}
       }
 {{- end}}
+{{- range .YargsArgs}}{{if and .IsRequired (not .IsPassthrough)}}
+      if ({{if .IsVariadic}}((argv as any).{{.FieldName}} ?? []).length === 0{{else}}(argv as any).{{.FieldName}} === undefined{{end}}) {
+        throw createBadUserInputError("missing required argument: <{{.RawName}}>", () => actions.usage({{$.SpecFuncName}}()));
+      }
+{{- end}}{{end}}
 {{- if .UsesNumberCoerce}}
       // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
       // number instead and it is raised here as a user input error, before the action runs.

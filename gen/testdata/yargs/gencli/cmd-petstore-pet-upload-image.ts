@@ -22,7 +22,7 @@ export function newPetstorePetUploadImageCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, petstorePetUploadImageArgs> {
   return {
-    command: "upload-image <path-to-file>",
+    command: "upload-image [path-to-file]",
     describe: "Upload an image for a pet",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstorePetUploadImageArgs> => {
       return argv
@@ -32,8 +32,8 @@ export function newPetstorePetUploadImageCmd(
         .positional("path-to-file", {
           describe: "",
           type: "string",
-          // yargs enforces required positionals through the <name> in the command string; this only
-          // makes the inferred argv type non-optional.
+          // Required positionals are enforced by the handler (yargs would check them before it reads the
+          // values after `--`); this only makes the inferred argv type non-optional.
           demandOption: true,
         })
         .option("id", {
@@ -89,6 +89,9 @@ export function newPetstorePetUploadImageCmd(
         if (_rest.length > 0) {
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstorePetUploadImageCmdHelpData()));
         }
+      }
+      if ((argv as any).pathToFile === undefined) {
+        throw createBadUserInputError("missing required argument: <path-to-file>", () => actions.usage(getPetstorePetUploadImageCmdHelpData()));
       }
       // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
       // number instead and it is raised here as a user input error, before the action runs.

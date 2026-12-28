@@ -15,12 +15,12 @@ func TestYargsCommandDSL(t *testing.T) {
 		want string
 	}{
 		{"no arguments", spec.CommandItem{Segment: "list"}, "list"},
-		{"required", spec.CommandItem{Segment: "get", Args: []spec.ArgumentItem{{Name: "id", Required: true}}}, "get <id>"},
+		{"required", spec.CommandItem{Segment: "get", Args: []spec.ArgumentItem{{Name: "id", Required: true}}}, "get [id]"},
 		{"optional", spec.CommandItem{Segment: "add", Args: []spec.ArgumentItem{{Name: "path"}}}, "add [path]"},
-		{"required then optional", spec.CommandItem{Segment: "x", Args: []spec.ArgumentItem{{Name: "a", Required: true}, {Name: "b"}}}, "x <a> [b]"},
-		{"required variadic", spec.CommandItem{Segment: "rm", Args: []spec.ArgumentItem{{Name: "files", Required: true, Variadic: true}}}, "rm <files..>"},
+		{"required then optional", spec.CommandItem{Segment: "x", Args: []spec.ArgumentItem{{Name: "a", Required: true}, {Name: "b"}}}, "x [a] [b]"},
+		{"required variadic", spec.CommandItem{Segment: "rm", Args: []spec.ArgumentItem{{Name: "files", Required: true, Variadic: true}}}, "rm [files..]"},
 		{"optional variadic", spec.CommandItem{Segment: "rm", Args: []spec.ArgumentItem{{Name: "files", Variadic: true}}}, "rm [files..]"},
-		{"required then variadic", spec.CommandItem{Segment: "cp", Args: []spec.ArgumentItem{{Name: "dest", Required: true}, {Name: "src", Variadic: true}}}, "cp <dest> [src..]"},
+		{"required then variadic", spec.CommandItem{Segment: "cp", Args: []spec.ArgumentItem{{Name: "dest", Required: true}, {Name: "src", Variadic: true}}}, "cp [dest] [src..]"},
 		{"passthrough is not positional", spec.CommandItem{Segment: "list", Args: []spec.ArgumentItem{{Name: "rest", Passthrough: true}}}, "list"},
 		{"passthrough after positional", spec.CommandItem{Segment: "run", Args: []spec.ArgumentItem{{Name: "n"}, {Name: "rest", Passthrough: true, Required: true}}}, "run [n]"},
 		{"command aliases", spec.CommandItem{Segment: "list", Aliases: []string{"ls"}, Args: []spec.ArgumentItem{{Name: "q"}}}, "list|ls [q]"},
@@ -97,9 +97,9 @@ func TestCLI_YargsArgumentKinds(t *testing.T) {
 	params := files["gencli/params.ts"]
 
 	// command strings use yargs' grammar
-	requireContains(t, "rm", rm, `command: "rm <files..>"`, `array: true`, `"files": string[]`, `files: argv.files ?? []`)
+	requireContains(t, "rm", rm, `command: "rm [files..]"`, `array: true`, `"files": string[]`, `files: argv.files ?? []`)
 	requireContains(t, "sum", sum, `command: "sum [nums..]"`, `type: "number"`, `array: true`, `nums: argv.nums ?? []`)
-	requireContains(t, "plain", plain, `command: "plain <id>"`, `demandOption: true`)
+	requireContains(t, "plain", plain, `command: "plain [id]"`, `demandOption: true`)
 
 	// passthrough: not a positional, read from argv["--"] with the parser told not to coerce it
 	requireContains(t, "run", run,
@@ -127,13 +127,15 @@ func TestCLI_YargsArgumentKinds(t *testing.T) {
 // Required-ness of variadic and passthrough arguments, minItems and maxItems are the action's to check
 // (it may fire its own usage or error helpers): beyond what yargs itself enforces through the command
 // string, the generated handler must not validate them.
+// The checks for values no positional took, and for required positionals, are not list constraints.
 var unknownArgumentCheck = regexp.MustCompile(`(?s)// argv\._ holds.*?\n      }\n`)
+var requiredArgumentCheck = regexp.MustCompile(`\n?      if \([^\n]*\) \{\n        throw createBadUserInputError\("missing required argument[^\n]*\n      \}`)
 
 func TestCLI_YargsDoesNotEnforceListConstraints(t *testing.T) {
 	files := generateFramework2(t, yargsArgKindsSpec)
 	for _, name := range []string{"gencli/cmd-test-rm.ts", "gencli/cmd-test-run.ts"} {
 		// The unknown-argument check on values no positional took is not a list constraint.
-		content := unknownArgumentCheck.ReplaceAllString(files[name], "")
+		content := requiredArgumentCheck.ReplaceAllString(unknownArgumentCheck.ReplaceAllString(files[name], ""), "")
 		for _, banned := range []string{".length <", ".length >", "createBadUserInputError(", "minItems", "maxItems"} {
 			// the only createBadUserInputError use is the group command's "missing sub command"
 			if strings.Contains(squash(content), squash(banned)) {

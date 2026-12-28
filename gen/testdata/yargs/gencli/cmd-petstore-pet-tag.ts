@@ -21,7 +21,7 @@ export function newPetstorePetTagCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, petstorePetTagArgs> {
   return {
-    command: "tag <id> <tags..>",
+    command: "tag [id] [tags..]",
     describe: "Add one or more tags to a pet",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstorePetTagArgs> => {
       return argv
@@ -31,16 +31,16 @@ export function newPetstorePetTagCmd(
         .positional("id", {
           describe: "",
           type: "string",
-          // yargs enforces required positionals through the <name> in the command string; this only
-          // makes the inferred argv type non-optional.
+          // Required positionals are enforced by the handler (yargs would check them before it reads the
+          // values after `--`); this only makes the inferred argv type non-optional.
           demandOption: true,
         })
         .positional("tags", {
           describe: "",
           type: "string",
           array: true,
-          // yargs enforces required positionals through the <name> in the command string; this only
-          // makes the inferred argv type non-optional.
+          // Required positionals are enforced by the handler (yargs would check them before it reads the
+          // values after `--`); this only makes the inferred argv type non-optional.
           demandOption: true,
         })
         // Arguments after `--` are exposed as argv["--"], untouched: no number coercion.
@@ -90,6 +90,12 @@ export function newPetstorePetTagCmd(
         if (_rest.length > 0) {
           (argv as any).tags = [...((argv as any).tags ?? []), ...(_rest.splice(0).map((v) => v))];
         }
+      }
+      if ((argv as any).id === undefined) {
+        throw createBadUserInputError("missing required argument: <id>", () => actions.usage(getPetstorePetTagCmdHelpData()));
+      }
+      if (((argv as any).tags ?? []).length === 0) {
+        throw createBadUserInputError("missing required argument: <tags>", () => actions.usage(getPetstorePetTagCmdHelpData()));
       }
       const cmdArgs: PetstorePetTagArgs = {
         id: argv.id,

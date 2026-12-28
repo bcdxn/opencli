@@ -19,7 +19,7 @@ export function newPetstoreUserCreateWithListCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, petstoreUserCreateWithListArgs> {
   return {
-    command: "create-with-list <path-to-users-body>",
+    command: "create-with-list [path-to-users-body]",
     describe: "Create multiple users with a list",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreUserCreateWithListArgs> => {
       return argv
@@ -29,8 +29,8 @@ export function newPetstoreUserCreateWithListCmd(
         .positional("path-to-users-body", {
           describe: "",
           type: "string",
-          // yargs enforces required positionals through the <name> in the command string; this only
-          // makes the inferred argv type non-optional.
+          // Required positionals are enforced by the handler (yargs would check them before it reads the
+          // values after `--`); this only makes the inferred argv type non-optional.
           demandOption: true,
         })
         .help(false)
@@ -78,6 +78,9 @@ export function newPetstoreUserCreateWithListCmd(
         if (_rest.length > 0) {
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstoreUserCreateWithListCmdHelpData()));
         }
+      }
+      if ((argv as any).pathToUsersBody === undefined) {
+        throw createBadUserInputError("missing required argument: <path-to-users-body>", () => actions.usage(getPetstoreUserCreateWithListCmdHelpData()));
       }
       const cmdArgs: PetstoreUserCreateWithListArgs = {
         pathToUsersBody: argv.pathToUsersBody,

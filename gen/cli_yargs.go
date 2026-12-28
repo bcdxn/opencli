@@ -849,11 +849,9 @@ func yargsCommandDSL(cmd *spec.CommandItem) string {
 		if arg.Variadic {
 			name += ".."
 		}
-		if arg.Required {
-			args = append(args, "<"+name+">")
-		} else {
-			args = append(args, "["+name+"]")
-		}
+		// Every positional is optional in the command string: yargs checks `<name>` before it reads the
+		// values after `--`, so required ones are enforced by the generated handler instead.
+		args = append(args, "["+name+"]")
 	}
 
 	cmdDSL := []string{strings.Join(aliases, "|")}

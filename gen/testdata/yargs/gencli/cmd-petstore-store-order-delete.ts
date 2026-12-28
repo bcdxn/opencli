@@ -19,7 +19,7 @@ export function newPetstoreStoreOrderDeleteCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, petstoreStoreOrderDeleteArgs> {
   return {
-    command: "delete <id>",
+    command: "delete [id]",
     describe: "Delete purchase order by ID",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreStoreOrderDeleteArgs> => {
       return argv
@@ -29,8 +29,8 @@ export function newPetstoreStoreOrderDeleteCmd(
         .positional("id", {
           describe: "",
           type: "number",
-          // yargs enforces required positionals through the <name> in the command string; this only
-          // makes the inferred argv type non-optional.
+          // Required positionals are enforced by the handler (yargs would check them before it reads the
+          // values after `--`); this only makes the inferred argv type non-optional.
           demandOption: true,
         })
         .help(false)
@@ -79,6 +79,9 @@ export function newPetstoreStoreOrderDeleteCmd(
         if (_rest.length > 0) {
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
         }
+      }
+      if ((argv as any).id === undefined) {
+        throw createBadUserInputError("missing required argument: <id>", () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
       }
       const cmdArgs: PetstoreStoreOrderDeleteArgs = {
         id: argv.id,
