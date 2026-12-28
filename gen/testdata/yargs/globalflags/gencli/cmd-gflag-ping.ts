@@ -34,6 +34,9 @@ export function newGflagPingCmd(
         // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
         // positional values are left to the action, as in the other generated CLIs.
         .strictCommands(false)
+        // Leftover values are reported and bound as typed (`1e3`, not 1000); a number argument is
+        // still converted through its own `type`.
+        .parserConfiguration({ "parse-positional-numbers": false })
         .help(false)
         .option("help", {
           alias: "h",

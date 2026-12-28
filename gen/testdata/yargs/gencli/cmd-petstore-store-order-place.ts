@@ -36,6 +36,9 @@ export function newPetstoreStoreOrderPlaceCmd(
           describe: "",
           type: "string",
         })
+        // Leftover values are reported and bound as typed (`1e3`, not 1000); a number argument is
+        // still converted through its own `type`.
+        .parserConfiguration({ "parse-positional-numbers": false })
         .option("pet-id", {
           type: "number",
           coerce: numberCoerce("pet-id", true),

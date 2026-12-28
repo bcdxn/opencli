@@ -266,3 +266,13 @@ test("an unknown subcommand with a space is quoted whole", () => {
   assert.equal(code, BAD_USER_INPUT, JSON.stringify(out));
   assert.ok(out.includes('unknown command "no such"'), JSON.stringify(out));
 });
+
+// An unknown argument is quoted as the user typed it: yargs would otherwise turn `1e3` into 1000.
+test("an unknown argument keeps its typed form", () => {
+  const { code, out } = petstore("store", "inventory", "1e3");
+  assert.equal(code, BAD_USER_INPUT, JSON.stringify(out));
+  assert.ok(out.includes('unknown argument "1e3"'), JSON.stringify(out));
+  // and a string argument keeps leading zeros
+  const bound = petstore("pet", "add", "--", "007");
+  assert.ok(bound.out.includes("path-to-req-body: 007"), JSON.stringify(bound.out));
+});

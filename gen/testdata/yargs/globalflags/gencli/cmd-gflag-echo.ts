@@ -40,6 +40,9 @@ export function newGflagEchoCmd(
           describe: "",
           type: "string",
         })
+        // Leftover values are reported and bound as typed (`1e3`, not 1000); a number argument is
+        // still converted through its own `type`.
+        .parserConfiguration({ "parse-positional-numbers": false })
         .help(false)
         .option("help", {
           alias: "h",
