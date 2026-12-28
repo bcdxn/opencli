@@ -40,7 +40,6 @@ func TestPositionalArgumentKinds(t *testing.T) {
 		{"negative number and nothing after --", []string{"pet", "tag", "-1", "a", "--"}, []string{"id: -1", `tags: ["a"]`}},
 		{"nothing after --", []string{"pet", "tag", "7", "a", "--"}, []string{"id: 7", `tags: ["a"]`}},
 		{"only passthrough, no positionals", []string{"list", "--", "--foo", "bar"}, []string{`passthrough: ["--foo","bar"]`}},
-		{"values without -- are not passthrough", []string{"list", "foo"}, nil},
 		{"no arguments at all", []string{"list"}, nil},
 	}
 	for _, tt := range tests {
@@ -180,14 +179,14 @@ func TestPassthroughBoundaryIsPerInvocation(t *testing.T) {
 
 		// A command built with its constructor and run directly never goes through RunArgs, so it
 		// sees no terminator: everything is positional instead of using the previous run's boundary.
-		streams, _, out, _ := gencli.TestIOS()
+		// `list` takes no positional arguments, so the values are rejected; had the stale boundary
+		// been reused they would have been taken as passthrough and the run would have succeeded.
+		streams, _, _, _ := gencli.TestIOS()
 		actions := NewActions("test")
 		actions.IOS = streams
-		if err := gencli.NewCmdPetstore(actions).Run(context.Background(), []string{"petstore", "list", "--", "--foo"}); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if got := argumentLines(out.String()); len(got) != 0 {
-			t.Fatalf("arguments = %q, want none: a constructor-based run must not inherit a stale boundary", got)
+		err := gencli.NewCmdPetstore(actions).Run(context.Background(), []string{"petstore", "list", "--", "--foo"})
+		if err == nil || !strings.Contains(err.Error(), `unknown argument "--foo"`) {
+			t.Fatalf("error = %v, want an unknown argument error: a constructor-based run must not inherit a stale boundary", err)
 		}
 	})
 }

@@ -7,7 +7,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreUserCreateWithListArgs {
   "path-to-users-body": string;
@@ -51,7 +51,7 @@ export function newPetstoreUserCreateWithListCmd(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage(getPetstoreUserCreateWithListCmdHelpData());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.
@@ -65,6 +65,10 @@ export function newPetstoreUserCreateWithListCmd(
       if (argv.help) {
         actions.help(getPetstoreUserCreateWithListCmdHelpData());
         process.exit(ExitCode.OK);
+      }
+      // argv._ holds the command path followed by values no positional argument took.
+      if (argv._.length > 2) {
+        throw createBadUserInputError(`unknown argument ${JSON.stringify(String(argv._[2]))}`, () => actions.usage(getPetstoreUserCreateWithListCmdHelpData()));
       }
       const cmdArgs: PetstoreUserCreateWithListArgs = {
         pathToUsersBody: argv.pathToUsersBody,

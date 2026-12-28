@@ -99,7 +99,6 @@ const kinds = [
   { name: "a second -- is a literal passthrough value", args: ["pet", "tag", "7", "a", "--", "--", "z"], want: ["id: 7", 'tags: ["a"]', 'passthrough: ["--","z"]'] },
   { name: "nothing after --", args: ["pet", "tag", "7", "a", "--"], want: ["id: 7", 'tags: ["a"]'] },
   { name: "only passthrough, no positionals", args: ["list", "--", "--foo", "bar"], want: ['passthrough: ["--foo","bar"]'] },
-  { name: "values without -- are not passthrough", args: ["list", "foo"], want: [] },
   { name: "no arguments at all", args: ["list"], want: [] },
   // flags are parsed up to `--` and left alone after it; variadic values may sit among the flags
   { name: "flags before the command", args: ["-vv", "pet", "tag", "7", "a", "b"], want: ["id: 7", 'tags: ["a","b"]'], verbosity: 2 },
@@ -173,8 +172,8 @@ test("unknown flags, unknown commands and non-numeric numbers are user input err
   const cases = [
     [["pet", "get", "--id", "7", "--bogus"], "Unknown argument"],
     [["pet", "get", "--id", "7", "-x"], "Unknown argument"],
-    [["nosuchcommand"], "Unknown command"],
-    [["pet", "nosuch"], "Unknown command"],
+    [["nosuchcommand"], "unknown command"],
+    [["pet", "nosuch"], "unknown command"],
     [["pet", "get", "--id", "abc"], "expected an integer"],
     [["pet", "get", "--id", "1.5"], "expected an integer"],
   ];
@@ -186,12 +185,10 @@ test("unknown flags, unknown commands and non-numeric numbers are user input err
   }
 });
 
-// Strict mode must not reject valid input: extra positional values stay the action's business, values
+// Strict mode must not reject valid input: values
 // after `--` are never parsed, and global flags work around the command.
 test("strict mode accepts valid input", () => {
   for (const args of [
-    ["store", "order", "delete", "7", "extra"],
-    ["list", "foo"],
     ["pet", "tag", "7", "a", "--", "--not-a-flag", "x"],
     ["-vv", "pet", "get", "--id", "7"],
     ["pet", "get", "--id=7", "-v"],
@@ -199,5 +196,35 @@ test("strict mode accepts valid input", () => {
   ]) {
     const { code, out, err } = petstore(...args);
     assert.equal(code, 0, `petstore ${args.join(" ")}: exit ${code}; stderr: ${err}; stdout: ${out}`);
+  }
+});
+
+// A mistyped subcommand names the bad token and prints the usage of the group it was typed under.
+test("an unknown subcommand is reported by name", () => {
+  for (const [args, token, usage] of [
+    [["pett"], 'unknown command "pett"', "AVAILABLE COMMANDS"],
+    [["pet", "nope"], 'unknown command "nope"', "petstore pet {command}"],
+  ]) {
+    const { code, out } = petstore(...args);
+    assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+    assert.ok(out.includes(token), `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+    assert.ok(out.includes(usage), `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+  }
+});
+
+// A value no positional argument can take is an unknown argument; the action never runs.
+test("extra positional values are rejected", () => {
+  for (const args of [
+    ["list", "foo"],
+    ["list", "foo"],
+    ["store", "order", "delete", "7", "extra"],
+    ["store", "inventory", "extra"],
+    ["pet", "get", "--id", "7", "extra"],
+    ["pet", "upload-image", "f.png", "more", "--id", "7"],
+  ]) {
+    const { code, out } = petstore(...args);
+    assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+    assert.ok(out.includes("unknown argument"), `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+    assert.ok(!out.includes("invoked"), `the action must not run: ${JSON.stringify(out)}`);
   }
 });

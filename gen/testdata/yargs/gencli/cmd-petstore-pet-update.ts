@@ -9,7 +9,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstorePetUpdateArgs {
   "path-to-req-body"?: string;
@@ -71,7 +71,7 @@ export function newPetstorePetUpdateCmd(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage(getPetstorePetUpdateCmdHelpData());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.
@@ -85,6 +85,10 @@ export function newPetstorePetUpdateCmd(
       if (argv.help) {
         actions.help(getPetstorePetUpdateCmdHelpData());
         process.exit(ExitCode.OK);
+      }
+      // argv._ holds the command path followed by values no positional argument took.
+      if (argv._.length > 2) {
+        throw createBadUserInputError(`unknown argument ${JSON.stringify(String(argv._[2]))}`, () => actions.usage(getPetstorePetUpdateCmdHelpData()));
       }
       const cmdArgs: PetstorePetUpdateArgs = {
         pathToReqBody: argv.pathToReqBody,

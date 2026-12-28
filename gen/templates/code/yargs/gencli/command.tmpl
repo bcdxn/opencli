@@ -34,7 +34,7 @@ import {
 {{else}}
 {{end -}}
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError{{if usesNumberCoerce .YargsFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, takeInvalidNumber{{end}} } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, createBadUserInputError{{if usesNumberCoerce .YargsFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, takeInvalidNumber{{end}} } from "./errors";
 
 {{- if not .IsGroup}}
 // Local argv shape for this command's builder.
@@ -140,7 +140,7 @@ export function {{.FuncName}}(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage({{.SpecFuncName}}());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.
@@ -162,6 +162,12 @@ export function {{.FuncName}}(
         }),
       );
 {{- else}}
+{{- if not .HasVariadicPositional}}
+      // argv._ holds the command path followed by values no positional argument took.
+      if (argv._.length > {{.CommandDepth}}) {
+        throw createBadUserInputError(`unknown argument ${JSON.stringify(String(argv._[{{.CommandDepth}}]))}`, () => actions.usage({{.SpecFuncName}}()));
+      }
+{{- end}}
 {{- if .UsesNumberCoerce}}
       // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
       // number instead and it is raised here as a user input error, before the action runs.

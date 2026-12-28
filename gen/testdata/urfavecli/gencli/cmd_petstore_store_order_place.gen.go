@@ -5,6 +5,7 @@ import (
 	"context"
 	"github.com/bcdxn/opencli/spec"
 	"github.com/urfave/cli/v3"
+	"strconv"
 )
 
 func NewCmdPetstoreStoreOrderPlace(a ActionsInterface) *cli.Command {
@@ -22,6 +23,12 @@ func NewCmdPetstoreStoreOrderPlace(a ActionsInterface) *cli.Command {
 			cmdArgs := PetstoreStoreOrderPlaceArgs{}
 			if len(positional) > 0 {
 				cmdArgs.PathToOrderBody = positional[0]
+			}
+			// Values beyond the declared positional arguments are not understood by the command.
+			if len(positional) > 1 {
+				return BadUserInput("unknown argument "+strconv.Quote(positional[1]), func() error {
+					return a.UsageFunc(getSpecPetstoreStoreOrderPlaceCmd())
+				})
 			}
 			cmdFlags := PetstoreStoreOrderPlaceFlags{
 				PetId:    c.Int64("pet-id"),

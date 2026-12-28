@@ -5,6 +5,7 @@ import (
 	"context"
 	"github.com/bcdxn/opencli/spec"
 	"github.com/urfave/cli/v3"
+	"strconv"
 )
 
 func NewCmdGflag(a ActionsInterface) *cli.Command {
@@ -18,6 +19,13 @@ func NewCmdGflag(a ActionsInterface) *cli.Command {
 			specHelpFuncMetadataKey: a.HelpFunc,
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			// A group runs when no subcommand matched: either none was given or the first argument is
+			// not one of its subcommands.
+			if c.Args().Len() > 0 {
+				return BadUserInput("unknown command "+strconv.Quote(c.Args().First()), func() error {
+					return a.UsageFunc(getSpecGflagCmd())
+				})
+			}
 			return BadUserInput("subcommand is required", func() error {
 				return a.UsageFunc(getSpecGflagCmd())
 			})

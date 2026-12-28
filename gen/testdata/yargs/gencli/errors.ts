@@ -40,6 +40,13 @@ export class ValidationError extends Error {
   }
 }
 
+// describeYargsFailure words yargs' own messages like the other generated CLIs: an unrecognized
+// subcommand is reported as `unknown command "<token>"`.
+export function describeYargsFailure(msg: string): string {
+  const unknown = /^Unknown commands?: (\S+)/.exec(msg);
+  return unknown ? `unknown command ${JSON.stringify(unknown[1])}` : msg;
+}
+
 export function createInternalError(message: string, usageFn: HelpFn): CliError {
   return new CliError(message, ExitCode.InternalErr, usageFn);
 }

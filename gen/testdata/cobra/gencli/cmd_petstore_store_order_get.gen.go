@@ -4,6 +4,7 @@ package gencli
 import (
 	"github.com/bcdxn/opencli/spec"
 	"github.com/spf13/cobra"
+	"strconv"
 )
 
 func NewCmdPetstoreStoreOrderGet(a ActionsInterface) *cobra.Command {
@@ -14,6 +15,12 @@ func NewCmdPetstoreStoreOrderGet(a ActionsInterface) *cobra.Command {
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
 			actionStarted = true
+			// Values beyond the declared positional arguments are not understood by the command.
+			if len(args) > 0 {
+				return BadUserInput("unknown argument "+strconv.Quote(args[0]), func() error {
+					return a.UsageFunc(getSpecPetstoreStoreOrderGetCmd())
+				})
+			}
 			// Every required flag that was not provided is reported at once.
 			var missing []missingFlag
 			if !c.Flags().Changed("id") {

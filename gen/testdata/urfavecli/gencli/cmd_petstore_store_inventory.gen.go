@@ -5,6 +5,7 @@ import (
 	"context"
 	"github.com/bcdxn/opencli/spec"
 	"github.com/urfave/cli/v3"
+	"strconv"
 )
 
 func NewCmdPetstoreStoreInventory(a ActionsInterface) *cli.Command {
@@ -18,6 +19,13 @@ func NewCmdPetstoreStoreInventory(a ActionsInterface) *cli.Command {
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
+			// Values beyond the declared positional arguments are not understood by the command.
+			positional := c.Args().Slice()
+			if len(positional) > 0 {
+				return BadUserInput("unknown argument "+strconv.Quote(positional[0]), func() error {
+					return a.UsageFunc(getSpecPetstoreStoreInventoryCmd())
+				})
+			}
 			ctx = WithGlobalFlags(ctx, GlobalFlags{
 				Verbose: globalFlagVerboseCount,
 			})

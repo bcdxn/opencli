@@ -8,7 +8,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors";
 // Local argv shape for this command's builder.
 interface petstorePetUploadImageArgs {
   "path-to-file": string;
@@ -62,7 +62,7 @@ export function newPetstorePetUploadImageCmd(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage(getPetstorePetUploadImageCmdHelpData());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.
@@ -76,6 +76,10 @@ export function newPetstorePetUploadImageCmd(
       if (argv.help) {
         actions.help(getPetstorePetUploadImageCmdHelpData());
         process.exit(ExitCode.OK);
+      }
+      // argv._ holds the command path followed by values no positional argument took.
+      if (argv._.length > 2) {
+        throw createBadUserInputError(`unknown argument ${JSON.stringify(String(argv._[2]))}`, () => actions.usage(getPetstorePetUploadImageCmdHelpData()));
       }
       // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
       // number instead and it is raised here as a user input error, before the action runs.

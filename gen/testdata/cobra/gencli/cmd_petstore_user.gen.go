@@ -4,6 +4,7 @@ package gencli
 import (
 	"github.com/bcdxn/opencli/spec"
 	"github.com/spf13/cobra"
+	"strconv"
 )
 
 func NewCmdPetstoreUser(a ActionsInterface) *cobra.Command {
@@ -11,7 +12,14 @@ func NewCmdPetstoreUser(a ActionsInterface) *cobra.Command {
 		Use:   "user",
 		Short: "",
 		Long:  "",
-		Args:  cobra.NoArgs,
+		Args: func(c *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return BadUserInput("unknown command "+strconv.Quote(args[0]), func() error {
+					return a.UsageFunc(getSpecPetstoreUserCmd())
+				})
+			}
+			return nil
+		},
 		RunE: func(c *cobra.Command, args []string) error {
 			return BadUserInput("subcommand is required", func() error {
 				return a.UsageFunc(getSpecPetstoreUserCmd())

@@ -35,7 +35,6 @@ func TestPositionalArgumentKinds(t *testing.T) {
 		{"a second -- is a literal passthrough value", []string{"pet", "tag", "7", "a", "--", "--", "z"}, []string{"id: 7", `tags: ["a"]`, `passthrough: ["--","z"]`}},
 		{"nothing after --", []string{"pet", "tag", "7", "a", "--"}, []string{"id: 7", `tags: ["a"]`}},
 		{"only passthrough, no positionals", []string{"list", "--", "--foo", "bar"}, []string{`passthrough: ["--foo","bar"]`}},
-		{"values without -- are not passthrough", []string{"list", "foo"}, nil},
 		{"no arguments at all", []string{"list"}, nil},
 	}
 	for _, tt := range tests {

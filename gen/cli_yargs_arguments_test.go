@@ -1,6 +1,7 @@
 package gen
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -126,10 +127,13 @@ func TestCLI_YargsArgumentKinds(t *testing.T) {
 // Required-ness of variadic and passthrough arguments, minItems and maxItems are the action's to check
 // (it may fire its own usage or error helpers): beyond what yargs itself enforces through the command
 // string, the generated handler must not validate them.
+var unknownArgumentCheck = regexp.MustCompile(`(?s)// argv\._ holds.*?\n      }\n`)
+
 func TestCLI_YargsDoesNotEnforceListConstraints(t *testing.T) {
 	files := generateFramework2(t, yargsArgKindsSpec)
 	for _, name := range []string{"gencli/cmd-test-rm.ts", "gencli/cmd-test-run.ts"} {
-		content := files[name]
+		// The unknown-argument check on values no positional took is not a list constraint.
+		content := unknownArgumentCheck.ReplaceAllString(files[name], "")
 		for _, banned := range []string{".length <", ".length >", "createBadUserInputError(", "minItems", "maxItems"} {
 			// the only createBadUserInputError use is the group command's "missing sub command"
 			if strings.Contains(squash(content), squash(banned)) {

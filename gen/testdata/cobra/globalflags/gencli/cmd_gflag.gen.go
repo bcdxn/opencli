@@ -4,6 +4,7 @@ package gencli
 import (
 	"github.com/bcdxn/opencli/spec"
 	"github.com/spf13/cobra"
+	"strconv"
 )
 
 func NewCmdGflag(a ActionsInterface) *cobra.Command {
@@ -11,7 +12,14 @@ func NewCmdGflag(a ActionsInterface) *cobra.Command {
 		Use:   "gflag",
 		Short: "A minimal spec that declares real (non-help/version) global flags to exercise the context/accessor codegen paths for every framework.",
 		Long:  "`gflag` is a tiny fixture whose only purpose is to declare genuine global flags so\ngenerated output exercises the `GlobalFlagsFromContext` / `setGlobalFlags` /\n`getGlobalFlags` helpers and their call sites in each command handler.\n\nIt also declares one leaf per return-branch shape (args+flags, args-only,\nflags-only, neither) so all four action-call forms appear in the goldens.\n",
-		Args:  cobra.NoArgs,
+		Args: func(c *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return BadUserInput("unknown command "+strconv.Quote(args[0]), func() error {
+					return a.UsageFunc(getSpecGflagCmd())
+				})
+			}
+			return nil
+		},
 		RunE: func(c *cobra.Command, args []string) error {
 			return BadUserInput("subcommand is required", func() error {
 				return a.UsageFunc(getSpecGflagCmd())

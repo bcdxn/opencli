@@ -4,6 +4,7 @@ package gencli
 import (
 	"github.com/bcdxn/opencli/spec"
 	"github.com/spf13/cobra"
+	"strconv"
 )
 
 func NewCmdPetstoreUserCreate(a ActionsInterface) *cobra.Command {
@@ -24,6 +25,12 @@ func NewCmdPetstoreUserCreate(a ActionsInterface) *cobra.Command {
 			cmdArgs := PetstoreUserCreateArgs{}
 			if len(positional) > 0 {
 				cmdArgs.PathToUserBody = positional[0]
+			}
+			// Values beyond the declared positional arguments are not understood by the command.
+			if len(positional) > 1 {
+				return BadUserInput("unknown argument "+strconv.Quote(positional[1]), func() error {
+					return a.UsageFunc(getSpecPetstoreUserCreateCmd())
+				})
 			}
 			cmdFlags := PetstoreUserCreateFlags{
 				Username:  flagUsername,

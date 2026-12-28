@@ -4,6 +4,7 @@ package gencli
 import (
 	"github.com/bcdxn/opencli/spec"
 	"github.com/spf13/cobra"
+	"strconv"
 )
 
 func NewCmdPetstore(a ActionsInterface) *cobra.Command {
@@ -11,7 +12,14 @@ func NewCmdPetstore(a ActionsInterface) *cobra.Command {
 		Use:   "petstore",
 		Short: "An example CLI Document describing operations a petstore CLI may provide.",
 		Long:  "`petstore` is an example command line interface designed to make working with the\n[PetStore API](https://petstore3.swagger.io) easier. It provides a number of\ncapabilities, including:\n\n- validating request parameters\n- executing API requests\n- parsing the API response\n- handling API errors\n\nThe commands are documented below. You can also find out more about each\ncommand using the contextual `--help` flag. e.g.:\n\n```sh\npetstore --help\n```\n",
-		Args:  cobra.NoArgs,
+		Args: func(c *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return BadUserInput("unknown command "+strconv.Quote(args[0]), func() error {
+					return a.UsageFunc(getSpecPetstoreCmd())
+				})
+			}
+			return nil
+		},
 		RunE: func(c *cobra.Command, args []string) error {
 			return BadUserInput("subcommand is required", func() error {
 				return a.UsageFunc(getSpecPetstoreCmd())

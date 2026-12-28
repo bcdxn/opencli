@@ -8,7 +8,7 @@ import { newGflagSendCmd } from "./cmd-gflag-send";
 import { loadConfig, setCliArgv } from "./config";
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, numberCoerce, resetInvalidNumbers } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, numberCoerce, resetInvalidNumbers } from "./errors";
 import { defaultHelpFn, defaultUsageFn } from "./help";
 
 export async function run(
@@ -66,7 +66,7 @@ export async function run(
         process.exit(err.code);
       }
 
-      console.log(msg);
+      console.log(describeYargsFailure(msg));
       defaultUsageFn(getRootCmdHelpData());
       // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
       // Error object; those are user mistakes. An Error means something broke while running the command.

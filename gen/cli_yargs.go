@@ -86,10 +86,15 @@ type yargsCommandFileTmplData struct {
 	// HasPassthroughArg is true when the command declares an argument collected after `--`; the
 	// command's parser is then configured to expose those values untouched.
 	HasPassthroughArg bool
-	GlobalFlags       []yargsFlagEntry // non-help/version global flags, shared by all leaf commands
-	Strict            bool             // reject unknown subcommands and non-numeric number values (GenCLIWithStrict)
-	UsesNumberCoerce  bool             // the command's own or a global flag is checked with numberCoerce; its handler raises the problem
-	ConfigImports     []string         // unique resolver names from gencli/config.ts used by this command's alt-source flags
+	// MaxPositional / HasVariadicPositional: see the Go frameworks. CommandDepth is how many words
+	// of argv._ are the command path.
+	MaxPositional         int
+	HasVariadicPositional bool
+	CommandDepth          int
+	GlobalFlags           []yargsFlagEntry // non-help/version global flags, shared by all leaf commands
+	Strict                bool             // reject unknown subcommands and non-numeric number values (GenCLIWithStrict)
+	UsesNumberCoerce      bool             // the command's own or a global flag is checked with numberCoerce; its handler raises the problem
+	ConfigImports         []string         // unique resolver names from gencli/config.ts used by this command's alt-source flags
 }
 
 // yargsChildImport holds data for importing and registering a child command module.
@@ -437,6 +442,7 @@ func walkYargsCmdTree(
 
 	var yargsArgs []yargsArgEntry
 	hasPassthroughArg := false
+	maxPositional, hasVariadicPositional := 0, false
 	var yargsFlags []yargsFlagEntry
 	var specArgs []specArgEntry
 	var specFlags []specFlagEntry
@@ -468,6 +474,10 @@ func walkYargsCmdTree(
 			Choices:       choices,
 		})
 		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
+		if !arg.Passthrough {
+			maxPositional++
+			hasVariadicPositional = hasVariadicPositional || arg.Variadic
+		}
 	}
 
 	for _, flag := range cmd.Flags {
@@ -525,6 +535,9 @@ func walkYargsCmdTree(
 		ChildImports:            childImports,
 		YargsArgs:               yargsArgs,
 		HasPassthroughArg:       hasPassthroughArg,
+		MaxPositional:           maxPositional,
+		HasVariadicPositional:   hasVariadicPositional,
+		CommandDepth:            len(segments) - 1,
 		YargsFlags:              yargsFlags,
 	}
 	*cmdFiles = append(*cmdFiles, cmdFile)

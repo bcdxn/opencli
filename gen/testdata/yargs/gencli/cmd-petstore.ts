@@ -6,7 +6,7 @@ import { newPetstoreStoreCmd } from "./cmd-petstore-store";
 import { newPetstoreUserCmd } from "./cmd-petstore-user";
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, createBadUserInputError } from "./errors";
 export function newPetstoreCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}> {
@@ -38,7 +38,7 @@ export function newPetstoreCmd(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage(getPetstoreCmdHelpData());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.

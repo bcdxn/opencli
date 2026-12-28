@@ -7,7 +7,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreStoreOrderDeleteArgs {
   "id": number;
@@ -51,7 +51,7 @@ export function newPetstoreStoreOrderDeleteCmd(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage(getPetstoreStoreOrderDeleteCmdHelpData());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.
@@ -65,6 +65,10 @@ export function newPetstoreStoreOrderDeleteCmd(
       if (argv.help) {
         actions.help(getPetstoreStoreOrderDeleteCmdHelpData());
         process.exit(ExitCode.OK);
+      }
+      // argv._ holds the command path followed by values no positional argument took.
+      if (argv._.length > 3) {
+        throw createBadUserInputError(`unknown argument ${JSON.stringify(String(argv._[3]))}`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
       }
       const cmdArgs: PetstoreStoreOrderDeleteArgs = {
         id: argv.id,

@@ -4,6 +4,7 @@ package gencli
 import (
 	"github.com/bcdxn/opencli/spec"
 	"github.com/spf13/cobra"
+	"strconv"
 )
 
 func NewCmdPetstoreStoreOrderDelete(a ActionsInterface) *cobra.Command {
@@ -25,6 +26,12 @@ func NewCmdPetstoreStoreOrderDelete(a ActionsInterface) *cobra.Command {
 			cmdArgs := PetstoreStoreOrderDeleteArgs{}
 			if len(positional) > 0 {
 				cmdArgs.Id = positional[0]
+			}
+			// Values beyond the declared positional arguments are not understood by the command.
+			if len(positional) > 1 {
+				return BadUserInput("unknown argument "+strconv.Quote(positional[1]), func() error {
+					return a.UsageFunc(getSpecPetstoreStoreOrderDeleteCmd())
+				})
 			}
 			ctx := c.Context()
 			globalFlags := GlobalFlags{
