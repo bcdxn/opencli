@@ -48,10 +48,11 @@ export function helpRequested(argv: string[]): boolean {
   return flags.includes("--help") || flags.includes("-h");
 }
 
-// describeYargsFailure words yargs' own messages like the other generated CLIs: an unrecognized
-// subcommand is reported as `unknown command "<token>"`.
+// describeYargsFailure words yargs' own messages like the other generated CLIs: a single unrecognized
+// subcommand is reported as `unknown command "<token>"`. The token is the whole value yargs reports
+// (it may contain spaces); yargs' plural form (`Unknown commands: a, b`) is left as it is.
 export function describeYargsFailure(msg: string): string {
-  const unknown = /^Unknown commands?: (\S+)/.exec(msg);
+  const unknown = /^Unknown command: (.+)$/s.exec(msg);
   return unknown ? `unknown command ${JSON.stringify(unknown[1])}` : msg;
 }
 

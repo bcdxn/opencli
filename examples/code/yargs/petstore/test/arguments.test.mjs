@@ -259,3 +259,10 @@ test("a required positional may follow --", () => {
   assert.equal(code, 0, JSON.stringify(out));
   assert.ok(out.includes("petstore store order delete invoked"), JSON.stringify(out));
 });
+
+// The whole unknown value is quoted, even when it contains a space.
+test("an unknown subcommand with a space is quoted whole", () => {
+  const { code, out } = petstore("no such");
+  assert.equal(code, BAD_USER_INPUT, JSON.stringify(out));
+  assert.ok(out.includes('unknown command "no such"'), JSON.stringify(out));
+});
