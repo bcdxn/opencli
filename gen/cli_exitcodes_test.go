@@ -89,7 +89,7 @@ func TestCLI_ExitCodeCollisionWithDefault(t *testing.T) {
 	// INTERNAL_CLI_ERROR = 2 collides with the default of the undeclared BAD_USER_INPUT_ERROR.
 	doc.Global.ExitCodes = []spec.ExitCode{{Code: 2, Status: "INTERNAL_CLI_ERROR"}}
 	for _, fw := range []CLIFramework{CobraFramework, UrfaveCliFramework, YargsFramework} {
-		if _, err := CLI(doc, GenCLIWithFramework(fw)); err == nil || !strings.Contains(err.Error(), "both 2") {
+		if _, err := CLI(doc, GenCLIWithFramework(fw)); err == nil || !strings.Contains(err.Error(), "exit code 2 is used by both") {
 			t.Errorf("%s: expected collision error, got %v", fw, err)
 		}
 	}

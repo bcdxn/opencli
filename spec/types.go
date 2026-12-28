@@ -199,11 +199,16 @@ type ResolvedExitCodes struct {
 
 // ResolveExitCodes maps the statuses generated code can raise (OK, INTERNAL_CLI_ERROR and
 // BAD_USER_INPUT_ERROR) to their codes in the spec. A status the spec does not declare keeps its
-// default of 0, 1 or 2 respectively. It returns an error when two of the three end up with the same
-// code, which includes a declared code that collides with the default of an undeclared status.
+// default of 0, 1 or 2 respectively.
+//
+// It returns an error when any two codes collide. The comparison covers every declared code, whatever
+// its status, plus the defaults still in effect for the generator statuses the spec leaves out, so a
+// declared code that happens to equal such a default is rejected too.
 func ResolveExitCodes(codes []ExitCode) (ResolvedExitCodes, error) {
 	v := ResolvedExitCodes{OK: 0, Internal: 1, BadUserInput: 2}
+	declared := make(map[string]bool)
 	for _, c := range codes {
+		declared[c.Status] = true
 		switch c.Status {
 		case "OK":
 			v.OK = c.Code
@@ -213,13 +218,31 @@ func ResolveExitCodes(codes []ExitCode) (ResolvedExitCodes, error) {
 			v.BadUserInput = c.Code
 		}
 	}
-	switch {
-	case v.OK == v.Internal:
-		return v, fmt.Errorf("exit codes for OK and INTERNAL_CLI_ERROR are both %d; declare distinct codes (statuses missing from global.exitCodes default to OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2)", v.OK)
-	case v.OK == v.BadUserInput:
-		return v, fmt.Errorf("exit codes for OK and BAD_USER_INPUT_ERROR are both %d; declare distinct codes (statuses missing from global.exitCodes default to OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2)", v.OK)
-	case v.Internal == v.BadUserInput:
-		return v, fmt.Errorf("exit codes for INTERNAL_CLI_ERROR and BAD_USER_INPUT_ERROR are both %d; declare distinct codes (statuses missing from global.exitCodes default to OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2)", v.Internal)
+
+	// users maps each code to the status that holds it ("(default)" marks an undeclared status).
+	users := make(map[int]string)
+	claim := func(code int, label string) error {
+		if prev, taken := users[code]; taken {
+			return fmt.Errorf("exit code %d is used by both %s and %s; exit codes must be unique (statuses missing from global.exitCodes default to OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2)", code, prev, label)
+		}
+		users[code] = label
+		return nil
+	}
+	for _, c := range codes {
+		if err := claim(c.Code, c.Status); err != nil {
+			return v, err
+		}
+	}
+	for _, d := range []struct {
+		status string
+		code   int
+	}{{"OK", v.OK}, {"INTERNAL_CLI_ERROR", v.Internal}, {"BAD_USER_INPUT_ERROR", v.BadUserInput}} {
+		if declared[d.status] {
+			continue
+		}
+		if err := claim(d.code, d.status+" (default)"); err != nil {
+			return v, err
+		}
 	}
 	return v, nil
 }

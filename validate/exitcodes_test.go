@@ -26,8 +26,10 @@ func TestRunLogicalValidations_ExitCodes(t *testing.T) {
 		{"none declared", doc(), "", ""},
 		{"unique", doc(ok, internal), "", ""},
 		{"duplicate status", doc(ok, spec.ExitCode{Code: 5, Status: "OK"}), "duplicate exit code status 'OK'", "global.exitCodes[1]"},
-		{"duplicate code", doc(ok, spec.ExitCode{Code: 0, Status: "INTERNAL_CLI_ERROR"}), "duplicate exit code 0", "global.exitCodes[1]"},
-		{"declared code collides with default of undeclared status", doc(spec.ExitCode{Code: 2, Status: "INTERNAL_CLI_ERROR"}), "INTERNAL_CLI_ERROR and BAD_USER_INPUT_ERROR are both 2", "global.exitCodes"},
+		{"duplicate code", doc(ok, spec.ExitCode{Code: 0, Status: "INTERNAL_CLI_ERROR"}), "exit code 0 is used by both OK and INTERNAL_CLI_ERROR", "global.exitCodes"},
+		{"declared code collides with default of undeclared status", doc(spec.ExitCode{Code: 2, Status: "INTERNAL_CLI_ERROR"}), "exit code 2 is used by both INTERNAL_CLI_ERROR and BAD_USER_INPUT_ERROR (default)", "global.exitCodes"},
+		{"other status collides with default of undeclared status", doc(ok, spec.ExitCode{Code: 1, Status: "UNAUTHENTICATED_ERROR"}), "exit code 1 is used by both UNAUTHENTICATED_ERROR and INTERNAL_CLI_ERROR (default)", "global.exitCodes"},
+		{"non-generator statuses sharing a code", doc(ok, internal, spec.ExitCode{Code: 77, Status: "UNAUTHENTICATED_ERROR"}, spec.ExitCode{Code: 77, Status: "UNAUTHORIZED_ERROR"}), "exit code 77 is used by both", "global.exitCodes"},
 		{"declared code avoids defaults", doc(spec.ExitCode{Code: 10, Status: "INTERNAL_CLI_ERROR"}), "", ""},
 	}
 	for _, tt := range tests {
