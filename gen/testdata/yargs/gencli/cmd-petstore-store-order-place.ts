@@ -86,7 +86,9 @@ export function newPetstoreStoreOrderPlaceCmd(
       // Positional arguments are not registered with yargs: it registers them as options too, so a
       // value given as `--id=7` would look like a positional. They are bound here from the tokens that
       // are not options: argv._ is the command path followed by those tokens, including the ones after
-      // `--` (which only ends the options) unless the command has a passthrough argument.
+      // `--` (which only ends the options) unless the command has a passthrough argument. They are
+      // kept apart from argv, where a flag of the same name lives.
+      const _args: Record<string, any> = {};
       {
         const _rest = argv._.slice(3).map(String);
         // One converter for this argument's values, scalar or variadic: it checks the type and the
@@ -94,7 +96,7 @@ export function newPetstoreStoreOrderPlaceCmd(
         const _conv_pathToOrderBody = (v: string): any => {
           return v;
         };
-        (argv as any).pathToOrderBody = _rest.length > 0 ? _conv_pathToOrderBody(_rest.shift() as string) : undefined;
+        _args.pathToOrderBody = _rest.length > 0 ? _conv_pathToOrderBody(_rest.shift() as string) : undefined;
         if (_rest.length > 0) {
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstoreStoreOrderPlaceCmdHelpData()));
         }
@@ -104,7 +106,7 @@ export function newPetstoreStoreOrderPlaceCmd(
       const _numberErr = takeInvalidNumber();
       if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getPetstoreStoreOrderPlaceCmdHelpData()));
       const cmdArgs: PetstoreStoreOrderPlaceArgs = {
-        pathToOrderBody: argv.pathToOrderBody,
+        pathToOrderBody: _args.pathToOrderBody,
       };
       const cmdFlags: PetstoreStoreOrderPlaceFlags = {
         petId: argv.petId as number,

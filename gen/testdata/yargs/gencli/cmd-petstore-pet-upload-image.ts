@@ -76,7 +76,9 @@ export function newPetstorePetUploadImageCmd(
       // Positional arguments are not registered with yargs: it registers them as options too, so a
       // value given as `--id=7` would look like a positional. They are bound here from the tokens that
       // are not options: argv._ is the command path followed by those tokens, including the ones after
-      // `--` (which only ends the options) unless the command has a passthrough argument.
+      // `--` (which only ends the options) unless the command has a passthrough argument. They are
+      // kept apart from argv, where a flag of the same name lives.
+      const _args: Record<string, any> = {};
       {
         const _rest = argv._.slice(2).map(String);
         // One converter for this argument's values, scalar or variadic: it checks the type and the
@@ -84,12 +86,12 @@ export function newPetstorePetUploadImageCmd(
         const _conv_pathToFile = (v: string): any => {
           return v;
         };
-        (argv as any).pathToFile = _rest.length > 0 ? _conv_pathToFile(_rest.shift() as string) : undefined;
+        _args.pathToFile = _rest.length > 0 ? _conv_pathToFile(_rest.shift() as string) : undefined;
         if (_rest.length > 0) {
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstorePetUploadImageCmdHelpData()));
         }
       }
-      if ((argv as any).pathToFile === undefined) {
+      if (_args.pathToFile === undefined) {
         throw createBadUserInputError("missing required argument: <path-to-file>", () => actions.usage(getPetstorePetUploadImageCmdHelpData()));
       }
       // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
@@ -97,7 +99,7 @@ export function newPetstorePetUploadImageCmd(
       const _numberErr = takeInvalidNumber();
       if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getPetstorePetUploadImageCmdHelpData()));
       const cmdArgs: PetstorePetUploadImageArgs = {
-        pathToFile: argv.pathToFile,
+        pathToFile: _args.pathToFile,
       };
       const cmdFlags: PetstorePetUploadImageFlags = {
         id: argv.id as number,

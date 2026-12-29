@@ -65,7 +65,9 @@ export function newPetstoreStoreOrderDeleteCmd(
       // Positional arguments are not registered with yargs: it registers them as options too, so a
       // value given as `--id=7` would look like a positional. They are bound here from the tokens that
       // are not options: argv._ is the command path followed by those tokens, including the ones after
-      // `--` (which only ends the options) unless the command has a passthrough argument.
+      // `--` (which only ends the options) unless the command has a passthrough argument. They are
+      // kept apart from argv, where a flag of the same name lives.
+      const _args: Record<string, any> = {};
       {
         const _rest = argv._.slice(3).map(String);
         // One converter for this argument's values, scalar or variadic: it checks the type and the
@@ -75,16 +77,16 @@ export function newPetstoreStoreOrderDeleteCmd(
           if (v.trim() === "" || Number.isNaN(n)) throw createBadUserInputError(`invalid value for id argument: ${v}`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
           return n;
         };
-        (argv as any).id = _rest.length > 0 ? _conv_id(_rest.shift() as string) : undefined;
+        _args.id = _rest.length > 0 ? _conv_id(_rest.shift() as string) : undefined;
         if (_rest.length > 0) {
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
         }
       }
-      if ((argv as any).id === undefined) {
+      if (_args.id === undefined) {
         throw createBadUserInputError("missing required argument: <id>", () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
       }
       const cmdArgs: PetstoreStoreOrderDeleteArgs = {
-        id: argv.id,
+        id: _args.id,
       };
       setGlobalFlags({
         verbose: argv.verbose as number,

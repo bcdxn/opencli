@@ -95,7 +95,9 @@ export function newPetstoreUserCreateCmd(
       // Positional arguments are not registered with yargs: it registers them as options too, so a
       // value given as `--id=7` would look like a positional. They are bound here from the tokens that
       // are not options: argv._ is the command path followed by those tokens, including the ones after
-      // `--` (which only ends the options) unless the command has a passthrough argument.
+      // `--` (which only ends the options) unless the command has a passthrough argument. They are
+      // kept apart from argv, where a flag of the same name lives.
+      const _args: Record<string, any> = {};
       {
         const _rest = argv._.slice(2).map(String);
         // One converter for this argument's values, scalar or variadic: it checks the type and the
@@ -103,7 +105,7 @@ export function newPetstoreUserCreateCmd(
         const _conv_pathToUserBody = (v: string): any => {
           return v;
         };
-        (argv as any).pathToUserBody = _rest.length > 0 ? _conv_pathToUserBody(_rest.shift() as string) : undefined;
+        _args.pathToUserBody = _rest.length > 0 ? _conv_pathToUserBody(_rest.shift() as string) : undefined;
         if (_rest.length > 0) {
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstoreUserCreateCmdHelpData()));
         }
@@ -113,7 +115,7 @@ export function newPetstoreUserCreateCmd(
       const _numberErr = takeInvalidNumber();
       if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getPetstoreUserCreateCmdHelpData()));
       const cmdArgs: PetstoreUserCreateArgs = {
-        pathToUserBody: argv.pathToUserBody,
+        pathToUserBody: _args.pathToUserBody,
       };
       const cmdFlags: PetstoreUserCreateFlags = {
         username: argv.username as string,

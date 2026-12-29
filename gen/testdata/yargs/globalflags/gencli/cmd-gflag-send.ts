@@ -82,7 +82,9 @@ export function newGflagSendCmd(
       // Positional arguments are not registered with yargs: it registers them as options too, so a
       // value given as `--id=7` would look like a positional. They are bound here from the tokens that
       // are not options: argv._ is the command path followed by those tokens, including the ones after
-      // `--` (which only ends the options) unless the command has a passthrough argument.
+      // `--` (which only ends the options) unless the command has a passthrough argument. They are
+      // kept apart from argv, where a flag of the same name lives.
+      const _args: Record<string, any> = {};
       {
         const _rest = argv._.slice(1).map(String);
         // One converter for this argument's values, scalar or variadic: it checks the type and the
@@ -90,7 +92,7 @@ export function newGflagSendCmd(
         const _conv_recipient = (v: string): any => {
           return v;
         };
-        (argv as any).recipient = _rest.length > 0 ? _conv_recipient(_rest.shift() as string) : undefined;
+        _args.recipient = _rest.length > 0 ? _conv_recipient(_rest.shift() as string) : undefined;
         if (_rest.length > 0) {
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getGflagSendCmdHelpData()));
         }
@@ -104,7 +106,7 @@ export function newGflagSendCmd(
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getGflagSendCmdHelpData()));
       }
       const cmdArgs: GflagSendArgs = {
-        recipient: argv.recipient,
+        recipient: _args.recipient,
       };
       const cmdFlags: GflagSendFlags = {
         count: argv.count as number,

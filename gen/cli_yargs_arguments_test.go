@@ -111,11 +111,13 @@ func TestCLI_YargsArgumentKinds(t *testing.T) {
 
 	// positionals are not registered with yargs (it would register them as options too, so `--id=7`
 	// would populate one): the command string has no placeholders and the handler binds the values
-	requireContains(t, "rm", rm, `command: "rm"`, `"files": string[]`, `files: argv.files ?? []`, `_rest.splice(0).map(_conv_files)`)
-	requireContains(t, "sum", sum, `command: "sum"`, `nums: argv.nums ?? []`, "Number.isNaN(n)")
+	requireContains(t, "rm", rm, `command: "rm"`, `"files": string[]`, `files: _args.files ?? []`, `_rest.splice(0).map(_conv_files)`)
+	requireContains(t, "sum", sum, `command: "sum"`, `nums: _args.nums ?? []`, "Number.isNaN(n)")
 	requireContains(t, "plain", plain, `command: "plain"`, `as unknown as yargs.Argv<testPlainArgs>`)
 	for name, content := range map[string]string{"rm": rm, "sum": sum, "plain": plain} {
 		requireNotContains(t, name, content, ".positional(", "demandOption")
+		// positional values are kept apart from argv, where a flag of the same name lives
+		requireNotContains(t, name, content, "(argv as any)")
 	}
 
 	// passthrough: not a positional, read from argv["--"] with the parser told not to coerce it
@@ -202,8 +204,8 @@ commands:
 	cmd := files["gencli/cmd-test-paint.ts"]
 	requireContains(t, "command", cmd,
 		"TestPaintColor,", "TestPaintShades,", // the enum types are imported
-		`color: argv.color as TestPaintColor,`,
-		`shades: (argv.shades ?? []) as TestPaintShades[],`,
+		`color: _args.color as TestPaintColor,`,
+		`shades: (_args.shades ?? []) as TestPaintShades[],`,
 	)
 	requireContains(t, "params", files["gencli/params.ts"], "color: TestPaintColor", "shades: TestPaintShades[]")
 }

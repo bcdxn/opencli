@@ -153,7 +153,9 @@ export function {{.FuncName}}(
       // Positional arguments are not registered with yargs: it registers them as options too, so a
       // value given as `--id=7` would look like a positional. They are bound here from the tokens that
       // are not options: argv._ is the command path followed by those tokens, including the ones after
-      // `--` (which only ends the options) unless the command has a passthrough argument.
+      // `--` (which only ends the options) unless the command has a passthrough argument. They are
+      // kept apart from argv, where a flag of the same name lives.
+      const _args: Record<string, any> = {};
       {
         const _rest = argv._.slice({{.CommandDepth}}).map(String);
 {{- range .YargsArgs}}
@@ -179,9 +181,9 @@ export function {{.FuncName}}(
 {{- end}}
         };
 {{- if .IsVariadic}}
-        (argv as any).{{.FieldName}} = _rest.splice(0).map(_conv_{{.FieldName}});
+        _args.{{.FieldName}} = _rest.splice(0).map(_conv_{{.FieldName}});
 {{- else}}
-        (argv as any).{{.FieldName}} = _rest.length > 0 ? _conv_{{.FieldName}}(_rest.shift() as string) : undefined;
+        _args.{{.FieldName}} = _rest.length > 0 ? _conv_{{.FieldName}}(_rest.shift() as string) : undefined;
 {{- end}}
 {{- end}}
 {{- end}}
@@ -193,7 +195,7 @@ export function {{.FuncName}}(
       }
 {{- end}}
 {{- range .YargsArgs}}{{if and .IsRequired (not .IsPassthrough)}}
-      if ({{if .IsVariadic}}((argv as any).{{.FieldName}} ?? []).length === 0{{else}}(argv as any).{{.FieldName}} === undefined{{end}}) {
+      if ({{if .IsVariadic}}(_args.{{.FieldName}} ?? []).length === 0{{else}}_args.{{.FieldName}} === undefined{{end}}) {
         throw createBadUserInputError("missing required argument: <{{.RawName}}>", () => actions.usage({{$.SpecFuncName}}()));
       }
 {{- end}}{{end}}
@@ -220,7 +222,7 @@ export function {{.FuncName}}(
 {{- if .YargsArgs}}
       const cmdArgs: {{.ArgsTypeName}} = {
 {{- range .YargsArgs}}
-        {{.FieldName}}: {{if .IsPassthrough}}argv["--"] ?? []{{else if .IsVariadic}}{{if .TypeName}}(argv.{{.FieldName}} ?? []) as {{.TypeName}}[]{{else}}argv.{{.FieldName}} ?? []{{end}}{{else}}argv.{{.FieldName}}{{if .TypeName}} as {{.TypeName}}{{end}}{{end}},
+        {{.FieldName}}: {{if .IsPassthrough}}argv["--"] ?? []{{else if .IsVariadic}}{{if .TypeName}}(_args.{{.FieldName}} ?? []) as {{.TypeName}}[]{{else}}_args.{{.FieldName}} ?? []{{end}}{{else}}_args.{{.FieldName}}{{if .TypeName}} as {{.TypeName}}{{end}}{{end}},
 {{- end}}
       };
 {{- end}}

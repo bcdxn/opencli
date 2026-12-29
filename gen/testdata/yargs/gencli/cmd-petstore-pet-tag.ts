@@ -66,7 +66,9 @@ export function newPetstorePetTagCmd(
       // Positional arguments are not registered with yargs: it registers them as options too, so a
       // value given as `--id=7` would look like a positional. They are bound here from the tokens that
       // are not options: argv._ is the command path followed by those tokens, including the ones after
-      // `--` (which only ends the options) unless the command has a passthrough argument.
+      // `--` (which only ends the options) unless the command has a passthrough argument. They are
+      // kept apart from argv, where a flag of the same name lives.
+      const _args: Record<string, any> = {};
       {
         const _rest = argv._.slice(2).map(String);
         // One converter for this argument's values, scalar or variadic: it checks the type and the
@@ -74,23 +76,23 @@ export function newPetstorePetTagCmd(
         const _conv_id = (v: string): any => {
           return v;
         };
-        (argv as any).id = _rest.length > 0 ? _conv_id(_rest.shift() as string) : undefined;
+        _args.id = _rest.length > 0 ? _conv_id(_rest.shift() as string) : undefined;
         // One converter for this argument's values, scalar or variadic: it checks the type and the
         // choices and reports a bad value as bad user input.
         const _conv_tags = (v: string): any => {
           return v;
         };
-        (argv as any).tags = _rest.splice(0).map(_conv_tags);
+        _args.tags = _rest.splice(0).map(_conv_tags);
       }
-      if ((argv as any).id === undefined) {
+      if (_args.id === undefined) {
         throw createBadUserInputError("missing required argument: <id>", () => actions.usage(getPetstorePetTagCmdHelpData()));
       }
-      if (((argv as any).tags ?? []).length === 0) {
+      if ((_args.tags ?? []).length === 0) {
         throw createBadUserInputError("missing required argument: <tags>", () => actions.usage(getPetstorePetTagCmdHelpData()));
       }
       const cmdArgs: PetstorePetTagArgs = {
-        id: argv.id,
-        tags: argv.tags ?? [],
+        id: _args.id,
+        tags: _args.tags ?? [],
         httpArguments: argv["--"] ?? [],
       };
       setGlobalFlags({
