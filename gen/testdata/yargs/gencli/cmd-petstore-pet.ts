@@ -56,7 +56,7 @@ export function newPetstorePetCmd(
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
-        });
+        }); // the handler binds the positional arguments, so yargs cannot infer the argv type
     },
     handler: async (argv: yargs.ArgumentsCamelCase<{}>) => {
       if (argv.help) {

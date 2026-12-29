@@ -29,17 +29,13 @@ export function newGflagEchoCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, gflagEchoArgs> {
   return {
-    command: "echo [text]",
+    command: "echo",
     describe: "Echo a single argument back",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<gflagEchoArgs> => {
       return argv
         // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
         // positional values are left to the action, as in the other generated CLIs.
         .strictCommands(false)
-        .positional("text", {
-          describe: "",
-          type: "string",
-        })
         // Leftover values are reported and bound as typed (`1e3`, not 1000); a number argument is
         // still converted through its own `type`.
         .parserConfiguration({ "parse-positional-numbers": false })
@@ -69,26 +65,25 @@ export function newGflagEchoCmd(
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
-        });
+        }) as unknown as yargs.Argv<gflagEchoArgs>; // the handler binds the positional arguments, so yargs cannot infer the argv type
     },
     handler: async (argv: yargs.ArgumentsCamelCase<gflagEchoArgs>) => {
       if (argv.help) {
         actions.help(getGflagEchoCmdHelpData());
         process.exit(ExitCode.OK);
       }
-      // argv._ holds the command path followed by values no positional argument took. yargs binds
-      // positionals before it reads the values after `--`, so those are left over too: they are
-      // still positional values (`--` only ends the options), so bind them to the free arguments.
+      // Positional arguments are not registered with yargs: it registers them as options too, so a
+      // value given as `--id=7` would look like a positional. They are bound here from the tokens that
+      // are not options: argv._ is the command path followed by those tokens, including the ones after
+      // `--` (which only ends the options) unless the command has a passthrough argument.
       {
         const _rest = argv._.slice(1).map(String);
-        // One converter for this argument's values after `--`, scalar or variadic: it checks the type
-        // and the choices and reports a bad value as bad user input.
+        // One converter for this argument's values, scalar or variadic: it checks the type and the
+        // choices and reports a bad value as bad user input.
         const _conv_text = (v: string): any => {
           return v;
         };
-        if ((argv as any).text === undefined && _rest.length > 0) {
-          (argv as any).text = _conv_text(_rest.shift() as string);
-        }
+        (argv as any).text = _rest.length > 0 ? _conv_text(_rest.shift() as string) : undefined;
         if (_rest.length > 0) {
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getGflagEchoCmdHelpData()));
         }

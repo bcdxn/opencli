@@ -276,3 +276,14 @@ test("an unknown argument keeps its typed form", () => {
   const bound = petstore("pet", "add", "--", "007");
   assert.ok(bound.out.includes("path-to-req-body: 007"), JSON.stringify(bound.out));
 });
+
+// A positional argument is not an option: giving its name as a flag does not supply it.
+test("a positional argument cannot be given as a flag", () => {
+  for (const args of [["store", "order", "delete", "--id=7"], ["store", "order", "delete", "--id", "7"], ["pet", "add", "--path-to-req-body=x.json"]]) {
+    const { code, out } = petstore(...args);
+    assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+    assert.ok(!out.includes("invoked"), `the action must not run: ${JSON.stringify(out)}`);
+  }
+  const ok = petstore("store", "order", "delete", "-1");
+  assert.equal(ok.code, 0, JSON.stringify(ok.out));
+});

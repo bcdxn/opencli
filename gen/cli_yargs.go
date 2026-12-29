@@ -840,24 +840,10 @@ func yargsCommandDSL(cmd *spec.CommandItem) string {
 		aliases = append(aliases, alias)
 	}
 
-	args := []string{}
-	for _, arg := range cmd.Args {
-		if arg.Passthrough {
-			continue
-		}
-		name := arg.Name
-		if arg.Variadic {
-			name += ".."
-		}
-		// Every positional is optional in the command string: yargs checks `<name>` before it reads the
-		// values after `--`, so required ones are enforced by the generated handler instead.
-		args = append(args, "["+name+"]")
-	}
-
-	cmdDSL := []string{strings.Join(aliases, "|")}
-	cmdDSL = append(cmdDSL, args...)
-
-	return strings.Join(cmdDSL, " ")
+	// Positional arguments are not part of the command string: the generated handler binds them from the
+	// tokens that are not options, because yargs registers a positional as an option too (`--id=7`
+	// would populate it) and reads the values after `--` too late to bind them.
+	return strings.Join(aliases, "|")
 }
 
 // numberCoerceCall renders the generated numberCoerce(...) call for a number or integer flag.

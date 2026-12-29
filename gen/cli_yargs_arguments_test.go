@@ -15,15 +15,15 @@ func TestYargsCommandDSL(t *testing.T) {
 		want string
 	}{
 		{"no arguments", spec.CommandItem{Segment: "list"}, "list"},
-		{"required", spec.CommandItem{Segment: "get", Args: []spec.ArgumentItem{{Name: "id", Required: true}}}, "get [id]"},
-		{"optional", spec.CommandItem{Segment: "add", Args: []spec.ArgumentItem{{Name: "path"}}}, "add [path]"},
-		{"required then optional", spec.CommandItem{Segment: "x", Args: []spec.ArgumentItem{{Name: "a", Required: true}, {Name: "b"}}}, "x [a] [b]"},
-		{"required variadic", spec.CommandItem{Segment: "rm", Args: []spec.ArgumentItem{{Name: "files", Required: true, Variadic: true}}}, "rm [files..]"},
-		{"optional variadic", spec.CommandItem{Segment: "rm", Args: []spec.ArgumentItem{{Name: "files", Variadic: true}}}, "rm [files..]"},
-		{"required then variadic", spec.CommandItem{Segment: "cp", Args: []spec.ArgumentItem{{Name: "dest", Required: true}, {Name: "src", Variadic: true}}}, "cp [dest] [src..]"},
+		{"required", spec.CommandItem{Segment: "get", Args: []spec.ArgumentItem{{Name: "id", Required: true}}}, "get"},
+		{"optional", spec.CommandItem{Segment: "add", Args: []spec.ArgumentItem{{Name: "path"}}}, "add"},
+		{"required then optional", spec.CommandItem{Segment: "x", Args: []spec.ArgumentItem{{Name: "a", Required: true}, {Name: "b"}}}, "x"},
+		{"required variadic", spec.CommandItem{Segment: "rm", Args: []spec.ArgumentItem{{Name: "files", Required: true, Variadic: true}}}, "rm"},
+		{"optional variadic", spec.CommandItem{Segment: "rm", Args: []spec.ArgumentItem{{Name: "files", Variadic: true}}}, "rm"},
+		{"required then variadic", spec.CommandItem{Segment: "cp", Args: []spec.ArgumentItem{{Name: "dest", Required: true}, {Name: "src", Variadic: true}}}, "cp"},
 		{"passthrough is not positional", spec.CommandItem{Segment: "list", Args: []spec.ArgumentItem{{Name: "rest", Passthrough: true}}}, "list"},
-		{"passthrough after positional", spec.CommandItem{Segment: "run", Args: []spec.ArgumentItem{{Name: "n"}, {Name: "rest", Passthrough: true, Required: true}}}, "run [n]"},
-		{"command aliases", spec.CommandItem{Segment: "list", Aliases: []string{"ls"}, Args: []spec.ArgumentItem{{Name: "q"}}}, "list|ls [q]"},
+		{"passthrough after positional", spec.CommandItem{Segment: "run", Args: []spec.ArgumentItem{{Name: "n"}, {Name: "rest", Passthrough: true, Required: true}}}, "run"},
+		{"command aliases", spec.CommandItem{Segment: "list", Aliases: []string{"ls"}, Args: []spec.ArgumentItem{{Name: "q"}}}, "list|ls"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -109,14 +109,18 @@ func TestCLI_YargsArgumentKinds(t *testing.T) {
 	plain := files["gencli/cmd-test-plain.ts"]
 	params := files["gencli/params.ts"]
 
-	// command strings use yargs' grammar
-	requireContains(t, "rm", rm, `command: "rm [files..]"`, `array: true`, `"files": string[]`, `files: argv.files ?? []`)
-	requireContains(t, "sum", sum, `command: "sum [nums..]"`, `type: "number"`, `array: true`, `nums: argv.nums ?? []`)
-	requireContains(t, "plain", plain, `command: "plain [id]"`, `demandOption: true`)
+	// positionals are not registered with yargs (it would register them as options too, so `--id=7`
+	// would populate one): the command string has no placeholders and the handler binds the values
+	requireContains(t, "rm", rm, `command: "rm"`, `"files": string[]`, `files: argv.files ?? []`, `_rest.splice(0).map(_conv_files)`)
+	requireContains(t, "sum", sum, `command: "sum"`, `nums: argv.nums ?? []`, "Number.isNaN(n)")
+	requireContains(t, "plain", plain, `command: "plain"`, `as unknown as yargs.Argv<testPlainArgs>`)
+	for name, content := range map[string]string{"rm": rm, "sum": sum, "plain": plain} {
+		requireNotContains(t, name, content, ".positional(", "demandOption")
+	}
 
 	// passthrough: not a positional, read from argv["--"] with the parser told not to coerce it
 	requireContains(t, "run", run,
-		`command: "run [count]"`,
+		`command: "run"`,
 		`"--"?: string[]`,
 		`extra: argv["--"] ?? []`,
 		`.parserConfiguration({ "populate--": true, "parse-positional-numbers": false })`,
@@ -140,8 +144,8 @@ func TestCLI_YargsArgumentKinds(t *testing.T) {
 // Required-ness of variadic and passthrough arguments, minItems and maxItems are the action's to check
 // (it may fire its own usage or error helpers): beyond what yargs itself enforces through the command
 // string, the generated handler must not validate them.
-// The checks for values no positional took, and for required positionals, are not list constraints.
-var unknownArgumentCheck = regexp.MustCompile(`(?s)// argv\._ holds.*?\n      }\n`)
+// The block that binds and converts positional values, and the checks for required ones, are not list constraints.
+var unknownArgumentCheck = regexp.MustCompile(`(?s)// Positional arguments are not registered with yargs.*?\n      }\n`)
 var requiredArgumentCheck = regexp.MustCompile(`\n?      if \([^\n]*\) \{\n        throw createBadUserInputError\("missing required argument[^\n]*\n      \}`)
 
 func TestCLI_YargsDoesNotEnforceListConstraints(t *testing.T) {

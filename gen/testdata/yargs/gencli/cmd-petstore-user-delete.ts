@@ -59,16 +59,17 @@ export function newPetstoreUserDeleteCmd(
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
-        });
+        }) as unknown as yargs.Argv<petstoreUserDeleteArgs>; // the handler binds the positional arguments, so yargs cannot infer the argv type
     },
     handler: async (argv: yargs.ArgumentsCamelCase<petstoreUserDeleteArgs>) => {
       if (argv.help) {
         actions.help(getPetstoreUserDeleteCmdHelpData());
         process.exit(ExitCode.OK);
       }
-      // argv._ holds the command path followed by values no positional argument took. yargs binds
-      // positionals before it reads the values after `--`, so those are left over too: they are
-      // still positional values (`--` only ends the options), so bind them to the free arguments.
+      // Positional arguments are not registered with yargs: it registers them as options too, so a
+      // value given as `--id=7` would look like a positional. They are bound here from the tokens that
+      // are not options: argv._ is the command path followed by those tokens, including the ones after
+      // `--` (which only ends the options) unless the command has a passthrough argument.
       {
         const _rest = argv._.slice(2).map(String);
         if (_rest.length > 0) {

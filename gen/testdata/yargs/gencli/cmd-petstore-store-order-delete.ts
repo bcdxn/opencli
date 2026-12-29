@@ -19,20 +19,13 @@ export function newPetstoreStoreOrderDeleteCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, petstoreStoreOrderDeleteArgs> {
   return {
-    command: "delete [id]",
+    command: "delete",
     describe: "Delete purchase order by ID",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreStoreOrderDeleteArgs> => {
       return argv
         // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
         // positional values are left to the action, as in the other generated CLIs.
         .strictCommands(false)
-        .positional("id", {
-          describe: "",
-          type: "number",
-          // Required positionals are enforced by the handler (yargs would check them before it reads the
-          // values after `--`); this only makes the inferred argv type non-optional.
-          demandOption: true,
-        })
         // Leftover values are reported and bound as typed (`1e3`, not 1000); a number argument is
         // still converted through its own `type`.
         .parserConfiguration({ "parse-positional-numbers": false })
@@ -62,28 +55,27 @@ export function newPetstoreStoreOrderDeleteCmd(
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
-        });
+        }) as unknown as yargs.Argv<petstoreStoreOrderDeleteArgs>; // the handler binds the positional arguments, so yargs cannot infer the argv type
     },
     handler: async (argv: yargs.ArgumentsCamelCase<petstoreStoreOrderDeleteArgs>) => {
       if (argv.help) {
         actions.help(getPetstoreStoreOrderDeleteCmdHelpData());
         process.exit(ExitCode.OK);
       }
-      // argv._ holds the command path followed by values no positional argument took. yargs binds
-      // positionals before it reads the values after `--`, so those are left over too: they are
-      // still positional values (`--` only ends the options), so bind them to the free arguments.
+      // Positional arguments are not registered with yargs: it registers them as options too, so a
+      // value given as `--id=7` would look like a positional. They are bound here from the tokens that
+      // are not options: argv._ is the command path followed by those tokens, including the ones after
+      // `--` (which only ends the options) unless the command has a passthrough argument.
       {
         const _rest = argv._.slice(3).map(String);
-        // One converter for this argument's values after `--`, scalar or variadic: it checks the type
-        // and the choices and reports a bad value as bad user input.
+        // One converter for this argument's values, scalar or variadic: it checks the type and the
+        // choices and reports a bad value as bad user input.
         const _conv_id = (v: string): any => {
           const n = Number(v);
           if (v.trim() === "" || Number.isNaN(n)) throw createBadUserInputError(`invalid value for id argument: ${v}`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
           return n;
         };
-        if ((argv as any).id === undefined && _rest.length > 0) {
-          (argv as any).id = _conv_id(_rest.shift() as string);
-        }
+        (argv as any).id = _rest.length > 0 ? _conv_id(_rest.shift() as string) : undefined;
         if (_rest.length > 0) {
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
         }
