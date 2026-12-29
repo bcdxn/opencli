@@ -10,7 +10,7 @@ import { loadConfig, setCliArgv } from "./config";
 {{- end}}
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode{{if usesNumberCoerce .GlobalFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, resetInvalidNumbers{{end}} } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, setRunArgv{{if usesNumberCoerce .GlobalFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, resetInvalidNumbers{{end}} } from "./errors";
 import { defaultHelpFn, defaultUsageFn } from "./help";
 
 export async function run(
@@ -26,6 +26,8 @@ export async function run(
   loadConfig();
 
 {{- end}}
+  // The command line help is detected in (see helpRequested), not the host process's.
+  setRunArgv(hideBin(argv));
 {{- if .UsesNumberCoerce}}
   // Forget number problems recorded by an earlier, abandoned parse in this process.
   resetInvalidNumbers();
@@ -73,7 +75,7 @@ export async function run(
       type: "boolean",
     })
     .fail(async (msg: string, err: Error) => {
-      if (process.argv.includes("--help") || process.argv.includes("-h")) {
+      if (helpRequested()) {
         defaultHelpFn(getRootCmdHelpData());
         process.exit(ExitCode.OK);
       }
@@ -84,7 +86,7 @@ export async function run(
         process.exit(err.code);
       }
 
-      console.log(msg);
+      console.log(describeYargsFailure(msg));
       defaultUsageFn(getRootCmdHelpData());
       // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
       // Error object; those are user mistakes. An Error means something broke while running the command.

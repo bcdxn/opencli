@@ -12,12 +12,8 @@ import (
 
 var globalFlagVerboseCount int // global count flag --verbose, written by the flag's Config.Count
 
-// argsAfterDash is how many command line arguments followed the `--` terminator on the last Run,
-// or -1 when there was none. urfave/cli usually drops the terminator from a command's arguments, so
-// Run records where it was and splitAtDash uses that to tell passthrough arguments from positional
-// ones. A command run without going through Run (for example, a generated command constructor
-// invoked directly) has no terminator recorded, so all of its arguments are treated as positional.
-var argsAfterDash = -1
+// dashKey carries where the `--` terminator was on the command line of a run, in its context.
+type dashKey struct{}
 
 // countAfterDash returns the number of arguments after the first `--` terminator in args, where
 // args[0] is the program name, or -1 when there is no terminator.
@@ -30,11 +26,45 @@ func countAfterDash(args []string) int {
 	return -1
 }
 
+// withDash records where the `--` terminator is in args (args[0] is the program name) in the context
+// the command is run with. It has to be read before urfave/cli parses the arguments: a command that is
+// run on its own is its own root, and urfave/cli has already dropped the terminator from what it reports.
+func withDash(ctx context.Context, args []string) context.Context {
+	return context.WithValue(ctx, dashKey{}, countAfterDash(args))
+}
+
+// RunCommand runs cmd, a generated command built on its own (for example NewCmdPetstoreList), with
+// args (args[0] is the program name). Use it instead of cmd.Run for a leaf command, so the arguments
+// after `--` are told apart from the others. It is not needed for the root command (see RunArgs).
+func RunCommand(ctx context.Context, cmd *cli.Command, args []string) error {
+	return cmd.Run(withDash(ctx, args), args)
+}
+
+// argsAfterDash is how many of the command's arguments followed the `--` terminator on the command
+// line, or -1 when there was none. urfave/cli drops the terminator from a command's arguments (or, after
+// a negative number such as `-1`, keeps it), so where it was comes from the run's context (RunArgs and
+// RunCommand record it) and otherwise from the root command, whose arguments are the raw command line
+// after the root flags. It belongs to the run being made, so nothing is shared between runs.
+func argsAfterDash(ctx context.Context, c *cli.Command) int {
+	if n, ok := ctx.Value(dashKey{}).(int); ok {
+		return n
+	}
+	lineage := c.Lineage()
+	raw := lineage[len(lineage)-1].Args().Slice()
+	for i, arg := range raw {
+		if arg == "--" {
+			return len(raw) - i - 1
+		}
+	}
+	return -1
+}
+
 // splitAtDash splits a command's arguments into the positional ones (before the `--` terminator)
 // and the passthrough ones (after it). urfave/cli stops parsing at a negative number such as `-1`
 // and then keeps the terminator in the arguments, so a terminator left at the boundary is removed.
-func splitAtDash(args []string) (positional, passthrough []string) {
-	n := argsAfterDash
+func splitAtDash(ctx context.Context, c *cli.Command) (positional, passthrough []string) {
+	args := c.Args().Slice()
+	n := argsAfterDash(ctx, c)
 	if n < 0 || n > len(args) {
 		return args, nil
 	}
@@ -43,6 +73,14 @@ func splitAtDash(args []string) (positional, passthrough []string) {
 		positional = positional[:len(positional)-1]
 	}
 	return positional, passthrough
+}
+
+// positionalArgs returns the positional values of a command that has no passthrough argument: the
+// `--` terminator is not a value, and the values after it are positional ones (`--` only ends the
+// options), so they are kept, in order, after the ones before it.
+func positionalArgs(ctx context.Context, c *cli.Command) []string {
+	positional, rest := splitAtDash(ctx, c)
+	return append(append([]string{}, positional...), rest...)
 }
 
 // actionStarted is set by a leaf command as it begins to run, so that an error returned before that
@@ -57,15 +95,9 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 
 // RunArgs executes the root urfave command with the given arguments (args[0] is the program name)
 // and returns an exit code.
-//
-// Prefer it to calling a generated command's Run directly: urfave/cli drops the `--` terminator
-// before a command runs, so RunArgs is what records where it was for this invocation. A command run
-// any other way treats all of its arguments as positional.
 func RunArgs(ctx context.Context, actions ActionsInterface, args []string) int {
 	actionStarted = false
-	argsAfterDash = countAfterDash(args)
-	defer func() { argsAfterDash = -1 }() // never leak this invocation's boundary into another run
-	globalFlagVerboseCount = 0            // counting flags only ever increment; start from zero on every run
+	globalFlagVerboseCount = 0 // counting flags only ever increment; start from zero on every run
 	// Load config file from disk (JSON/YAML/TOML) for $FILE alternative sources
 	loadConfig()
 
@@ -82,7 +114,7 @@ func RunArgs(ctx context.Context, actions ActionsInterface, args []string) int {
 	})
 
 	// Run the CLI
-	if err := rootCmd.Run(ctx, args); err != nil {
+	if err := rootCmd.Run(withDash(ctx, args), args); err != nil {
 		fmt.Fprintf(actions.IOStreams().Out(), "error: %v\n\n", err.Error())
 
 		if cliErr, ok := errors.AsType[*CLIError](err); ok {

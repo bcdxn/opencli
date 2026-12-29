@@ -4,6 +4,7 @@ package gencli
 import (
 	"github.com/bcdxn/opencli/spec"
 	"github.com/spf13/cobra"
+	"strconv"
 )
 
 func NewCmdPetstoreList(a ActionsInterface) *cobra.Command {
@@ -21,6 +22,12 @@ func NewCmdPetstoreList(a ActionsInterface) *cobra.Command {
 			_ = positional
 			cmdArgs := PetstoreListArgs{}
 			cmdArgs.HttpArguments = passthrough
+			// Values beyond the declared positional arguments are not understood by the command.
+			if len(positional) > 0 {
+				return BadUserInput("unknown argument "+strconv.Quote(positional[0]), func() error {
+					return a.UsageFunc(getSpecPetstoreListCmd())
+				})
+			}
 			ctx := c.Context()
 			globalFlags := GlobalFlags{
 				Verbose: flagVerbose,

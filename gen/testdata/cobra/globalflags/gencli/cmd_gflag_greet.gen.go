@@ -4,6 +4,7 @@ package gencli
 import (
 	"github.com/bcdxn/opencli/spec"
 	"github.com/spf13/cobra"
+	"strconv"
 )
 
 func NewCmdGflagGreet(a ActionsInterface) *cobra.Command {
@@ -14,6 +15,12 @@ func NewCmdGflagGreet(a ActionsInterface) *cobra.Command {
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
 			actionStarted = true
+			// Values beyond the declared positional arguments are not understood by the command.
+			if len(args) > 0 {
+				return BadUserInput("unknown argument "+strconv.Quote(args[0]), func() error {
+					return a.UsageFunc(getSpecGflagGreetCmd())
+				})
+			}
 			if err := checkAltSource(c.Flags().Changed("name"), "name", "string", false, []AltSource{{Type: "$ENV", Property: "GFLAG_NAME"}, {Type: "$FILE", Property: "$.greeting.name"}}); err != nil {
 				return BadUserInput(err.Error(), func() error {
 					return a.UsageFunc(getSpecGflagGreetCmd())

@@ -5,6 +5,7 @@ import (
 	"context"
 	"github.com/bcdxn/opencli/spec"
 	"github.com/urfave/cli/v3"
+	"strconv"
 )
 
 func NewCmdPetstoreList(a ActionsInterface) *cli.Command {
@@ -19,10 +20,16 @@ func NewCmdPetstoreList(a ActionsInterface) *cli.Command {
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
 			// Arguments after the `--` terminator are passthrough arguments; the rest are positional.
-			positional, passthrough := splitAtDash(c.Args().Slice())
+			positional, passthrough := splitAtDash(ctx, c)
 			_ = positional
 			cmdArgs := PetstoreListArgs{}
 			cmdArgs.HttpArguments = passthrough
+			// Values beyond the declared positional arguments are not understood by the command.
+			if len(positional) > 0 {
+				return BadUserInput("unknown argument "+strconv.Quote(positional[0]), func() error {
+					return a.UsageFunc(getSpecPetstoreListCmd())
+				})
+			}
 			ctx = WithGlobalFlags(ctx, GlobalFlags{
 				Verbose: globalFlagVerboseCount,
 			})

@@ -40,7 +40,6 @@ func TestPositionalArgumentKinds(t *testing.T) {
 		{"negative number and nothing after --", []string{"pet", "tag", "-1", "a", "--"}, []string{"id: -1", `tags: ["a"]`}},
 		{"nothing after --", []string{"pet", "tag", "7", "a", "--"}, []string{"id: 7", `tags: ["a"]`}},
 		{"only passthrough, no positionals", []string{"list", "--", "--foo", "bar"}, []string{`passthrough: ["--foo","bar"]`}},
-		{"values without -- are not passthrough", []string{"list", "foo"}, nil},
 		{"no arguments at all", []string{"list"}, nil},
 	}
 	for _, tt := range tests {
@@ -155,8 +154,8 @@ func TestListConstraintsAreLeftToTheAction(t *testing.T) {
 	}
 }
 
-// RunArgs takes its arguments explicitly, and the `--` boundary it records is per invocation: it
-// neither depends on os.Args nor leaks into a later command run any other way.
+// The `--` boundary is read from the command being run, not recorded in package state: RunArgs takes its
+// arguments explicitly, and a command built with its constructor and run directly sees the same boundary.
 func TestPassthroughBoundaryIsPerInvocation(t *testing.T) {
 	run := func(args ...string) string {
 		streams, _, out, _ := gencli.TestIOS()
@@ -175,19 +174,43 @@ func TestPassthroughBoundaryIsPerInvocation(t *testing.T) {
 		}
 	})
 
-	t.Run("a previous run leaves nothing behind", func(t *testing.T) {
-		run("list", "--", "--foo", "bar")
+	t.Run("a command run directly sees the boundary too", func(t *testing.T) {
+		run("list", "--", "--foo", "bar") // an earlier run must not matter
 
-		// A command built with its constructor and run directly never goes through RunArgs, so it
-		// sees no terminator: everything is positional instead of using the previous run's boundary.
-		streams, _, out, _ := gencli.TestIOS()
-		actions := NewActions("test")
-		actions.IOS = streams
-		if err := gencli.NewCmdPetstore(actions).Run(context.Background(), []string{"petstore", "list", "--", "--foo"}); err != nil {
+		direct := func(args ...string) (string, error) {
+			streams, _, out, _ := gencli.TestIOS()
+			actions := NewActions("test")
+			actions.IOS = streams
+			err := gencli.NewCmdPetstore(actions).Run(context.Background(), append([]string{"petstore"}, args...))
+			return out.String(), err
+		}
+
+		out, err := direct("list", "--", "--foo")
+		if want := []string{`passthrough: ["--foo"]`}; err != nil || !slices.Equal(argumentLines(out), want) {
+			t.Fatalf("arguments = %q (err %v), want %q", argumentLines(out), err, want)
+		}
+		// a leaf run on its own is its own root: RunCommand records the boundary before urfave/cli parses
+		leaf := func(args ...string) (string, error) {
+			streams, _, out, _ := gencli.TestIOS()
+			actions := NewActions("test")
+			actions.IOS = streams
+			err := gencli.RunCommand(context.Background(), gencli.NewCmdPetstoreList(actions), append([]string{"list"}, args...))
+			return out.String(), err
+		}
+		out, err = leaf("--", "--foo")
+		if want := []string{`passthrough: ["--foo"]`}; err != nil || !slices.Equal(argumentLines(out), want) {
+			t.Fatalf("leaf arguments = %q (err %v), want %q", argumentLines(out), err, want)
+		}
+		if _, err := leaf("extra"); err == nil || !strings.Contains(err.Error(), `unknown argument "extra"`) {
+			t.Fatalf("leaf: error = %v, want an unknown argument error", err)
+		}
+		// urfave/cli keeps the terminator after a negative number; it is not an argument
+		if _, err := direct("store", "order", "delete", "-1", "--"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if got := argumentLines(out.String()); len(got) != 0 {
-			t.Fatalf("arguments = %q, want none: a constructor-based run must not inherit a stale boundary", got)
+		// ...but a `--` given as data is
+		if out, err := direct("store", "order", "delete", "--", "--"); err != nil || !strings.Contains(out, "invoked") {
+			t.Fatalf("a literal -- value must bind, got %q (err %v)", out, err)
 		}
 	})
 }

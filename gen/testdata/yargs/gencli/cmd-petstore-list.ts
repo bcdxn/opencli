@@ -7,7 +7,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreListArgs {
   "--"?: string[];
@@ -35,7 +35,7 @@ export function newPetstoreListCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested()) {
             actions.help(getPetstoreListCmdHelpData());
             process.exit(ExitCode.OK);
           }
@@ -46,7 +46,7 @@ export function newPetstoreListCmd(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage(getPetstoreListCmdHelpData());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.
@@ -54,12 +54,24 @@ export function newPetstoreListCmd(
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
-        });
+        }) as unknown as yargs.Argv<petstoreListArgs>; // the handler binds the positional arguments, so yargs cannot infer the argv type
     },
     handler: async (argv: yargs.ArgumentsCamelCase<petstoreListArgs>) => {
       if (argv.help) {
         actions.help(getPetstoreListCmdHelpData());
         process.exit(ExitCode.OK);
+      }
+      // Positional arguments are not registered with yargs: it registers them as options too, so a
+      // value given as `--id=7` would look like a positional. They are bound here from the tokens that
+      // are not options: argv._ is the command path followed by those tokens, including the ones after
+      // `--` (which only ends the options) unless the command has a passthrough argument. They are
+      // kept apart from argv, where a flag of the same name lives.
+      const _args: Record<string, any> = {};
+      {
+        const _rest = argv._.slice(1).map(String);
+        if (_rest.length > 0) {
+          throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstoreListCmdHelpData()));
+        }
       }
       const cmdArgs: PetstoreListArgs = {
         httpArguments: argv["--"] ?? [],

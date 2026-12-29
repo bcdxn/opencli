@@ -7,7 +7,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstorePetTagArgs {
   "id": string;
@@ -21,28 +21,13 @@ export function newPetstorePetTagCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, petstorePetTagArgs> {
   return {
-    command: "tag <id> <tags..>",
+    command: "tag",
     describe: "Add one or more tags to a pet",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstorePetTagArgs> => {
       return argv
         // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
         // positional values are left to the action, as in the other generated CLIs.
         .strictCommands(false)
-        .positional("id", {
-          describe: "",
-          type: "string",
-          // yargs enforces required positionals through the <name> in the command string; this only
-          // makes the inferred argv type non-optional.
-          demandOption: true,
-        })
-        .positional("tags", {
-          describe: "",
-          type: "string",
-          array: true,
-          // yargs enforces required positionals through the <name> in the command string; this only
-          // makes the inferred argv type non-optional.
-          demandOption: true,
-        })
         // Arguments after `--` are exposed as argv["--"], untouched: no number coercion.
         .parserConfiguration({ "populate--": true, "parse-positional-numbers": false })
         .help(false)
@@ -52,7 +37,7 @@ export function newPetstorePetTagCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested()) {
             actions.help(getPetstorePetTagCmdHelpData());
             process.exit(ExitCode.OK);
           }
@@ -63,7 +48,7 @@ export function newPetstorePetTagCmd(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage(getPetstorePetTagCmdHelpData());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.
@@ -71,16 +56,43 @@ export function newPetstorePetTagCmd(
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
-        });
+        }) as unknown as yargs.Argv<petstorePetTagArgs>; // the handler binds the positional arguments, so yargs cannot infer the argv type
     },
     handler: async (argv: yargs.ArgumentsCamelCase<petstorePetTagArgs>) => {
       if (argv.help) {
         actions.help(getPetstorePetTagCmdHelpData());
         process.exit(ExitCode.OK);
       }
+      // Positional arguments are not registered with yargs: it registers them as options too, so a
+      // value given as `--id=7` would look like a positional. They are bound here from the tokens that
+      // are not options: argv._ is the command path followed by those tokens, including the ones after
+      // `--` (which only ends the options) unless the command has a passthrough argument. They are
+      // kept apart from argv, where a flag of the same name lives.
+      const _args: Record<string, any> = {};
+      {
+        const _rest = argv._.slice(2).map(String);
+        // One converter for this argument's values, scalar or variadic: it checks the type and the
+        // choices and reports a bad value as bad user input.
+        const _conv_id = (v: string): any => {
+          return v;
+        };
+        _args.id = _rest.length > 0 ? _conv_id(_rest.shift() as string) : undefined;
+        // One converter for this argument's values, scalar or variadic: it checks the type and the
+        // choices and reports a bad value as bad user input.
+        const _conv_tags = (v: string): any => {
+          return v;
+        };
+        _args.tags = _rest.splice(0).map(_conv_tags);
+      }
+      if (_args.id === undefined) {
+        throw createBadUserInputError("missing required argument: <id>", () => actions.usage(getPetstorePetTagCmdHelpData()));
+      }
+      if ((_args.tags ?? []).length === 0) {
+        throw createBadUserInputError("missing required argument: <tags>", () => actions.usage(getPetstorePetTagCmdHelpData()));
+      }
       const cmdArgs: PetstorePetTagArgs = {
-        id: argv.id,
-        tags: argv.tags ?? [],
+        id: _args.id,
+        tags: _args.tags ?? [],
         httpArguments: argv["--"] ?? [],
       };
       setGlobalFlags({

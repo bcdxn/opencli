@@ -40,6 +40,31 @@ export class ValidationError extends Error {
   }
 }
 
+// The command line of the run in progress: the tokens given to run(), which are not always the ones
+// of the host process (process.argv) when a generated CLI is embedded or driven from tests.
+let runArgv: string[] = [];
+
+export function setRunArgv(argv: string[]): void {
+  runArgv = argv;
+}
+
+// helpRequested reports whether --help or -h was given as a flag on the command line of the run in
+// progress. Anything after `--` is data for the command (a passthrough argument), so `-- --help` does
+// not ask for help.
+export function helpRequested(): boolean {
+  const dash = runArgv.indexOf("--");
+  const flags = dash < 0 ? runArgv : runArgv.slice(0, dash);
+  return flags.includes("--help") || flags.includes("-h");
+}
+
+// describeYargsFailure words yargs' own messages like the other generated CLIs: a single unrecognized
+// subcommand is reported as `unknown command "<token>"`. The token is the whole value yargs reports
+// (it may contain spaces); yargs' plural form (`Unknown commands: a, b`) is left as it is.
+export function describeYargsFailure(msg: string): string {
+  const unknown = /^Unknown command: (.+)$/s.exec(msg);
+  return unknown ? `unknown command ${JSON.stringify(unknown[1])}` : msg;
+}
+
 export function createInternalError(message: string, usageFn: HelpFn): CliError {
   return new CliError(message, ExitCode.InternalErr, usageFn);
 }

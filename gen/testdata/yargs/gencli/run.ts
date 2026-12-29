@@ -8,7 +8,7 @@ import { newPetstoreUserCmd } from "./cmd-petstore-user";
 import { loadConfig, setCliArgv } from "./config";
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, resetInvalidNumbers } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, setRunArgv, resetInvalidNumbers } from "./errors";
 import { defaultHelpFn, defaultUsageFn } from "./help";
 
 export async function run(
@@ -21,6 +21,8 @@ export async function run(
   setCliArgv(hideBin(argv));
   // Load config file from disk (JSON/YAML/TOML) for $FILE alternative sources.
   loadConfig();
+  // The command line help is detected in (see helpRequested), not the host process's.
+  setRunArgv(hideBin(argv));
   // Forget number problems recorded by an earlier, abandoned parse in this process.
   resetInvalidNumbers();
   await yargs(hideBin(argv))
@@ -43,7 +45,7 @@ export async function run(
       type: "boolean",
     })
     .fail(async (msg: string, err: Error) => {
-      if (process.argv.includes("--help") || process.argv.includes("-h")) {
+      if (helpRequested()) {
         defaultHelpFn(getRootCmdHelpData());
         process.exit(ExitCode.OK);
       }
@@ -54,7 +56,7 @@ export async function run(
         process.exit(err.code);
       }
 
-      console.log(msg);
+      console.log(describeYargsFailure(msg));
       defaultUsageFn(getRootCmdHelpData());
       // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
       // Error object; those are user mistakes. An Error means something broke while running the command.

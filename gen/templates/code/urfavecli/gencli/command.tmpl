@@ -3,6 +3,9 @@ package {{.PackageName}}
 
 import (
 	"context"
+{{- if or .IsGroup (not .HasVariadicPositional)}}
+	"strconv"
+{{- end}}
 	"github.com/bcdxn/opencli/spec"
 	"github.com/urfave/cli/v3"
 )
@@ -32,6 +35,13 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- end}}
 {{- if .IsGroup}}
 		Action: func(ctx context.Context, c *cli.Command) error {
+			// A group runs when no subcommand matched: either none was given or the first argument is
+			// not one of its subcommands.
+			if c.Args().Len() > 0 {
+				return BadUserInput("unknown command "+strconv.Quote(c.Args().First()), func() error {
+					return a.UsageFunc({{.SpecFuncName}}())
+				})
+			}
 			return BadUserInput("subcommand is required", func() error {
 				return a.UsageFunc({{.SpecFuncName}}())
 			})
@@ -42,12 +52,12 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- if .UrfaveArgs}}
 {{- if .HasPassthroughArg}}
 			// Arguments after the `--` terminator are passthrough arguments; the rest are positional.
-			positional, passthrough := splitAtDash(c.Args().Slice())
+			positional, passthrough := splitAtDash(ctx, c)
 {{- if not .HasPositionalArg}}
 			_ = positional
 {{- end}}
 {{- else}}
-			positional := c.Args().Slice()
+			positional := positionalArgs(ctx, c)
 {{- end}}
 {{- if .HasRequiredPositionalArg}}
 			// A required positional argument must be given (a variadic one at least once), as it must in
@@ -94,6 +104,17 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 			}
 {{- end}}
 {{- end}}
+{{- end}}
+{{- if not .HasVariadicPositional}}
+			// Values beyond the declared positional arguments are not understood by the command.
+{{- if not .UrfaveArgs}}
+			positional := positionalArgs(ctx, c)
+{{- end}}
+			if len(positional) > {{.MaxPositional}} {
+				return BadUserInput("unknown argument "+strconv.Quote(positional[{{.MaxPositional}}]), func() error {
+					return a.UsageFunc({{.SpecFuncName}}())
+				})
+			}
 {{- end}}
 {{- if anyMustBeGiven .UrfaveFlags .GlobalFlags}}
 			// Every required flag that was not provided is reported at once.

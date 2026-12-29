@@ -65,6 +65,10 @@ type urfaveCliCommandFileTmplData struct {
 	// action only declares the variables it uses.
 	HasPassthroughArg bool
 	HasPositionalArg  bool
+	// MaxPositional is how many positional values the command accepts; with HasVariadicPositional
+	// any number is accepted. Values beyond that are rejected as unknown arguments.
+	MaxPositional         int
+	HasVariadicPositional bool
 	// HasRequiredPositionalArg is true when at least one positional argument is required.
 	HasRequiredPositionalArg bool
 	// UseShortOptionHandling is set on the root command when any flag is a count flag. urfave/cli only
@@ -380,6 +384,7 @@ func walkUrfaveCliCmdTree(
 
 	positions := positionalArgIndexes(cmd.Args)
 	hasPassthroughArg, hasPositionalArg, hasRequiredPositionalArg := false, false, false
+	maxPositional, hasVariadicPositional := 0, false
 	for i, arg := range cmd.Args {
 		argTypeName := ""
 		if len(arg.Choices) > 0 && !arg.Passthrough {
@@ -397,6 +402,10 @@ func walkUrfaveCliCmdTree(
 		})
 		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
 		hasPositionalArg = hasPositionalArg || !arg.Passthrough
+		if !arg.Passthrough {
+			maxPositional++
+			hasVariadicPositional = hasVariadicPositional || arg.Variadic
+		}
 		hasRequiredPositionalArg = hasRequiredPositionalArg || (arg.Required && !arg.Passthrough)
 	}
 
@@ -439,6 +448,8 @@ func walkUrfaveCliCmdTree(
 		UrfaveArgs:               urfaveArgs,
 		HasPassthroughArg:        hasPassthroughArg,
 		HasPositionalArg:         hasPositionalArg,
+		MaxPositional:            maxPositional,
+		HasVariadicPositional:    hasVariadicPositional,
 		HasRequiredPositionalArg: hasRequiredPositionalArg,
 		UrfaveFlags:              urfaveFlags,
 	}

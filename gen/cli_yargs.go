@@ -86,10 +86,15 @@ type yargsCommandFileTmplData struct {
 	// HasPassthroughArg is true when the command declares an argument collected after `--`; the
 	// command's parser is then configured to expose those values untouched.
 	HasPassthroughArg bool
-	GlobalFlags       []yargsFlagEntry // non-help/version global flags, shared by all leaf commands
-	Strict            bool             // reject unknown subcommands and non-numeric number values (GenCLIWithStrict)
-	UsesNumberCoerce  bool             // the command's own or a global flag is checked with numberCoerce; its handler raises the problem
-	ConfigImports     []string         // unique resolver names from gencli/config.ts used by this command's alt-source flags
+	// MaxPositional / HasVariadicPositional: see the Go frameworks. CommandDepth is how many words
+	// of argv._ are the command path.
+	MaxPositional         int
+	HasVariadicPositional bool
+	CommandDepth          int
+	GlobalFlags           []yargsFlagEntry // non-help/version global flags, shared by all leaf commands
+	Strict                bool             // reject unknown subcommands and non-numeric number values (GenCLIWithStrict)
+	UsesNumberCoerce      bool             // the command's own or a global flag is checked with numberCoerce; its handler raises the problem
+	ConfigImports         []string         // unique resolver names from gencli/config.ts used by this command's alt-source flags
 }
 
 // yargsChildImport holds data for importing and registering a child command module.
@@ -108,6 +113,7 @@ type yargsArgEntry struct {
 	IfaceType  string // type of the field in the command's local argv interface (an array for lists)
 	IsRequired bool
 	IsVariadic bool // collects every remaining positional value into an array
+	IsInteger  bool // the spec type is integer: TSType is number, but a fractional value is invalid
 	// IsPassthrough marks an argument collected after the POSIX `--` terminator. It is not part of
 	// the positional grammar; its values are read from argv["--"] as an array of strings.
 	IsPassthrough bool
@@ -394,7 +400,7 @@ func walkYargsCmdTree(
 				IsPassthrough: arg.Passthrough,
 				Default:       arg.Default,
 			}
-			if len(arg.Choices) > 0 && !arg.Passthrough {
+			if yargsArgIsEnum(arg) {
 				fe.TypeName = methodName + toPascalCase(arg.Name)
 				fe.TSType = fe.TypeName
 				if arg.Variadic {
@@ -437,6 +443,7 @@ func walkYargsCmdTree(
 
 	var yargsArgs []yargsArgEntry
 	hasPassthroughArg := false
+	maxPositional, hasVariadicPositional := 0, false
 	var yargsFlags []yargsFlagEntry
 	var specArgs []specArgEntry
 	var specFlags []specFlagEntry
@@ -445,7 +452,11 @@ func walkYargsCmdTree(
 		argTypeName := ""
 		var choices []yargsChoiceEntry
 		if len(arg.Choices) > 0 && !arg.Passthrough {
-			argTypeName = methodName + toPascalCase(arg.Name)
+			// Only a string argument gets a generated enum type; the choices of a number or boolean
+			// argument are checked by the handler, which hands the action the number or boolean.
+			if yargsArgIsEnum(arg) {
+				argTypeName = methodName + toPascalCase(arg.Name)
+			}
 			for _, c := range arg.Choices {
 				valStr := fmt.Sprintf("%v", c.Value)
 				choices = append(choices, yargsChoiceEntry{
@@ -461,6 +472,7 @@ func walkYargsCmdTree(
 			RawName:       arg.Name,
 			TSType:        scalarType,
 			IfaceType:     yargsArgFieldType(arg),
+			IsInteger:     arg.Type == "integer",
 			IsRequired:    arg.Required,
 			IsVariadic:    arg.Variadic && !arg.Passthrough,
 			IsPassthrough: arg.Passthrough,
@@ -468,6 +480,10 @@ func walkYargsCmdTree(
 			Choices:       choices,
 		})
 		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
+		if !arg.Passthrough {
+			maxPositional++
+			hasVariadicPositional = hasVariadicPositional || arg.Variadic
+		}
 	}
 
 	for _, flag := range cmd.Flags {
@@ -525,6 +541,9 @@ func walkYargsCmdTree(
 		ChildImports:            childImports,
 		YargsArgs:               yargsArgs,
 		HasPassthroughArg:       hasPassthroughArg,
+		MaxPositional:           maxPositional,
+		HasVariadicPositional:   hasVariadicPositional,
+		CommandDepth:            len(segments) - 1,
 		YargsFlags:              yargsFlags,
 	}
 	*cmdFiles = append(*cmdFiles, cmdFile)
@@ -806,6 +825,13 @@ func yargsCommandOutPath(segments []string) string {
 // yargsArgFieldType returns the TypeScript type of a positional argument as the action receives it.
 // Variadic arguments are arrays of their element type and passthrough arguments (everything after
 // `--`) are always arrays of strings; both are empty arrays when nothing was supplied.
+// yargsArgIsEnum reports whether a positional argument is typed as a generated enum: it has choices
+// and is a string, like a flag with choices. The values of a number or boolean argument stay numbers
+// and booleans, so a string enum would not describe what the action receives.
+func yargsArgIsEnum(arg spec.ArgumentItem) bool {
+	return len(arg.Choices) > 0 && !arg.Passthrough && (arg.Type == "string" || arg.Type == "")
+}
+
 func yargsArgFieldType(arg spec.ArgumentItem) string {
 	if arg.Passthrough {
 		return "string[]"
@@ -827,26 +853,10 @@ func yargsCommandDSL(cmd *spec.CommandItem) string {
 		aliases = append(aliases, alias)
 	}
 
-	args := []string{}
-	for _, arg := range cmd.Args {
-		if arg.Passthrough {
-			continue
-		}
-		name := arg.Name
-		if arg.Variadic {
-			name += ".."
-		}
-		if arg.Required {
-			args = append(args, "<"+name+">")
-		} else {
-			args = append(args, "["+name+"]")
-		}
-	}
-
-	cmdDSL := []string{strings.Join(aliases, "|")}
-	cmdDSL = append(cmdDSL, args...)
-
-	return strings.Join(cmdDSL, " ")
+	// Positional arguments are not part of the command string: the generated handler binds them from the
+	// tokens that are not options, because yargs registers a positional as an option too (`--id=7`
+	// would populate it) and reads the values after `--` too late to bind them.
+	return strings.Join(aliases, "|")
 }
 
 // numberCoerceCall renders the generated numberCoerce(...) call for a number or integer flag.

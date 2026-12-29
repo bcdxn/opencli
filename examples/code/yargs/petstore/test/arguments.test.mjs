@@ -36,14 +36,14 @@ test("optional positional arguments may be supplied", () => {
   assert.ok(out.includes("petstore pet add invoked"));
 });
 
-// Required positional arguments are enforced by yargs itself (the <name> in the command string),
-// reported through the generated usage output with the BadUserInput exit code.
+// Required positional arguments are enforced by the generated handler (yargs would check them before
+// reading the values after `--`), reported through the usage output with the BadUserInput exit code.
 test("required positional arguments are enforced", () => {
-  for (const args of [["store", "order", "delete"], ["pet", "upload-image"], ["user", "create-with-list"]]) {
+  for (const args of [["store", "order", "delete"], ["pet", "upload-image", "--id", "1"], ["user", "create-with-list"]]) {
     const { code, out } = petstore(...args);
     assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")} should exit ${BAD_USER_INPUT}, got ${code}`);
     assert.ok(!out.includes("invoked"), `the action must not run when a required argument is missing: ${JSON.stringify(out)}`);
-    assert.ok(out.includes("Not enough non-option arguments"), `expected yargs' message in ${JSON.stringify(out)}`);
+    assert.ok(out.includes("missing required argument"), `expected the missing argument message in ${JSON.stringify(out)}`);
   }
   const ok = petstore("store", "order", "delete", "7");
   assert.equal(ok.code, 0);
@@ -99,7 +99,6 @@ const kinds = [
   { name: "a second -- is a literal passthrough value", args: ["pet", "tag", "7", "a", "--", "--", "z"], want: ["id: 7", 'tags: ["a"]', 'passthrough: ["--","z"]'] },
   { name: "nothing after --", args: ["pet", "tag", "7", "a", "--"], want: ["id: 7", 'tags: ["a"]'] },
   { name: "only passthrough, no positionals", args: ["list", "--", "--foo", "bar"], want: ['passthrough: ["--foo","bar"]'] },
-  { name: "values without -- are not passthrough", args: ["list", "foo"], want: [] },
   { name: "no arguments at all", args: ["list"], want: [] },
   // flags are parsed up to `--` and left alone after it; variadic values may sit among the flags
   { name: "flags before the command", args: ["-vv", "pet", "tag", "7", "a", "b"], want: ["id: 7", 'tags: ["a","b"]'], verbosity: 2 },
@@ -141,7 +140,7 @@ test("missing required flags exit with the BadUserInput code", () => {
     const { code, out } = petstore(...args);
     assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")} should exit ${BAD_USER_INPUT}, got ${code}`);
     assert.ok(!out.includes("invoked"), `the action must not run when a required flag is missing: ${JSON.stringify(out)}`);
-    assert.ok(/Missing required argument/.test(out), `expected yargs' message in ${JSON.stringify(out)}`);
+    assert.ok(/Missing required argument/.test(out), `expected the missing argument message in ${JSON.stringify(out)}`);
   }
   const ok = petstore("pet", "get", "--id", "7");
   assert.equal(ok.code, 0);
@@ -155,7 +154,7 @@ test("yargs validation failures exit with the BadUserInput code", () => {
   const cases = [
     [["pet", "add", "--status", "bogus"], "Invalid values"],
     [["pet", "find-by-status", "--status", "nope"], "Invalid values"],
-    [["pet", "tag", "7"], "Not enough non-option arguments"],
+    [["pet", "tag", "7"], "missing required argument"],
     [["pet"], "Not enough non-option arguments"],
     [["pet", "get"], "Missing required argument"],
   ];
@@ -173,8 +172,8 @@ test("unknown flags, unknown commands and non-numeric numbers are user input err
   const cases = [
     [["pet", "get", "--id", "7", "--bogus"], "Unknown argument"],
     [["pet", "get", "--id", "7", "-x"], "Unknown argument"],
-    [["nosuchcommand"], "Unknown command"],
-    [["pet", "nosuch"], "Unknown command"],
+    [["nosuchcommand"], "unknown command"],
+    [["pet", "nosuch"], "unknown command"],
     [["pet", "get", "--id", "abc"], "expected an integer"],
     [["pet", "get", "--id", "1.5"], "expected an integer"],
   ];
@@ -186,12 +185,10 @@ test("unknown flags, unknown commands and non-numeric numbers are user input err
   }
 });
 
-// Strict mode must not reject valid input: extra positional values stay the action's business, values
+// Strict mode must not reject valid input: values
 // after `--` are never parsed, and global flags work around the command.
 test("strict mode accepts valid input", () => {
   for (const args of [
-    ["store", "order", "delete", "7", "extra"],
-    ["list", "foo"],
     ["pet", "tag", "7", "a", "--", "--not-a-flag", "x"],
     ["-vv", "pet", "get", "--id", "7"],
     ["pet", "get", "--id=7", "-v"],
@@ -199,5 +196,122 @@ test("strict mode accepts valid input", () => {
   ]) {
     const { code, out, err } = petstore(...args);
     assert.equal(code, 0, `petstore ${args.join(" ")}: exit ${code}; stderr: ${err}; stdout: ${out}`);
+  }
+});
+
+// A mistyped subcommand names the bad token and prints the usage of the group it was typed under.
+test("an unknown subcommand is reported by name", () => {
+  for (const [args, token, usage] of [
+    [["pett"], 'unknown command "pett"', "AVAILABLE COMMANDS"],
+    [["pet", "nope"], 'unknown command "nope"', "petstore pet {command}"],
+  ]) {
+    const { code, out } = petstore(...args);
+    assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+    assert.ok(out.includes(token), `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+    assert.ok(out.includes(usage), `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+  }
+});
+
+// A value no positional argument can take is an unknown argument; the action never runs.
+test("extra positional values are rejected", () => {
+  for (const args of [
+    ["list", "foo"],
+    ["list", "foo"],
+    ["store", "order", "delete", "7", "extra"],
+    ["store", "inventory", "extra"],
+    ["pet", "get", "--id", "7", "extra"],
+    ["pet", "upload-image", "f.png", "more", "--id", "7"],
+  ]) {
+    const { code, out } = petstore(...args);
+    assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+    assert.ok(out.includes("unknown argument"), `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+    assert.ok(!out.includes("invoked"), `the action must not run: ${JSON.stringify(out)}`);
+  }
+});
+
+// `--help` after `--` is data for the passthrough argument, not a request for help, so it must not hide
+// an unknown argument; as a flag it still wins.
+test("--help after -- does not print help", () => {
+  const bad = petstore("list", "extra", "--", "--help");
+  assert.equal(bad.code, BAD_USER_INPUT, JSON.stringify(bad.out));
+  assert.ok(bad.out.includes('unknown argument "extra"'), JSON.stringify(bad.out));
+  const help = petstore("list", "extra", "--help");
+  assert.equal(help.code, 0, JSON.stringify(help.out));
+  assert.ok(!help.out.includes("unknown argument"), JSON.stringify(help.out));
+});
+
+// `--` only ends the options: for a command without a passthrough argument, the values after it are
+// positional values, so a file name that looks like a flag can still be given.
+test("values after -- bind to positionals when there is no passthrough argument", () => {
+  for (const args of [["pet", "add", "--", "-rex.json"], ["pet", "add", "-n", "Rex", "--", "-rex.json"]]) {
+    const { code, out } = petstore(...args);
+    assert.equal(code, 0, JSON.stringify(out));
+    assert.ok(out.includes("path-to-req-body: -rex.json"), JSON.stringify(out));
+  }
+  const extra = petstore("pet", "add", "--", "a.json", "b.json");
+  assert.equal(extra.code, BAD_USER_INPUT, JSON.stringify(extra.out));
+  assert.ok(extra.out.includes('unknown argument "b.json"'), JSON.stringify(extra.out));
+});
+
+// A required positional given only after `--` still counts as given.
+test("a required positional may follow --", () => {
+  const { code, out } = petstore("store", "order", "delete", "--", "7");
+  assert.equal(code, 0, JSON.stringify(out));
+  assert.ok(out.includes("petstore store order delete invoked"), JSON.stringify(out));
+});
+
+// The whole unknown value is quoted, even when it contains a space.
+test("an unknown subcommand with a space is quoted whole", () => {
+  const { code, out } = petstore("no such");
+  assert.equal(code, BAD_USER_INPUT, JSON.stringify(out));
+  assert.ok(out.includes('unknown command "no such"'), JSON.stringify(out));
+});
+
+// An unknown argument is quoted as the user typed it: yargs would otherwise turn `1e3` into 1000.
+test("an unknown argument keeps its typed form", () => {
+  const { code, out } = petstore("store", "inventory", "1e3");
+  assert.equal(code, BAD_USER_INPUT, JSON.stringify(out));
+  assert.ok(out.includes('unknown argument "1e3"'), JSON.stringify(out));
+  // and a string argument keeps leading zeros
+  const bound = petstore("pet", "add", "--", "007");
+  assert.ok(bound.out.includes("path-to-req-body: 007"), JSON.stringify(bound.out));
+});
+
+// A positional argument is not an option: giving its name as a flag does not supply it.
+test("a positional argument cannot be given as a flag", () => {
+  for (const args of [["store", "order", "delete", "--id=7"], ["store", "order", "delete", "--id", "7"], ["pet", "add", "--path-to-req-body=x.json"]]) {
+    const { code, out } = petstore(...args);
+    assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+    assert.ok(!out.includes("invoked"), `the action must not run: ${JSON.stringify(out)}`);
+  }
+  const ok = petstore("store", "order", "delete", "-1");
+  assert.equal(ok.code, 0, JSON.stringify(ok.out));
+});
+
+// Help is detected in the tokens given to run(), not in the host process's own arguments: an embedded
+// invocation with bad input must fail even when the process was started with --help.
+test("the host process's --help does not hide an embedded run's error", () => {
+  const dist = path.join(path.dirname(cli), "gencli", "run.js");
+  const actions = path.join(path.dirname(cli), "actions.js");
+  const code = `
+    import { run } from ${JSON.stringify(dist)};
+    import { Actions } from ${JSON.stringify(actions)};
+    await run(["node", "petstore", "store", "order", "delete", "7", "extra"], new Actions());
+  `;
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e", code, "--", "--help"], { encoding: "utf8", env: plainEnv });
+  assert.equal(result.status, BAD_USER_INPUT, `${result.stdout}${result.stderr}`);
+  assert.ok(result.stdout.includes('unknown argument "extra"'), result.stdout);
+});
+
+// An integer positional rejects a fractional value, with or without `--`, as an integer flag does.
+test("an integer positional argument must be an integer", () => {
+  for (const args of [["store", "order", "delete", "1.5"], ["store", "order", "delete", "--", "1.5"], ["store", "order", "delete", "abc"]]) {
+    const { code, out } = petstore(...args);
+    assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+    assert.ok(out.includes("expected an integer"), `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+    assert.ok(!out.includes("invoked"), `the action must not run: ${JSON.stringify(out)}`);
+  }
+  for (const args of [["store", "order", "delete", "7"], ["store", "order", "delete", "-1"]]) {
+    assert.equal(petstore(...args).code, 0, args.join(" "));
   }
 });

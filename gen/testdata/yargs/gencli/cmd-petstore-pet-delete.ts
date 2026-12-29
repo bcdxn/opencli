@@ -7,7 +7,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors";
 // Local argv shape for this command's builder.
 interface petstorePetDeleteArgs {
   "id": number;
@@ -27,6 +27,9 @@ export function newPetstorePetDeleteCmd(
         // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
         // positional values are left to the action, as in the other generated CLIs.
         .strictCommands(false)
+        // Leftover values are reported and bound as typed (`1e3`, not 1000); a number argument is
+        // still converted through its own `type`.
+        .parserConfiguration({ "parse-positional-numbers": false })
         .option("id", {
           type: "number",
           coerce: numberCoerce("id", true),
@@ -42,7 +45,7 @@ export function newPetstorePetDeleteCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested()) {
             actions.help(getPetstorePetDeleteCmdHelpData());
             process.exit(ExitCode.OK);
           }
@@ -53,7 +56,7 @@ export function newPetstorePetDeleteCmd(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage(getPetstorePetDeleteCmdHelpData());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.
@@ -61,12 +64,24 @@ export function newPetstorePetDeleteCmd(
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
-        });
+        }) as unknown as yargs.Argv<petstorePetDeleteArgs>; // the handler binds the positional arguments, so yargs cannot infer the argv type
     },
     handler: async (argv: yargs.ArgumentsCamelCase<petstorePetDeleteArgs>) => {
       if (argv.help) {
         actions.help(getPetstorePetDeleteCmdHelpData());
         process.exit(ExitCode.OK);
+      }
+      // Positional arguments are not registered with yargs: it registers them as options too, so a
+      // value given as `--id=7` would look like a positional. They are bound here from the tokens that
+      // are not options: argv._ is the command path followed by those tokens, including the ones after
+      // `--` (which only ends the options) unless the command has a passthrough argument. They are
+      // kept apart from argv, where a flag of the same name lives.
+      const _args: Record<string, any> = {};
+      {
+        const _rest = argv._.slice(2).map(String);
+        if (_rest.length > 0) {
+          throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstorePetDeleteCmdHelpData()));
+        }
       }
       // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
       // number instead and it is raised here as a user input error, before the action runs.

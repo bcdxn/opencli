@@ -58,6 +58,7 @@ export class Actions implements ActionsInterface {
     flags: PetstorePetAddFlags,
   ): Promise<void> {
     this.invoked("petstore pet add");
+    if (args.pathToReqBody) console.log(`path-to-req-body: ${args.pathToReqBody}`);
   }
 
   // PetstorePetTag shows every kind of positional argument: a required one (id), a variadic one that

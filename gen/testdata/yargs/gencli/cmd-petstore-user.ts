@@ -9,7 +9,7 @@ import { newPetstoreUserUpdateCmd } from "./cmd-petstore-user-update";
 import { newPetstoreUserDeleteCmd } from "./cmd-petstore-user-delete";
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 export function newPetstoreUserCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}> {
@@ -33,7 +33,7 @@ export function newPetstoreUserCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested()) {
             actions.help(getPetstoreUserCmdHelpData());
             process.exit(ExitCode.OK);
           }
@@ -44,7 +44,7 @@ export function newPetstoreUserCmd(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage(getPetstoreUserCmdHelpData());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.
@@ -52,7 +52,7 @@ export function newPetstoreUserCmd(
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
-        });
+        }); // the handler binds the positional arguments, so yargs cannot infer the argv type
     },
     handler: async (argv: yargs.ArgumentsCamelCase<{}>) => {
       if (argv.help) {

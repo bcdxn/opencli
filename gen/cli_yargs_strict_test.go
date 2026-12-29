@@ -52,7 +52,7 @@ func TestCLI_YargsStrictByDefault(t *testing.T) {
 		".strictOptions()",
 		".strictCommands()",
 		`coerce: numberCoerce("retries", true),`,
-		`import { CliError, ExitCode, numberCoerce, resetInvalidNumbers } from "./errors";`,
+		`import { CliError, describeYargsFailure, ExitCode, helpRequested, setRunArgv, numberCoerce, resetInvalidNumbers } from "./errors";`,
 		"resetInvalidNumbers();",
 	)
 	requireContains(t, "command", cmd,

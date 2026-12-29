@@ -34,7 +34,7 @@ import {
 {{else}}
 {{end -}}
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError{{if usesNumberCoerce .YargsFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, takeInvalidNumber{{end}} } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError{{if usesNumberCoerce .YargsFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, takeInvalidNumber{{end}} } from "./errors";
 
 {{- if not .IsGroup}}
 // Local argv shape for this command's builder.
@@ -74,26 +74,13 @@ export function {{.FuncName}}(
         // positional values are left to the action, as in the other generated CLIs.
         .strictCommands(false)
 {{- end}}
-{{- range .YargsArgs}}{{if not .IsPassthrough}}
-        .positional({{tsString .RawName}}, {
-          describe: "",
-          type: {{if eq .TSType "number"}}"number"{{else if eq .TSType "boolean"}}"boolean"{{else}}"string"{{end}},
-{{- if .IsVariadic}}
-          array: true,
-{{- end}}
-{{- if .Choices}}
-          choices: [{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{tsString $c.Value}}{{end}}],
-{{- end}}
-{{- if .IsRequired}}
-          // yargs enforces required positionals through the <name> in the command string; this only
-          // makes the inferred argv type non-optional.
-          demandOption: true,
-{{- end}}
-        })
-{{- end}}{{end}}
 {{- if .HasPassthroughArg}}
         // Arguments after `--` are exposed as argv["--"], untouched: no number coercion.
         .parserConfiguration({ "populate--": true, "parse-positional-numbers": false })
+{{- else if not .IsGroup}}
+        // Leftover values are reported and bound as typed (`1e3`, not 1000); a number argument is
+        // still converted through its own `type`.
+        .parserConfiguration({ "parse-positional-numbers": false })
 {{- end}}
 {{- range .YargsFlags}}
         .option({{tsString .RawName}}, {
@@ -129,7 +116,7 @@ export function {{.FuncName}}(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested()) {
             actions.help({{.SpecFuncName}}());
             process.exit(ExitCode.OK);
           }
@@ -140,7 +127,7 @@ export function {{.FuncName}}(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage({{.SpecFuncName}}());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.
@@ -148,7 +135,7 @@ export function {{.FuncName}}(
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
-        });
+        }){{if not .IsGroup}} as unknown as yargs.Argv<{{.CommandArgName}}>{{end}}; // the handler binds the positional arguments, so yargs cannot infer the argv type
     },
     handler: async (argv: yargs.ArgumentsCamelCase<{{if not .IsGroup}}{{.CommandArgName}}{{else}}{}{{end}}>) => {
       if (argv.help) {
@@ -162,6 +149,63 @@ export function {{.FuncName}}(
         }),
       );
 {{- else}}
+{{- if or .YargsArgs (not .HasVariadicPositional)}}
+      // Positional arguments are not registered with yargs: it registers them as options too, so a
+      // value given as `--id=7` would look like a positional. They are bound here from the tokens that
+      // are not options: argv._ is the command path followed by those tokens, including the ones after
+      // `--` (which only ends the options) unless the command has a passthrough argument. They are
+      // kept apart from argv, where a flag of the same name lives.
+      const _args: Record<string, any> = {};
+      {
+        const _rest = argv._.slice({{.CommandDepth}}).map(String);
+{{- range .YargsArgs}}
+{{- if not .IsPassthrough}}
+        // One converter for this argument's values, scalar or variadic: it checks the type and the
+        // choices and reports a bad value as bad user input.
+        const _conv_{{.FieldName}} = (v: string): any => {
+{{- if eq .TSType "number"}}
+          const n = Number(v);
+{{- if .IsInteger}}
+          if (v.trim() === "" || !Number.isInteger(n)) throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v} (expected an integer)`, () => actions.usage({{$.SpecFuncName}}()));
+{{- else}}
+          if (v.trim() === "" || Number.isNaN(n)) throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v}`, () => actions.usage({{$.SpecFuncName}}()));
+{{- end}}
+{{- if .Choices}}
+          if (![{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{tsString $c.Value}}{{end}}].some((c) => Number(c) === n)) throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v}`, () => actions.usage({{$.SpecFuncName}}()));
+{{- end}}
+          return n;
+{{- else if eq .TSType "boolean"}}
+          if (v !== "true" && v !== "false") throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v}`, () => actions.usage({{$.SpecFuncName}}()));
+{{- if .Choices}}
+          if (![{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{tsString $c.Value}}{{end}}].includes(v)) throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v}`, () => actions.usage({{$.SpecFuncName}}()));
+{{- end}}
+          return v === "true";
+{{- else}}
+{{- if .Choices}}
+          if (![{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{tsString $c.Value}}{{end}}].includes(v)) throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v}`, () => actions.usage({{$.SpecFuncName}}()));
+{{- end}}
+          return v;
+{{- end}}
+        };
+{{- if .IsVariadic}}
+        _args.{{.FieldName}} = _rest.splice(0).map(_conv_{{.FieldName}});
+{{- else}}
+        _args.{{.FieldName}} = _rest.length > 0 ? _conv_{{.FieldName}}(_rest.shift() as string) : undefined;
+{{- end}}
+{{- end}}
+{{- end}}
+{{- if not .HasVariadicPositional}}
+        if (_rest.length > 0) {
+          throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage({{.SpecFuncName}}()));
+        }
+{{- end}}
+      }
+{{- end}}
+{{- range .YargsArgs}}{{if and .IsRequired (not .IsPassthrough)}}
+      if ({{if .IsVariadic}}(_args.{{.FieldName}} ?? []).length === 0{{else}}_args.{{.FieldName}} === undefined{{end}}) {
+        throw createBadUserInputError("missing required argument: <{{.RawName}}>", () => actions.usage({{$.SpecFuncName}}()));
+      }
+{{- end}}{{end}}
 {{- if .UsesNumberCoerce}}
       // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
       // number instead and it is raised here as a user input error, before the action runs.
@@ -185,7 +229,7 @@ export function {{.FuncName}}(
 {{- if .YargsArgs}}
       const cmdArgs: {{.ArgsTypeName}} = {
 {{- range .YargsArgs}}
-        {{.FieldName}}: {{if .IsPassthrough}}argv["--"] ?? []{{else if .IsVariadic}}{{if .TypeName}}(argv.{{.FieldName}} ?? []) as {{.TypeName}}[]{{else}}argv.{{.FieldName}} ?? []{{end}}{{else}}argv.{{.FieldName}}{{if .TypeName}} as {{.TypeName}}{{end}}{{end}},
+        {{.FieldName}}: {{if .IsPassthrough}}argv["--"] ?? []{{else if .IsVariadic}}{{if .TypeName}}(_args.{{.FieldName}} ?? []) as {{.TypeName}}[]{{else}}_args.{{.FieldName}} ?? []{{end}}{{else}}_args.{{.FieldName}}{{if .TypeName}} as {{.TypeName}}{{end}}{{end}},
 {{- end}}
       };
 {{- end}}

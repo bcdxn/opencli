@@ -27,3 +27,78 @@ func TestParseErrorsAreBadUserInput(t *testing.T) {
 		})
 	}
 }
+
+// A mistyped subcommand names the bad token (not "subcommand is required") and prints the usage of the
+// group it was typed under.
+func TestUnknownSubcommandNamesTheToken(t *testing.T) {
+	for _, tc := range []struct {
+		args  []string
+		token string
+		usage string
+	}{
+		{[]string{"pett"}, `unknown command "pett"`, "AVAILABLE COMMANDS"},
+		{[]string{"pet", "nope"}, `unknown command "nope"`, "petstore pet {command}"},
+	} {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			code, out := runPetstore(t, tc.args...)
+			if code != badUserInputExitCode {
+				t.Fatalf("expected exit code %d, got %d (output: %q)", badUserInputExitCode, code, out)
+			}
+			if !strings.Contains(out, tc.token) || strings.Contains(out, "subcommand is required") {
+				t.Fatalf("expected %q, got %q", tc.token, out)
+			}
+			if !strings.Contains(out, tc.usage) {
+				t.Fatalf("expected the usage %q, got %q", tc.usage, out)
+			}
+		})
+	}
+}
+
+// With no subcommand at all, the group says one is required.
+func TestMissingSubcommandIsRequired(t *testing.T) {
+	code, out := runPetstore(t, "pet")
+	if code != badUserInputExitCode || !strings.Contains(out, "subcommand is required") {
+		t.Fatalf("expected exit %d and %q, got %d: %q", badUserInputExitCode, "subcommand is required", code, out)
+	}
+}
+
+// A value no positional argument can take is an unknown argument: it exits with BadUserInput and the
+// action never runs. A command that does take positional arguments validates them as arguments.
+func TestExtraPositionalValuesAreRejected(t *testing.T) {
+	for _, args := range [][]string{
+		{"list", "extra", "--", "--help"},                     // --help after -- is data, not a help request
+		{"list", "foo"},                                       // values without -- are not passthrough
+		{"store", "inventory", "extra"},                       // takes no arguments
+		{"pet", "get", "--id", "7", "extra"},                  // takes no arguments
+		{"pet", "upload-image", "f.png", "more", "--id", "7"}, // takes one argument
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			code, out := runPetstore(t, args...)
+			if code != badUserInputExitCode || !strings.Contains(out, "unknown argument") {
+				t.Fatalf("expected exit %d and an unknown argument error, got %d: %q", badUserInputExitCode, code, out)
+			}
+			if strings.Contains(out, "invoked") {
+				t.Fatalf("the action must not run, got %q", out)
+			}
+		})
+	}
+}
+
+// `--` only ends the options: for a command without a passthrough argument, the values after it are
+// positional values, so a file name that looks like a flag can still be given.
+func TestValuesAfterDashDashBindToPositionals(t *testing.T) {
+	for _, args := range [][]string{
+		{"pet", "add", "--", "-rex.json"},
+		{"pet", "add", "-n", "Rex", "--", "-rex.json"},
+		{"store", "order", "delete", "--", "7"}, // a required positional may follow `--`
+	} {
+		code, out := runPetstore(t, args...)
+		if code != 0 || !strings.Contains(out, "invoked") {
+			t.Fatalf("%v: expected the value to bind, got exit %d: %q", args, code, out)
+		}
+	}
+	code, out := runPetstore(t, "pet", "add", "--", "a.json", "b.json")
+	if code != badUserInputExitCode || !strings.Contains(out, `unknown argument "b.json"`) {
+		t.Fatalf("expected the leftover to be rejected, got exit %d: %q", code, out)
+	}
+}

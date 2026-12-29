@@ -12,7 +12,7 @@ import {
 } from "./config";
 
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreUserLoginArgs {
   "username": string | undefined;
@@ -32,6 +32,9 @@ export function newPetstoreUserLoginCmd(
         // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
         // positional values are left to the action, as in the other generated CLIs.
         .strictCommands(false)
+        // Leftover values are reported and bound as typed (`1e3`, not 1000); a number argument is
+        // still converted through its own `type`.
+        .parserConfiguration({ "parse-positional-numbers": false })
         .option("username", {
           type: "string",
         })
@@ -45,7 +48,7 @@ export function newPetstoreUserLoginCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested()) {
             actions.help(getPetstoreUserLoginCmdHelpData());
             process.exit(ExitCode.OK);
           }
@@ -56,7 +59,7 @@ export function newPetstoreUserLoginCmd(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage(getPetstoreUserLoginCmdHelpData());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.
@@ -64,12 +67,24 @@ export function newPetstoreUserLoginCmd(
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
-        });
+        }) as unknown as yargs.Argv<petstoreUserLoginArgs>; // the handler binds the positional arguments, so yargs cannot infer the argv type
     },
     handler: async (argv: yargs.ArgumentsCamelCase<petstoreUserLoginArgs>) => {
       if (argv.help) {
         actions.help(getPetstoreUserLoginCmdHelpData());
         process.exit(ExitCode.OK);
+      }
+      // Positional arguments are not registered with yargs: it registers them as options too, so a
+      // value given as `--id=7` would look like a positional. They are bound here from the tokens that
+      // are not options: argv._ is the command path followed by those tokens, including the ones after
+      // `--` (which only ends the options) unless the command has a passthrough argument. They are
+      // kept apart from argv, where a flag of the same name lives.
+      const _args: Record<string, any> = {};
+      {
+        const _rest = argv._.slice(2).map(String);
+        if (_rest.length > 0) {
+          throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstoreUserLoginCmdHelpData()));
+        }
       }
       {
         const _altErr = checkAltSource(["username"], "username", "string", false, [{ type: "$ENV", property: "PETSTORE_USER" }, { type: "$FILE", property: "$.auth.user" }]);

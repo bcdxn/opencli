@@ -11,7 +11,7 @@ import { newPetstorePetTagCmd } from "./cmd-petstore-pet-tag";
 import { newPetstorePetUploadImageCmd } from "./cmd-petstore-pet-upload-image";
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 export function newPetstorePetCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}> {
@@ -37,7 +37,7 @@ export function newPetstorePetCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested()) {
             actions.help(getPetstorePetCmdHelpData());
             process.exit(ExitCode.OK);
           }
@@ -48,7 +48,7 @@ export function newPetstorePetCmd(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage(getPetstorePetCmdHelpData());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.
@@ -56,7 +56,7 @@ export function newPetstorePetCmd(
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
-        });
+        }); // the handler binds the positional arguments, so yargs cannot infer the argv type
     },
     handler: async (argv: yargs.ArgumentsCamelCase<{}>) => {
       if (argv.help) {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"github.com/bcdxn/opencli/spec"
 	"github.com/urfave/cli/v3"
+	"strconv"
 )
 
 func NewCmdPetstoreUserCreate(a ActionsInterface) *cli.Command {
@@ -18,10 +19,16 @@ func NewCmdPetstoreUserCreate(a ActionsInterface) *cli.Command {
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
-			positional := c.Args().Slice()
+			positional := positionalArgs(ctx, c)
 			cmdArgs := PetstoreUserCreateArgs{}
 			if len(positional) > 0 {
 				cmdArgs.PathToUserBody = positional[0]
+			}
+			// Values beyond the declared positional arguments are not understood by the command.
+			if len(positional) > 1 {
+				return BadUserInput("unknown argument "+strconv.Quote(positional[1]), func() error {
+					return a.UsageFunc(getSpecPetstoreUserCreateCmd())
+				})
 			}
 			cmdFlags := PetstoreUserCreateFlags{
 				Username:  c.String("username"),

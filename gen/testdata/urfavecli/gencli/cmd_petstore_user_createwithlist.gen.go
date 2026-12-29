@@ -5,6 +5,7 @@ import (
 	"context"
 	"github.com/bcdxn/opencli/spec"
 	"github.com/urfave/cli/v3"
+	"strconv"
 )
 
 func NewCmdPetstoreUserCreateWithList(a ActionsInterface) *cli.Command {
@@ -18,7 +19,7 @@ func NewCmdPetstoreUserCreateWithList(a ActionsInterface) *cli.Command {
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
-			positional := c.Args().Slice()
+			positional := positionalArgs(ctx, c)
 			// A required positional argument must be given (a variadic one at least once), as it must in
 			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
 			// left to the action.
@@ -30,6 +31,12 @@ func NewCmdPetstoreUserCreateWithList(a ActionsInterface) *cli.Command {
 			cmdArgs := PetstoreUserCreateWithListArgs{}
 			if len(positional) > 0 {
 				cmdArgs.PathToUsersBody = positional[0]
+			}
+			// Values beyond the declared positional arguments are not understood by the command.
+			if len(positional) > 1 {
+				return BadUserInput("unknown argument "+strconv.Quote(positional[1]), func() error {
+					return a.UsageFunc(getSpecPetstoreUserCreateWithListCmd())
+				})
 			}
 			ctx = WithGlobalFlags(ctx, GlobalFlags{
 				Verbose: globalFlagVerboseCount,

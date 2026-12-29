@@ -7,7 +7,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreStoreOrderDeleteArgs {
   "id": number;
@@ -19,20 +19,16 @@ export function newPetstoreStoreOrderDeleteCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, petstoreStoreOrderDeleteArgs> {
   return {
-    command: "delete <id>",
+    command: "delete",
     describe: "Delete purchase order by ID",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstoreStoreOrderDeleteArgs> => {
       return argv
         // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
         // positional values are left to the action, as in the other generated CLIs.
         .strictCommands(false)
-        .positional("id", {
-          describe: "",
-          type: "number",
-          // yargs enforces required positionals through the <name> in the command string; this only
-          // makes the inferred argv type non-optional.
-          demandOption: true,
-        })
+        // Leftover values are reported and bound as typed (`1e3`, not 1000); a number argument is
+        // still converted through its own `type`.
+        .parserConfiguration({ "parse-positional-numbers": false })
         .help(false)
         .option("help", {
           alias: "h",
@@ -40,7 +36,7 @@ export function newPetstoreStoreOrderDeleteCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested()) {
             actions.help(getPetstoreStoreOrderDeleteCmdHelpData());
             process.exit(ExitCode.OK);
           }
@@ -51,7 +47,7 @@ export function newPetstoreStoreOrderDeleteCmd(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage(getPetstoreStoreOrderDeleteCmdHelpData());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.
@@ -59,15 +55,38 @@ export function newPetstoreStoreOrderDeleteCmd(
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
-        });
+        }) as unknown as yargs.Argv<petstoreStoreOrderDeleteArgs>; // the handler binds the positional arguments, so yargs cannot infer the argv type
     },
     handler: async (argv: yargs.ArgumentsCamelCase<petstoreStoreOrderDeleteArgs>) => {
       if (argv.help) {
         actions.help(getPetstoreStoreOrderDeleteCmdHelpData());
         process.exit(ExitCode.OK);
       }
+      // Positional arguments are not registered with yargs: it registers them as options too, so a
+      // value given as `--id=7` would look like a positional. They are bound here from the tokens that
+      // are not options: argv._ is the command path followed by those tokens, including the ones after
+      // `--` (which only ends the options) unless the command has a passthrough argument. They are
+      // kept apart from argv, where a flag of the same name lives.
+      const _args: Record<string, any> = {};
+      {
+        const _rest = argv._.slice(3).map(String);
+        // One converter for this argument's values, scalar or variadic: it checks the type and the
+        // choices and reports a bad value as bad user input.
+        const _conv_id = (v: string): any => {
+          const n = Number(v);
+          if (v.trim() === "" || !Number.isInteger(n)) throw createBadUserInputError(`invalid value for id argument: ${v} (expected an integer)`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
+          return n;
+        };
+        _args.id = _rest.length > 0 ? _conv_id(_rest.shift() as string) : undefined;
+        if (_rest.length > 0) {
+          throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
+        }
+      }
+      if (_args.id === undefined) {
+        throw createBadUserInputError("missing required argument: <id>", () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
+      }
       const cmdArgs: PetstoreStoreOrderDeleteArgs = {
-        id: argv.id,
+        id: _args.id,
       };
       setGlobalFlags({
         verbose: argv.verbose as number,

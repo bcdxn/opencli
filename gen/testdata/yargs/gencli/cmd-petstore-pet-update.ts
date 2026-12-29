@@ -9,7 +9,7 @@ import {
   setGlobalFlags,
 } from "./params";
 import { CommandPrintData } from "./types";
-import { CliError, ExitCode, createBadUserInputError } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstorePetUpdateArgs {
   "path-to-req-body"?: string;
@@ -25,17 +25,16 @@ export function newPetstorePetUpdateCmd(
   actions: ActionsInterface,
 ): yargs.CommandModule<{}, petstorePetUpdateArgs> {
   return {
-    command: "update [path-to-req-body]",
+    command: "update",
     describe: "Update an existing pet",
     builder: (argv: yargs.Argv<{}>): yargs.Argv<petstorePetUpdateArgs> => {
       return argv
         // Strict commands (set on the root) reject an unknown subcommand, but a leaf command's extra
         // positional values are left to the action, as in the other generated CLIs.
         .strictCommands(false)
-        .positional("path-to-req-body", {
-          describe: "",
-          type: "string",
-        })
+        // Leftover values are reported and bound as typed (`1e3`, not 1000); a number argument is
+        // still converted through its own `type`.
+        .parserConfiguration({ "parse-positional-numbers": false })
         .option("name", {
           alias: ["n"],
           type: "string",
@@ -60,7 +59,7 @@ export function newPetstorePetUpdateCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (process.argv.includes("--help") || process.argv.includes("-h")) {
+          if (helpRequested()) {
             actions.help(getPetstorePetUpdateCmdHelpData());
             process.exit(ExitCode.OK);
           }
@@ -71,7 +70,7 @@ export function newPetstorePetUpdateCmd(
             process.exit(err.code);
           }
 
-          console.log(msg);
+          console.log(describeYargsFailure(msg));
           actions.usage(getPetstorePetUpdateCmdHelpData());
           // yargs reports its own validation failures (missing, invalid or unexpected arguments) without an
           // Error object; those are user mistakes. An Error means something broke while running the command.
@@ -79,15 +78,33 @@ export function newPetstorePetUpdateCmd(
             process.exit(ExitCode.BadUserInputErr);
           }
           process.exit(ExitCode.InternalErr);
-        });
+        }) as unknown as yargs.Argv<petstorePetUpdateArgs>; // the handler binds the positional arguments, so yargs cannot infer the argv type
     },
     handler: async (argv: yargs.ArgumentsCamelCase<petstorePetUpdateArgs>) => {
       if (argv.help) {
         actions.help(getPetstorePetUpdateCmdHelpData());
         process.exit(ExitCode.OK);
       }
+      // Positional arguments are not registered with yargs: it registers them as options too, so a
+      // value given as `--id=7` would look like a positional. They are bound here from the tokens that
+      // are not options: argv._ is the command path followed by those tokens, including the ones after
+      // `--` (which only ends the options) unless the command has a passthrough argument. They are
+      // kept apart from argv, where a flag of the same name lives.
+      const _args: Record<string, any> = {};
+      {
+        const _rest = argv._.slice(2).map(String);
+        // One converter for this argument's values, scalar or variadic: it checks the type and the
+        // choices and reports a bad value as bad user input.
+        const _conv_pathToReqBody = (v: string): any => {
+          return v;
+        };
+        _args.pathToReqBody = _rest.length > 0 ? _conv_pathToReqBody(_rest.shift() as string) : undefined;
+        if (_rest.length > 0) {
+          throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstorePetUpdateCmdHelpData()));
+        }
+      }
       const cmdArgs: PetstorePetUpdateArgs = {
-        pathToReqBody: argv.pathToReqBody,
+        pathToReqBody: _args.pathToReqBody,
       };
       const cmdFlags: PetstorePetUpdateFlags = {
         name: argv.name as string,
