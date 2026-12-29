@@ -51,7 +51,7 @@ export function newGflagGreetCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (helpRequested(process.argv)) {
+          if (helpRequested()) {
             actions.help(getGflagGreetCmdHelpData());
             process.exit(ExitCode.OK);
           }

@@ -116,7 +116,7 @@ export function {{.FuncName}}(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (helpRequested(process.argv)) {
+          if (helpRequested()) {
             actions.help({{.SpecFuncName}}());
             process.exit(ExitCode.OK);
           }

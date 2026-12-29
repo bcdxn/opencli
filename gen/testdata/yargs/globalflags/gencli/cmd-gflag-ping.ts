@@ -44,7 +44,7 @@ export function newGflagPingCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (helpRequested(process.argv)) {
+          if (helpRequested()) {
             actions.help(getGflagPingCmdHelpData());
             process.exit(ExitCode.OK);
           }

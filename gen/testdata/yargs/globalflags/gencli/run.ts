@@ -8,7 +8,7 @@ import { newGflagSendCmd } from "./cmd-gflag-send";
 import { loadConfig, setCliArgv } from "./config";
 import { ActionsInterface } from "./actions";
 import { CommandPrintData } from "./types";
-import { CliError, describeYargsFailure, ExitCode, helpRequested, numberCoerce, resetInvalidNumbers } from "./errors";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, setRunArgv, numberCoerce, resetInvalidNumbers } from "./errors";
 import { defaultHelpFn, defaultUsageFn } from "./help";
 
 export async function run(
@@ -21,6 +21,8 @@ export async function run(
   setCliArgv(hideBin(argv));
   // Load config file from disk (JSON/YAML/TOML) for $FILE alternative sources.
   loadConfig();
+  // The command line help is detected in (see helpRequested), not the host process's.
+  setRunArgv(hideBin(argv));
   // Forget number problems recorded by an earlier, abandoned parse in this process.
   resetInvalidNumbers();
   await yargs(hideBin(argv))
@@ -55,7 +57,7 @@ export async function run(
       type: "boolean",
     })
     .fail(async (msg: string, err: Error) => {
-      if (helpRequested(process.argv)) {
+      if (helpRequested()) {
         defaultHelpFn(getRootCmdHelpData());
         process.exit(ExitCode.OK);
       }

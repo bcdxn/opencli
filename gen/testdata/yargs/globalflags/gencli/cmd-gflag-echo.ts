@@ -46,7 +46,7 @@ export function newGflagEchoCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (helpRequested(process.argv)) {
+          if (helpRequested()) {
             actions.help(getGflagEchoCmdHelpData());
             process.exit(ExitCode.OK);
           }

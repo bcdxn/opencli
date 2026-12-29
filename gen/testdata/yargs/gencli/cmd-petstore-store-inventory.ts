@@ -34,7 +34,7 @@ export function newPetstoreStoreInventoryCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (helpRequested(process.argv)) {
+          if (helpRequested()) {
             actions.help(getPetstoreStoreInventoryCmdHelpData());
             process.exit(ExitCode.OK);
           }

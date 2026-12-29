@@ -37,7 +37,7 @@ export function newPetstorePetTagCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (helpRequested(process.argv)) {
+          if (helpRequested()) {
             actions.help(getPetstorePetTagCmdHelpData());
             process.exit(ExitCode.OK);
           }

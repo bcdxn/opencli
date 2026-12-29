@@ -33,7 +33,7 @@ export function newGflagCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (helpRequested(process.argv)) {
+          if (helpRequested()) {
             actions.help(getGflagCmdHelpData());
             process.exit(ExitCode.OK);
           }

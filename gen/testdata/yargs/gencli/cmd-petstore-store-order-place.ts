@@ -57,7 +57,7 @@ export function newPetstoreStoreOrderPlaceCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (helpRequested(process.argv)) {
+          if (helpRequested()) {
             actions.help(getPetstoreStoreOrderPlaceCmdHelpData());
             process.exit(ExitCode.OK);
           }

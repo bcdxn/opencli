@@ -66,7 +66,7 @@ export function newPetstoreUserCreateCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (helpRequested(process.argv)) {
+          if (helpRequested()) {
             actions.help(getPetstoreUserCreateCmdHelpData());
             process.exit(ExitCode.OK);
           }

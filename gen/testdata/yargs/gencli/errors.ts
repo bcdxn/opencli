@@ -40,11 +40,20 @@ export class ValidationError extends Error {
   }
 }
 
-// helpRequested reports whether --help or -h was given as a flag. Anything after `--` is data for the
-// command (a passthrough argument), so `-- --help` does not ask for help.
-export function helpRequested(argv: string[]): boolean {
-  const dash = argv.indexOf("--");
-  const flags = dash < 0 ? argv : argv.slice(0, dash);
+// The command line of the run in progress: the tokens given to run(), which are not always the ones
+// of the host process (process.argv) when a generated CLI is embedded or driven from tests.
+let runArgv: string[] = [];
+
+export function setRunArgv(argv: string[]): void {
+  runArgv = argv;
+}
+
+// helpRequested reports whether --help or -h was given as a flag on the command line of the run in
+// progress. Anything after `--` is data for the command (a passthrough argument), so `-- --help` does
+// not ask for help.
+export function helpRequested(): boolean {
+  const dash = runArgv.indexOf("--");
+  const flags = dash < 0 ? runArgv : runArgv.slice(0, dash);
   return flags.includes("--help") || flags.includes("-h");
 }
 

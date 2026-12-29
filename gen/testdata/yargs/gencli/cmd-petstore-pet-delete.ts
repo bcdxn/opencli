@@ -45,7 +45,7 @@ export function newPetstorePetDeleteCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (helpRequested(process.argv)) {
+          if (helpRequested()) {
             actions.help(getPetstorePetDeleteCmdHelpData());
             process.exit(ExitCode.OK);
           }

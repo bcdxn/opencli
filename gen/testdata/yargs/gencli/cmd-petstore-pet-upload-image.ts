@@ -47,7 +47,7 @@ export function newPetstorePetUploadImageCmd(
           default: false,
         })
         .fail(async (msg: string, err: Error) => {
-          if (helpRequested(process.argv)) {
+          if (helpRequested()) {
             actions.help(getPetstorePetUploadImageCmdHelpData());
             process.exit(ExitCode.OK);
           }

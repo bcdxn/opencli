@@ -287,3 +287,18 @@ test("a positional argument cannot be given as a flag", () => {
   const ok = petstore("store", "order", "delete", "-1");
   assert.equal(ok.code, 0, JSON.stringify(ok.out));
 });
+
+// Help is detected in the tokens given to run(), not in the host process's own arguments: an embedded
+// invocation with bad input must fail even when the process was started with --help.
+test("the host process's --help does not hide an embedded run's error", () => {
+  const dist = path.join(path.dirname(cli), "gencli", "run.js");
+  const actions = path.join(path.dirname(cli), "actions.js");
+  const code = `
+    import { run } from ${JSON.stringify(dist)};
+    import { Actions } from ${JSON.stringify(actions)};
+    await run(["node", "petstore", "store", "order", "delete", "7", "extra"], new Actions());
+  `;
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e", code, "--", "--help"], { encoding: "utf8", env: plainEnv });
+  assert.equal(result.status, BAD_USER_INPUT, `${result.stdout}${result.stderr}`);
+  assert.ok(result.stdout.includes('unknown argument "extra"'), result.stdout);
+});
