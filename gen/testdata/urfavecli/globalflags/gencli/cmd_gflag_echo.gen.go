@@ -19,7 +19,7 @@ func NewCmdGflagEcho(a ActionsInterface) *cli.Command {
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
-			positional := positionalArgs(c)
+			positional := positionalArgs(ctx, c)
 			cmdArgs := GflagEchoArgs{}
 			if len(positional) > 0 {
 				cmdArgs.Text = positional[0]

@@ -113,6 +113,9 @@ func TestCLI_YargsArgumentKinds(t *testing.T) {
 	// would populate one): the command string has no placeholders and the handler binds the values
 	requireContains(t, "rm", rm, `command: "rm"`, `"files": string[]`, `files: _args.files ?? []`, `_rest.splice(0).map(_conv_files)`)
 	requireContains(t, "sum", sum, `command: "sum"`, `nums: _args.nums ?? []`, "Number.isNaN(n)")
+	requireNotContains(t, "sum", sum, "Number.isInteger") // a number argument may be fractional
+	// an integer argument rejects fractional values, as an integer flag does
+	requireContains(t, "run", run, "Number.isInteger(n)", "(expected an integer)")
 	requireContains(t, "plain", plain, `command: "plain"`, `as unknown as yargs.Argv<testPlainArgs>`)
 	for name, content := range map[string]string{"rm": rm, "sum": sum, "plain": plain} {
 		requireNotContains(t, name, content, ".positional(", "demandOption")
@@ -223,4 +226,43 @@ func TestYargsFlagDefault_ScalarOnVariadicIsWrapped(t *testing.T) {
 	if got := yargsFlagDefault(nil, true); got != "" {
 		t.Errorf("nil default = %q", got)
 	}
+}
+
+// Only a string argument with choices is typed as a generated string enum. A number or boolean argument
+// keeps its primitive type, because that is what the handler hands the action; its choices are checked by
+// the converter, for a single value and for every value of a list.
+func TestCLI_YargsNonStringChoicesAreCheckedNotEnumTyped(t *testing.T) {
+	files := generateFramework2(t, `
+commands:
+  test {command} <arguments> [flags]:
+    kind: group
+  test flagged <yes> <level> <flags...> [flags]:
+    args:
+      - name: yes
+        type: boolean
+        required: true
+        choices:
+          - value: true
+      - name: level
+        type: integer
+        choices:
+          - value: 1
+          - value: 2
+      - name: flags
+        type: boolean
+        variadic: true
+        choices:
+          - value: false
+`)
+	params := files["gencli/params.ts"]
+	requireContains(t, "params", params, "yes: boolean;", "level: number | undefined;", "flags: boolean[];")
+	requireNotContains(t, "params", params, "enum TestFlagged", "enum TestFlaggedYes")
+	cmd := files["gencli/cmd-test-flagged.ts"]
+	requireContains(t, "flagged", cmd,
+		`["true"].includes(v)`,                    // a boolean choice is checked
+		`["1", "2"].some((c) => Number(c) === n)`, // a number choice is compared as a number
+		`["false"].includes(v)`,                   // and so are the values of a list
+		"_rest.splice(0).map(_conv_flags)",
+	)
+	requireNotContains(t, "flagged", cmd, " as TestFlagged")
 }

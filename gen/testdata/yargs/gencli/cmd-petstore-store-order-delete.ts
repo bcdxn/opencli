@@ -74,7 +74,7 @@ export function newPetstoreStoreOrderDeleteCmd(
         // choices and reports a bad value as bad user input.
         const _conv_id = (v: string): any => {
           const n = Number(v);
-          if (v.trim() === "" || Number.isNaN(n)) throw createBadUserInputError(`invalid value for id argument: ${v}`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
+          if (v.trim() === "" || !Number.isInteger(n)) throw createBadUserInputError(`invalid value for id argument: ${v} (expected an integer)`, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
           return n;
         };
         _args.id = _rest.length > 0 ? _conv_id(_rest.shift() as string) : undefined;

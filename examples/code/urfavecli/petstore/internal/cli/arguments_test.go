@@ -189,6 +189,21 @@ func TestPassthroughBoundaryIsPerInvocation(t *testing.T) {
 		if want := []string{`passthrough: ["--foo"]`}; err != nil || !slices.Equal(argumentLines(out), want) {
 			t.Fatalf("arguments = %q (err %v), want %q", argumentLines(out), err, want)
 		}
+		// a leaf run on its own is its own root: RunCommand records the boundary before urfave/cli parses
+		leaf := func(args ...string) (string, error) {
+			streams, _, out, _ := gencli.TestIOS()
+			actions := NewActions("test")
+			actions.IOS = streams
+			err := gencli.RunCommand(context.Background(), gencli.NewCmdPetstoreList(actions), append([]string{"list"}, args...))
+			return out.String(), err
+		}
+		out, err = leaf("--", "--foo")
+		if want := []string{`passthrough: ["--foo"]`}; err != nil || !slices.Equal(argumentLines(out), want) {
+			t.Fatalf("leaf arguments = %q (err %v), want %q", argumentLines(out), err, want)
+		}
+		if _, err := leaf("extra"); err == nil || !strings.Contains(err.Error(), `unknown argument "extra"`) {
+			t.Fatalf("leaf: error = %v, want an unknown argument error", err)
+		}
 		// urfave/cli keeps the terminator after a negative number; it is not an argument
 		if _, err := direct("store", "order", "delete", "-1", "--"); err != nil {
 			t.Fatalf("unexpected error: %v", err)

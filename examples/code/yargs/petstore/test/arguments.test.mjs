@@ -302,3 +302,16 @@ test("the host process's --help does not hide an embedded run's error", () => {
   assert.equal(result.status, BAD_USER_INPUT, `${result.stdout}${result.stderr}`);
   assert.ok(result.stdout.includes('unknown argument "extra"'), result.stdout);
 });
+
+// An integer positional rejects a fractional value, with or without `--`, as an integer flag does.
+test("an integer positional argument must be an integer", () => {
+  for (const args of [["store", "order", "delete", "1.5"], ["store", "order", "delete", "--", "1.5"], ["store", "order", "delete", "abc"]]) {
+    const { code, out } = petstore(...args);
+    assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+    assert.ok(out.includes("expected an integer"), `petstore ${args.join(" ")}: ${JSON.stringify(out)}`);
+    assert.ok(!out.includes("invoked"), `the action must not run: ${JSON.stringify(out)}`);
+  }
+  for (const args of [["store", "order", "delete", "7"], ["store", "order", "delete", "-1"]]) {
+    assert.equal(petstore(...args).code, 0, args.join(" "));
+  }
+});

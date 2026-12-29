@@ -165,13 +165,20 @@ export function {{.FuncName}}(
         const _conv_{{.FieldName}} = (v: string): any => {
 {{- if eq .TSType "number"}}
           const n = Number(v);
+{{- if .IsInteger}}
+          if (v.trim() === "" || !Number.isInteger(n)) throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v} (expected an integer)`, () => actions.usage({{$.SpecFuncName}}()));
+{{- else}}
           if (v.trim() === "" || Number.isNaN(n)) throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v}`, () => actions.usage({{$.SpecFuncName}}()));
+{{- end}}
 {{- if .Choices}}
           if (![{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{tsString $c.Value}}{{end}}].some((c) => Number(c) === n)) throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v}`, () => actions.usage({{$.SpecFuncName}}()));
 {{- end}}
           return n;
 {{- else if eq .TSType "boolean"}}
           if (v !== "true" && v !== "false") throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v}`, () => actions.usage({{$.SpecFuncName}}()));
+{{- if .Choices}}
+          if (![{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{tsString $c.Value}}{{end}}].includes(v)) throw createBadUserInputError(`invalid value for {{.RawName}} argument: ${v}`, () => actions.usage({{$.SpecFuncName}}()));
+{{- end}}
           return v === "true";
 {{- else}}
 {{- if .Choices}}

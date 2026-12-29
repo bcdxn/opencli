@@ -113,6 +113,7 @@ type yargsArgEntry struct {
 	IfaceType  string // type of the field in the command's local argv interface (an array for lists)
 	IsRequired bool
 	IsVariadic bool // collects every remaining positional value into an array
+	IsInteger  bool // the spec type is integer: TSType is number, but a fractional value is invalid
 	// IsPassthrough marks an argument collected after the POSIX `--` terminator. It is not part of
 	// the positional grammar; its values are read from argv["--"] as an array of strings.
 	IsPassthrough bool
@@ -399,7 +400,7 @@ func walkYargsCmdTree(
 				IsPassthrough: arg.Passthrough,
 				Default:       arg.Default,
 			}
-			if len(arg.Choices) > 0 && !arg.Passthrough {
+			if yargsArgIsEnum(arg) {
 				fe.TypeName = methodName + toPascalCase(arg.Name)
 				fe.TSType = fe.TypeName
 				if arg.Variadic {
@@ -451,7 +452,11 @@ func walkYargsCmdTree(
 		argTypeName := ""
 		var choices []yargsChoiceEntry
 		if len(arg.Choices) > 0 && !arg.Passthrough {
-			argTypeName = methodName + toPascalCase(arg.Name)
+			// Only a string argument gets a generated enum type; the choices of a number or boolean
+			// argument are checked by the handler, which hands the action the number or boolean.
+			if yargsArgIsEnum(arg) {
+				argTypeName = methodName + toPascalCase(arg.Name)
+			}
 			for _, c := range arg.Choices {
 				valStr := fmt.Sprintf("%v", c.Value)
 				choices = append(choices, yargsChoiceEntry{
@@ -467,6 +472,7 @@ func walkYargsCmdTree(
 			RawName:       arg.Name,
 			TSType:        scalarType,
 			IfaceType:     yargsArgFieldType(arg),
+			IsInteger:     arg.Type == "integer",
 			IsRequired:    arg.Required,
 			IsVariadic:    arg.Variadic && !arg.Passthrough,
 			IsPassthrough: arg.Passthrough,
@@ -819,6 +825,13 @@ func yargsCommandOutPath(segments []string) string {
 // yargsArgFieldType returns the TypeScript type of a positional argument as the action receives it.
 // Variadic arguments are arrays of their element type and passthrough arguments (everything after
 // `--`) are always arrays of strings; both are empty arrays when nothing was supplied.
+// yargsArgIsEnum reports whether a positional argument is typed as a generated enum: it has choices
+// and is a string, like a flag with choices. The values of a number or boolean argument stay numbers
+// and booleans, so a string enum would not describe what the action receives.
+func yargsArgIsEnum(arg spec.ArgumentItem) bool {
+	return len(arg.Choices) > 0 && !arg.Passthrough && (arg.Type == "string" || arg.Type == "")
+}
+
 func yargsArgFieldType(arg spec.ArgumentItem) string {
 	if arg.Passthrough {
 		return "string[]"

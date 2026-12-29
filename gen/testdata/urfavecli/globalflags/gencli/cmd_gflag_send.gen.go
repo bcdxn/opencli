@@ -19,7 +19,7 @@ func NewCmdGflagSend(a ActionsInterface) *cli.Command {
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
-			positional := positionalArgs(c)
+			positional := positionalArgs(ctx, c)
 			cmdArgs := GflagSendArgs{}
 			if len(positional) > 0 {
 				cmdArgs.Recipient = positional[0]

@@ -139,12 +139,12 @@ func TestCLI_UrfaveArgumentKinds(t *testing.T) {
 		"Id string",
 	)
 	requireContains(t, "paint", files["gencli/cmd_test_paint.gen.go"],
-		"positional := positionalArgs(c)",
+		"positional := positionalArgs(ctx, c)",
 		"cmdArgs.Colors = append(cmdArgs.Colors, item)",
 		"item := TestPaintColors(v)",
 	)
 	requireContains(t, "mix", files["gencli/cmd_test_mix.gen.go"],
-		"positional, passthrough := splitAtDash(c)",
+		"positional, passthrough := splitAtDash(ctx, c)",
 		"cmdArgs.Base = positional[0]",
 		"cmdArgs.Extras = positional[1:]",
 		"cmdArgs.Raw = passthrough",
@@ -156,13 +156,14 @@ func TestCLI_UrfaveArgumentKinds(t *testing.T) {
 	// it was is read from the root command's raw arguments, per command, with -1 meaning no terminator;
 	// the split removes a retained one. No package state is involved.
 	requireContains(t, "run", string(files["gencli/run.gen.go"]),
-		"func argsAfterDash(c *cli.Command) int",
+		"func argsAfterDash(ctx context.Context, c *cli.Command) int",
+		"func RunCommand(ctx context.Context, cmd *cli.Command, args []string) error",
 		`positional[len(positional)-1] == "--"`,
-		"func splitAtDash(c *cli.Command) (positional, passthrough []string)",
+		"func splitAtDash(ctx context.Context, c *cli.Command) (positional, passthrough []string)",
 		"func RunArgs(ctx context.Context, actions ActionsInterface, args []string) int",
 		"return RunArgs(ctx, actions, os.Args)",
 	)
-	requireNotContains(t, "run", string(files["gencli/run.gen.go"]), "var argsAfterDash", "countAfterDash")
+	requireNotContains(t, "run", string(files["gencli/run.gen.go"]), "var argsAfterDash")
 }
 
 // The dash-tracking helpers are emitted even when no command has a passthrough argument: urfave/cli
@@ -184,10 +185,10 @@ commands:
 		t.Fatalf("unexpected error: %v", err)
 	}
 	requireContains(t, "run", string(files["gencli/run.gen.go"]),
-		"func splitAtDash(c *cli.Command)",
-		"func positionalArgs(c *cli.Command) []string",
+		"func splitAtDash(ctx context.Context, c *cli.Command)",
+		"func positionalArgs(ctx context.Context, c *cli.Command) []string",
 	)
-	requireContains(t, "run cmd", string(files["gencli/cmd_test_run.gen.go"]), "positional := positionalArgs(c)")
+	requireContains(t, "run cmd", string(files["gencli/cmd_test_run.gen.go"]), "positional := positionalArgs(ctx, c)")
 }
 
 // Generated Go CLIs enforce the same thing yargs does: a required positional argument must be given (a
