@@ -238,6 +238,29 @@
           },
           "uniqueItems": true
         },
+        "passthrough": {
+          "type": "object",
+          "description": "Declares that the command forwards everything after the standard POSIX double dash (`--`) to an underlying tool, and documents it. The values after `--` are treated strictly as positional values, even if they start with a hyphen (e.g., -f or --verbose), and are handed to the command handler untouched as a list of strings. A command has at most one passthrough, and it is never validated. It is documented as `-- <name>` in the command's usage.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The name of the passthrough values, e.g. `http-arguments`. It names the field the command handler receives them in and appears in generated documentation."
+            },
+            "summary": {
+              "type": "string",
+              "description": "A short summary of what the passthrough values are forwarded to. [Markdown](https://spec.commonmark.org) may be used for rich text representation."
+            },
+            "description": {
+              "type": "string",
+              "description": "A longer description of the passthrough values. [Markdown](https://spec.commonmark.org) may be used for rich text representation."
+            }
+          },
+          "patternProperties": {
+            "^x-": {}
+          },
+          "required": ["name"],
+          "additionalProperties": false
+        },
         "args": {
           "type": "array",
           "description": "The positional arguments available for the command. The order in which the arguments are defined is the order in which they should be provided to the command.",
@@ -359,7 +382,7 @@
           "default": false
         },
         "default": {
-          "description": "The value the argument takes when it is not provided on the command line. It must be a constant that matches the argument's `type` and, if `choices` are declared, be one of them. Defaults are only available for optional, non-variadic, non-passthrough arguments: an argument cannot combine `default` with `required`, `variadic` or `passthrough`. Arguments cannot be sourced from the environment or a config file; use a flag for that.",
+          "description": "The value the argument takes when it is not provided on the command line. It must be a constant that matches the argument's `type` and, if `choices` are declared, be one of them. Defaults are only available for optional, non-variadic arguments: an argument cannot combine `default` with `required` or `variadic`. Arguments cannot be sourced from the environment or a config file; use a flag for that.",
           "oneOf": [
             {
               "type": "string"
@@ -371,11 +394,6 @@
               "type": "boolean"
             }
           ]
-        },
-        "passthrough": {
-          "description": "Arguments specified after the standard POSIX double dash (`--`) convention used to signal the end of options/flags. Passthrough arguments follow the `--` are treated strictly as a positional arguments, even if it starts with a hyphen (e.g., -f or --verbose). Typically these are literally passed-through to an underlying tool call.",
-          "type": "boolean",
-          "default": false
         }
       },
       "patternProperties": {
@@ -420,14 +438,6 @@
                   }
                 },
                 "required": ["variadic"]
-              },
-              {
-                "properties": {
-                  "passthrough": {
-                    "const": true
-                  }
-                },
-                "required": ["passthrough"]
               }
             ]
           },

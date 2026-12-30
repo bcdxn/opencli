@@ -76,10 +76,8 @@ commands:
     args:
       - name: count
         type: integer
-      - name: extra
-        type: string
-        passthrough: true
-        required: true
+    passthrough:
+      name: extra
   test plain <id>:
     args:
       - name: id

@@ -88,11 +88,9 @@ commands:
 
   petstore list [flags] -- <arguments>:
     summary: List all endpoints available
-    args:
-    - name: http-arguments
-      type: string
+    passthrough:
+      name: http-arguments
       summary: additional arguments to pass to underlying HTTP client
-      passthrough: true
     examples:
     - title: List all available endpoints
       content: |
@@ -296,10 +294,9 @@ commands:
       required: true
       variadic: true
       minItems: 1
-    - name: http-arguments
-      type: string
+    passthrough:
+      name: http-arguments
       summary: additional arguments to pass to underlying HTTP client
-      passthrough: true
     examples:
     - title: Tag a pet
       content: |

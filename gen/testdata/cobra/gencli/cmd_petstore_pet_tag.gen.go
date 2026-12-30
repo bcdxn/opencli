@@ -71,6 +71,10 @@ func getSpecPetstorePetTagCmd() *spec.CommandItem {
 		ArgsModifiers: []string{
 			"<arguments>",
 		},
+		PassthroughArgsModifiers: []string{
+			"--",
+			"<http-arguments>",
+		},
 		Args: []spec.ArgumentItem{
 			{Name: "id", Summary: "The ID of the pet to tag"},
 			{Name: "tags", Summary: "The tags to add to the pet"},

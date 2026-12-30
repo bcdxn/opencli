@@ -6,6 +6,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -375,5 +376,77 @@ commands:
 `))
 	if err == nil || !strings.Contains(err.Error(), `argument "count"`) {
 		t.Fatalf("expected an error naming the argument, got: %v", err)
+	}
+}
+
+// A command's `passthrough` is the command's last argument in the decoded document (flagged as a
+// passthrough) and is written back as the command's `passthrough` declaration, not as an argument.
+func TestPassthroughRoundTrip(t *testing.T) {
+	const src = `opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: T
+  version: 1.0.0
+  binary: t
+commands:
+  t run <files> -- <arguments>:
+    args:
+      - name: files
+        variadic: true
+    passthrough:
+      name: extra
+      summary: forwarded
+      description: all of it
+`
+	doc, err := codec.UnmarshalYAML([]byte(src))
+	if err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	var run *spec.CommandItem
+	for _, c := range doc.Commands.Commands {
+		if c.Segment == "run" {
+			run = c
+		}
+	}
+	if run == nil || len(run.Args) != 2 {
+		t.Fatalf("expected `t run` with two arguments, got %+v", run)
+	}
+	if run.Args[0].Passthrough || !run.Args[1].Passthrough {
+		t.Fatalf("expected the passthrough to be the last argument, got %+v", run.Args)
+	}
+	want := spec.ArgumentItem{Name: "extra", Type: spec.TypeString, Summary: "forwarded", Description: "all of it", Passthrough: true}
+	if !reflect.DeepEqual(run.Args[1], want) {
+		t.Errorf("passthrough argument = %+v, want %+v", run.Args[1], want)
+	}
+	if !run.VisiblePassthroughArgs || len(run.PassthroughArgsModifiers) != 2 || run.PassthroughArgsModifiers[1] != "<extra>" {
+		t.Errorf("expected the passthrough to be visible with modifiers `-- <extra>`, got %v (visible: %v)", run.PassthroughArgsModifiers, run.VisiblePassthroughArgs)
+	}
+
+	for name, marshal := range map[string]func(*spec.Document) ([]byte, error){"yaml": codec.MarshalYAML, "json": codec.MarshalJSON} {
+		out, err := marshal(doc)
+		if err != nil {
+			t.Fatalf("%s: marshal failed: %v", name, err)
+		}
+		text := string(out)
+		if strings.Contains(text, `passthrough: true`) || strings.Contains(text, `"passthrough":true`) {
+			t.Errorf("%s: the passthrough must not be written as an argument property:\n%s", name, text)
+		}
+		var again *spec.Document
+		if name == "yaml" {
+			again, err = codec.UnmarshalYAML(out)
+		} else {
+			again, err = codec.UnmarshalJSON(out)
+		}
+		if err != nil {
+			t.Fatalf("%s: unmarshalling the marshalled document failed: %v\n%s", name, err, text)
+		}
+		var run2 *spec.CommandItem
+		for _, c := range again.Commands.Commands {
+			if c.Segment == "run" {
+				run2 = c
+			}
+		}
+		if run2 == nil || len(run2.Args) != 2 || !reflect.DeepEqual(run2.Args[1], want) {
+			t.Errorf("%s: round trip lost the passthrough: %+v", name, run2)
+		}
 	}
 }

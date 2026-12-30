@@ -99,6 +99,26 @@ type CommandItem struct {
 	FlagsModifiers           []string
 }
 
+// PassthroughItem is a command's `passthrough` declaration: it documents the values after the `--`
+// terminator, which the command forwards untouched to an underlying tool.
+type PassthroughItem struct {
+	Name        string `json:"name" yaml:"name"`
+	Summary     string `json:"summary,omitempty" yaml:"summary,omitempty"`
+	Description string `json:"description,omitempty" yaml:"description,omitempty"`
+}
+
+// PassthroughArgument returns the argument entry a command's passthrough takes in a CommandItem's Args:
+// a string argument flagged Passthrough. It is always the last entry.
+func (p PassthroughItem) PassthroughArgument() ArgumentItem {
+	return ArgumentItem{
+		Name:        p.Name,
+		Type:        TypeString,
+		Summary:     p.Summary,
+		Description: p.Description,
+		Passthrough: true,
+	}
+}
+
 type ArgumentItem struct {
 	Name        string   `json:"name" yaml:"name"`
 	Type        string   `json:"type,omitempty" yaml:"type,omitempty"`
@@ -111,7 +131,11 @@ type ArgumentItem struct {
 	Default     any      `json:"default,omitempty" yaml:"default,omitempty"`
 	Hidden      bool     `json:"hidden,omitempty" yaml:"hidden,omitempty"`
 	Choices     []Choice `json:"choices,omitempty" yaml:"choices,omitempty"`
-	Passthrough bool     `json:"passthrough,omitempty" yaml:"passthrough,omitempty"`
+	// Passthrough marks the entry the codec derives from a command's `passthrough` declaration: the
+	// values after the `--` terminator, which are not positional arguments. It is part of the in-memory
+	// view only (code generators and help treat the passthrough as the command's last argument) and is
+	// never read from or written to a document, where `passthrough` lives on the command.
+	Passthrough bool `json:"-" yaml:"-"`
 }
 
 type FlagItem struct {

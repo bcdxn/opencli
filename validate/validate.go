@@ -343,7 +343,7 @@ func validateCommand(cmd *spec.CommandItem, definedConfigFiles map[string]bool, 
 	if cmd.Kind == spec.CommandKindGroup {
 		if len(cmd.Args) > 0 {
 			return &ValidationError{
-				Message: "group command cannot have arguments",
+				Message: "group command cannot have arguments or a passthrough",
 				Path:    fmt.Sprintf("command '%s'", cmd.CommandLine),
 			}
 		}
@@ -408,6 +408,21 @@ func validateArgumentConstraints(cmd *spec.CommandItem) error {
 			Message: fmt.Sprintf("variadic argument '%s' must be the last positional argument", cmd.Args[variadicIdx].Name),
 			Path:    fmt.Sprintf("command '%s', args[%d]", cmd.CommandLine, variadicIdx),
 		}
+	}
+
+	names := make(map[string]int)
+	for i, arg := range cmd.Args {
+		if prev, exists := names[arg.Name]; exists {
+			what := "duplicate argument name '%s' (also defined at index %d)"
+			if arg.Passthrough {
+				what = "passthrough name '%s' is already the name of an argument (index %d)"
+			}
+			return &ValidationError{
+				Message: fmt.Sprintf(what, arg.Name, prev),
+				Path:    fmt.Sprintf("command '%s', args[%d]", cmd.CommandLine, i),
+			}
+		}
+		names[arg.Name] = i
 	}
 
 	for i, arg := range cmd.Args {

@@ -83,11 +83,9 @@ commands:
     kind: group
   petstore list:
     summary: List all endpoints available
-    args:
-    - name: http-arguments
-      type: string
+    passthrough:
+      name: http-arguments
       summary: additional arguments to pass to underlying HTTP client
-      passthrough: true
     kind: action
   petstore pet {command} <arguments> [flags]:
     summary: A collection of commands for managing pets
@@ -235,6 +233,9 @@ commands:
     description: |
       Tag a pet with one or more labels. Everything after `--` is passed through, untouched, to the
       underlying HTTP client.
+    passthrough:
+      name: http-arguments
+      summary: additional arguments to pass to underlying HTTP client
     args:
     - name: id
       type: string
@@ -246,10 +247,6 @@ commands:
       minItems: 1
       summary: The tags to add to the pet
       required: true
-    - name: http-arguments
-      type: string
-      summary: additional arguments to pass to underlying HTTP client
-      passthrough: true
     kind: action
   petstore pet upload-image <arguments> [flags]:
     summary: Upload an image for a pet

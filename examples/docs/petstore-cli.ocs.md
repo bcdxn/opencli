@@ -389,7 +389,7 @@ $ petstore pet delete --id 102 --api-key demo-api-key
 
 ---
 
-### `$ petstore pet tag <arguments>`
+### `$ petstore pet tag <arguments> -- <http-arguments>`
 
 Add one or more tags to a pet
 

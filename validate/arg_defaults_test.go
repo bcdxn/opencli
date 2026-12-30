@@ -38,7 +38,6 @@ func TestValidateYAML_ArgumentDefaults(t *testing.T) {
 		"optional required: false":        "      - name: path\n        required: false\n        default: x\n",
 		"type omitted":                    "      - name: path\n",
 		"default after a required arg":    "      - name: src\n        required: true\n      - name: dst\n        default: out\n",
-		"passthrough without default":     "      - name: rest\n        passthrough: true\n",
 		"variadic without default":        "      - name: files\n        variadic: true\n",
 		"required without default":        "      - name: src\n        required: true\n",
 		"default false for a boolean arg": "      - name: force\n        type: boolean\n        default: false\n",
@@ -50,14 +49,14 @@ func TestValidateYAML_ArgumentDefaults(t *testing.T) {
 	}
 
 	invalid := map[string]struct{ args, wantErr string }{
-		"required with default":    {"      - name: src\n        required: true\n        default: x\n", "default"},
-		"variadic with default":    {"      - name: files\n        variadic: true\n        default: x\n", "default"},
-		"passthrough with default": {"      - name: rest\n        passthrough: true\n        default: x\n", "default"},
-		"list default":             {"      - name: files\n        default: [a, b]\n", "default"},
-		"alternativeSources":       {"      - name: path\n        alternativeSources:\n          - $TEST_PATH\n", "alternativeSources"},
-		"hint":                     {"      - name: path\n        hint: a path\n", "hint"},
-		"hidden":                   {"      - name: path\n        hidden: true\n", "hidden"},
-		"default not in choices":   {"      - name: mode\n        default: medium\n        choices:\n          - value: fast\n          - value: slow\n", "not one of its choices"},
+		"required with default":      {"      - name: src\n        required: true\n        default: x\n", "default"},
+		"variadic with default":      {"      - name: files\n        variadic: true\n        default: x\n", "default"},
+		"passthrough on an argument": {"      - name: rest\n        passthrough: true\n", "passthrough"},
+		"list default":               {"      - name: files\n        default: [a, b]\n", "default"},
+		"alternativeSources":         {"      - name: path\n        alternativeSources:\n          - $TEST_PATH\n", "alternativeSources"},
+		"hint":                       {"      - name: path\n        hint: a path\n", "hint"},
+		"hidden":                     {"      - name: path\n        hidden: true\n", "hidden"},
+		"default not in choices":     {"      - name: mode\n        default: medium\n        choices:\n          - value: fast\n          - value: slow\n", "not one of its choices"},
 	}
 	for name, tt := range invalid {
 		err := validate.ValidateYAML(argsDoc(tt.args, ""))

@@ -16,13 +16,14 @@ type rawDocument struct {
 }
 
 type rawCommandItem struct {
-	Summary     string              `json:"summary,omitempty" yaml:"summary,omitempty"`
-	Description string              `json:"description,omitempty" yaml:"description,omitempty"`
-	Aliases     []string            `json:"aliases,omitempty" yaml:"aliases,omitempty"`
-	Args        []spec.ArgumentItem `json:"args,omitempty" yaml:"args,omitempty"`
-	Flags       []spec.FlagItem     `json:"flags,omitempty" yaml:"flags,omitempty"`
-	Hidden      bool                `json:"hidden,omitempty" yaml:"hidden,omitempty"`
-	Kind        spec.CommandKind    `json:"kind" yaml:"kind"`
-	ExitCodes   []spec.ExitCode     `json:"exitCodes,omitempty" yaml:"exitCodes,omitempty"`
-	Examples    []spec.Example      `json:"examples,omitempty" yaml:"examples,omitempty"`
+	Summary     string                `json:"summary,omitempty" yaml:"summary,omitempty"`
+	Description string                `json:"description,omitempty" yaml:"description,omitempty"`
+	Aliases     []string              `json:"aliases,omitempty" yaml:"aliases,omitempty"`
+	Passthrough *spec.PassthroughItem `json:"passthrough,omitempty" yaml:"passthrough,omitempty"`
+	Args        []spec.ArgumentItem   `json:"args,omitempty" yaml:"args,omitempty"`
+	Flags       []spec.FlagItem       `json:"flags,omitempty" yaml:"flags,omitempty"`
+	Hidden      bool                  `json:"hidden,omitempty" yaml:"hidden,omitempty"`
+	Kind        spec.CommandKind      `json:"kind" yaml:"kind"`
+	ExitCodes   []spec.ExitCode       `json:"exitCodes,omitempty" yaml:"exitCodes,omitempty"`
+	Examples    []spec.Example        `json:"examples,omitempty" yaml:"examples,omitempty"`
 }

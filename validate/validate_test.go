@@ -483,7 +483,6 @@ func TestValidateYAML_VariadicArgumentRules(t *testing.T) {
 	}{
 		{"variadic last", "      - name: a\n        type: string\n      - name: rest\n        type: string\n        variadic: true", ""},
 		{"variadic only", "      - name: rest\n        type: string\n        variadic: true", ""},
-		{"passthrough may follow variadic", "      - name: rest\n        type: string\n        variadic: true\n      - name: extra\n        type: string\n        passthrough: true", ""},
 		{"variadic not last", "      - name: rest\n        type: string\n        variadic: true\n      - name: b\n        type: string", "variadic argument 'rest' must be the last positional argument"},
 		{"two variadics", "      - name: one\n        type: string\n        variadic: true\n      - name: two\n        type: string\n        variadic: true", "only one variadic argument may be declared"},
 	}

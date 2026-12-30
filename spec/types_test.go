@@ -350,3 +350,11 @@ func TestDefaultMatchesChoices(t *testing.T) {
 		t.Error("a default always matches when there are no choices")
 	}
 }
+
+func TestPassthroughItem_PassthroughArgument(t *testing.T) {
+	got := spec.PassthroughItem{Name: "extra", Summary: "s", Description: "d"}.PassthroughArgument()
+	want := spec.ArgumentItem{Name: "extra", Type: spec.TypeString, Summary: "s", Description: "d", Passthrough: true}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}

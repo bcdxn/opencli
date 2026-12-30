@@ -64,15 +64,11 @@ commands:
         type: string
         variadic: true
         minItems: 2
-      - name: raw
-        type: string
-        passthrough: true
-        required: true
+    passthrough:
+      name: raw
   test only -- <arguments>:
-    args:
-      - name: raw
-        type: string
-        passthrough: true
+    passthrough:
+      name: raw
   test plain <id>:
     args:
       - name: id
@@ -217,9 +213,9 @@ func TestCLI_GoEnforcesRequiredPositionalArguments(t *testing.T) {
 				t.Error("the required argument check must run before the arguments are collected")
 			}
 
-			// not enforced: optional variadic (and its minItems), required passthrough
+			// not enforced: optional variadic (and its minItems), the passthrough
 			mix := files["gencli/cmd_test_mix.gen.go"]
-			requireNotContains(t, "mix", mix, "<extras>", "<raw>", "len(positional) <= 1", "len(passthrough)")
+			requireNotContains(t, "mix", mix, "<extras>", "missing required argument: <raw>", "len(positional) <= 1", "len(passthrough)")
 			requireNotContains(t, "only", files["gencli/cmd_test_only.gen.go"], "missing required argument")
 
 			// no framework-level argument validators (they would bypass BadUserInput and UsageFunc)

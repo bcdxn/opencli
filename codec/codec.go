@@ -220,6 +220,11 @@ func setCommandFields(cmd *spec.CommandItem, rawCmdLine string, rawCmd rawComman
 	cmd.Description = rawCmd.Description
 	cmd.Aliases = rawCmd.Aliases
 	cmd.Args = rawCmd.Args
+	if rawCmd.Passthrough != nil {
+		// The passthrough is the command's last argument in the in-memory view. Copy the slice so the
+		// raw command's backing array is never appended into.
+		cmd.Args = append(append([]spec.ArgumentItem(nil), rawCmd.Args...), rawCmd.Passthrough.PassthroughArgument())
+	}
 	cmd.Flags = rawCmd.Flags
 	cmd.Hidden = rawCmd.Hidden
 	cmd.Kind = rawCmd.Kind
@@ -268,12 +273,13 @@ func postProcessingDFS(node *spec.CommandItem) error {
 	}
 	// 3. If a command has non-hidden arguments it should be indicated
 	for _, arg := range node.Args {
-		if !arg.Hidden && !arg.Passthrough {
-			node.VisibleArgs = true
-			break
-		} else if !arg.Hidden {
+		if arg.Hidden {
+			continue
+		}
+		if arg.Passthrough {
 			node.VisiblePassthroughArgs = true
-			break
+		} else {
+			node.VisibleArgs = true
 		}
 	}
 	// 4. if a command has non-hidden flags it should be indicated
@@ -670,11 +676,14 @@ func convertToRawDoc(doc *spec.Document) *rawDocument {
 }
 
 func convertToRawCommands(cmd *spec.CommandItem, rawDoc *rawDocument) {
+	// The passthrough lives on the command in a document, not among its arguments.
+	args, passthrough := splitPassthrough(cmd.Args)
 	rawCmd := rawCommandItem{
 		Summary:     cmd.Summary,
 		Description: cmd.Description,
 		Aliases:     cmd.Aliases,
-		Args:        cmd.Args,
+		Passthrough: passthrough,
+		Args:        args,
 		Flags:       cmd.Flags,
 		Hidden:      cmd.Hidden,
 		Kind:        cmd.Kind,
@@ -703,4 +712,22 @@ func convertToRawCommands(cmd *spec.CommandItem, rawDoc *rawDocument) {
 	for _, child := range cmd.Commands {
 		convertToRawCommands(child, rawDoc)
 	}
+}
+
+// splitPassthrough separates a command's positional arguments from its passthrough entry, which is
+// written as the command's `passthrough` declaration. A command has at most one passthrough, so only
+// the first passthrough entry is kept.
+func splitPassthrough(args []spec.ArgumentItem) ([]spec.ArgumentItem, *spec.PassthroughItem) {
+	var positional []spec.ArgumentItem
+	var passthrough *spec.PassthroughItem
+	for _, arg := range args {
+		if !arg.Passthrough {
+			positional = append(positional, arg)
+			continue
+		}
+		if passthrough == nil {
+			passthrough = &spec.PassthroughItem{Name: arg.Name, Summary: arg.Summary, Description: arg.Description}
+		}
+	}
+	return positional, passthrough
 }
