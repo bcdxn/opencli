@@ -2,6 +2,7 @@ package gen
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -115,6 +116,31 @@ func goArgFieldType(arg spec.ArgumentItem, typeName string) string {
 		return "[]" + typeName
 	}
 	return typeName
+}
+
+// argDefaultApplies reports whether generated code applies the argument's default: only an optional,
+// non-variadic, non-passthrough positional argument can have one (the validator rejects the rest).
+func argDefaultApplies(arg spec.ArgumentItem) bool {
+	return arg.Default != nil && !arg.Required && !arg.Variadic && !arg.Passthrough
+}
+
+// goArgDefaultLit returns the Go string literal for an argument's default, or "" if it has none.
+// Positional arguments arrive as strings in the Go CLIs whatever their declared type, so the default
+// is handed to the action as its string form too.
+func goArgDefaultLit(arg spec.ArgumentItem) string {
+	if !argDefaultApplies(arg) {
+		return ""
+	}
+	return strconv.Quote(fmt.Sprint(arg.Default))
+}
+
+// specArgDefaultLit returns the Go literal of an argument's default for the embedded spec that help
+// reads (e.g.: `"./pet.json"`, `3`, `true`), or "" if it has none.
+func specArgDefaultLit(arg spec.ArgumentItem) string {
+	if !argDefaultApplies(arg) {
+		return ""
+	}
+	return fmt.Sprintf("%#v", arg.Default)
 }
 
 // positionalArgIndexes returns, for each argument, its index among the positional arguments (those

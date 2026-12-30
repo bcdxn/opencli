@@ -135,7 +135,7 @@ new pet to the store using the PetStore API. The exact schema can be found
 can use this option instead of passing individual flags.
 
 
-`string`
+`string` `default:./pet.json`
 
 #### Flags
 

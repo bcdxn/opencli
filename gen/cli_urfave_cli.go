@@ -86,6 +86,9 @@ type urfaveCliArgEntry struct {
 	IsVariadic bool   // collects every remaining positional value
 	// IsPassthrough marks an argument collected from everything after the `--` terminator.
 	IsPassthrough bool
+	// DefaultLit is the Go string literal of the argument's default, used when it is not given on the
+	// command line; empty when there is none.
+	DefaultLit string
 }
 
 // urfaveCliFlagEntry describes how to bind a flag in an urfave command.
@@ -390,7 +393,7 @@ func walkUrfaveCliCmdTree(
 		if len(arg.Choices) > 0 && !arg.Passthrough {
 			argTypeName = methodName + toPascalCase(arg.Name)
 		}
-		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary})
+		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, Default: specArgDefaultLit(arg)})
 		urfaveArgs = append(urfaveArgs, urfaveCliArgEntry{
 			Name:          arg.Name,
 			FieldName:     toPascalCase(arg.Name),
@@ -399,6 +402,7 @@ func walkUrfaveCliCmdTree(
 			TypeName:      argTypeName,
 			IsVariadic:    arg.Variadic && !arg.Passthrough,
 			IsPassthrough: arg.Passthrough,
+			DefaultLit:    goArgDefaultLit(arg),
 		})
 		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
 		hasPositionalArg = hasPositionalArg || !arg.Passthrough

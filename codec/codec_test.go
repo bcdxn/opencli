@@ -6,6 +6,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/bcdxn/opencli/codec"
@@ -278,5 +279,101 @@ func TestUnmarshalArgumentKinds(t *testing.T) {
 				t.Errorf("unexpected passthrough arg: %+v", passthrough)
 			}
 		})
+	}
+}
+
+// A missing `type` on a flag or an argument becomes string, and an argument's default is coerced to
+// its declared type the way a flag's is.
+func TestUnmarshalYAML_TypeDefaultsAndArgumentDefaults(t *testing.T) {
+	doc, err := codec.UnmarshalYAML([]byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: T
+  version: 1.0.0
+  binary: t
+global:
+  flags:
+    - name: verbose
+      type: count
+    - name: region
+      default: eu
+commands:
+  t run [flags]:
+    args:
+      - name: path
+        default: ./x.json
+      - name: count
+        type: integer
+        default: 5
+      - name: ratio
+        type: number
+        default: 2
+      - name: force
+        type: boolean
+        default: true
+      - name: id
+      - name: rest
+        variadic: true
+    flags:
+      - name: output
+      - name: level
+        default: 3
+`))
+	if err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	if got := doc.Global.Flags[0].Type; got != spec.TypeCount {
+		t.Errorf("count flag type = %q, want it untouched", got)
+	}
+	if f := doc.Global.Flags[1]; f.Type != spec.TypeString || f.Default != "eu" {
+		t.Errorf("global flag without a type = %+v, want type string", f)
+	}
+	var cmd *spec.CommandItem
+	for _, c := range doc.Commands.Commands {
+		if c.Segment == "run" {
+			cmd = c
+		}
+	}
+	if cmd == nil {
+		t.Fatal("command `t run` not found")
+	}
+	wantArgs := []struct {
+		typ string
+		def any
+	}{
+		{spec.TypeString, "./x.json"},
+		{spec.TypeInteger, int64(5)},
+		{spec.TypeNumber, float64(2)},
+		{spec.TypeBoolean, true},
+		{spec.TypeString, nil},
+		{spec.TypeString, nil},
+	}
+	for i, want := range wantArgs {
+		if got := cmd.Args[i]; got.Type != want.typ || got.Default != want.def {
+			t.Errorf("arg %q = type %q default %#v, want type %q default %#v", got.Name, got.Type, got.Default, want.typ, want.def)
+		}
+	}
+	if f := cmd.Flags[0]; f.Type != spec.TypeString {
+		t.Errorf("flag without a type = %q, want string", f.Type)
+	}
+	if f := cmd.Flags[1]; f.Type != spec.TypeString || f.Default != "3" {
+		t.Errorf("flag without a type but with a default = type %q default %#v, want type string default \"3\"", f.Type, f.Default)
+	}
+}
+
+func TestUnmarshalYAML_InvalidArgumentDefaultIsAnError(t *testing.T) {
+	_, err := codec.UnmarshalYAML([]byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: T
+  version: 1.0.0
+  binary: t
+commands:
+  t run:
+    args:
+      - name: count
+        type: integer
+        default: many
+`))
+	if err == nil || !strings.Contains(err.Error(), `argument "count"`) {
+		t.Fatalf("expected an error naming the argument, got: %v", err)
 	}
 }

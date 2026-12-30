@@ -49,3 +49,37 @@ func TestDocs_ExitCodesShowNameAndCategory(t *testing.T) {
 		requireContains(t, string(format), string(out), wants...)
 	}
 }
+
+const docsArgDefaultYAML = `opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: Test
+  version: 1.0.0
+  binary: test
+commands:
+  test run:
+    summary: run
+    args:
+      - name: path
+        summary: where
+        default: ./x.json
+`
+
+// An argument's default is documented in every format.
+func TestDocs_ArgumentDefault(t *testing.T) {
+	doc, err := codec.UnmarshalYAML([]byte(docsArgDefaultYAML))
+	if err != nil {
+		t.Fatalf("unexpected error unmarshaling doc: %v", err)
+	}
+	cases := map[DocFormat][]string{
+		Markdown:   {"`string` `default:./x.json`"},
+		MAN:        {"Default: \\fB\\./x.json\\fR"},
+		HTML_EMBED: {"default: ./x.json"},
+	}
+	for format, wants := range cases {
+		out, err := Docs(doc, DocsWithFormat(format))
+		if err != nil {
+			t.Fatalf("%s: unexpected error: %v", format, err)
+		}
+		requireContains(t, string(format), string(out), wants...)
+	}
+}

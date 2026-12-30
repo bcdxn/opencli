@@ -105,6 +105,7 @@ commands:
         new pet to the store using the PetStore API. The exact schema can be found
         [here](https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/PetPet). You
         can use this option instead of passing individual flags.
+      default: ./pet.json
     flags:
     - name: name
       aliases:

@@ -146,6 +146,9 @@ YAML configuration file.
 .PP
 Type: \fI{{.Type}}\fP{{if .Variadic}}, variadic{{end}}{{if .Required}}, required{{end}}
 .
+{{- if ne .Default nil}}
+.br
+Default: \fB{{print .Default | roffEscape}}\fR{{end}}
 {{- if .Choices}}
 .br
 Allowed values:

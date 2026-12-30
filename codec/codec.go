@@ -325,6 +325,11 @@ func normalizeFlagDefaults(node *spec.CommandItem) error {
 			return err
 		}
 	}
+	for i := range node.Args {
+		if err := normalizeOneArgDefault(&node.Args[i]); err != nil {
+			return err
+		}
+	}
 
 	return nil
 }
@@ -333,29 +338,55 @@ func normalizeFlagDefaults(node *spec.CommandItem) error {
 // Go type based on the declared flag type. It is shared by command flags (via
 // normalizeFlagDefaults) and global flags, which live outside the command Trie.
 func normalizeOneFlagDefault(flag *spec.FlagItem) error {
-	var (
-		norm any
-		err  error
-	)
-	switch flag.Type {
-	case "string":
-		norm, err = toStringDefault(flag.Default, flag.Name)
-	case "integer":
-		norm, err = toInt64Default(flag.Default, flag.Name)
-	case "number":
-		norm, err = toFloat64Default(flag.Default, flag.Name)
-	case "boolean":
-		norm, err = toBoolDefault(flag.Default, flag.Name)
-	default:
-		// Unknown or unset type: leave the value untouched.
-		return nil
+	// `type` is optional and defaults to string.
+	if flag.Type == "" {
+		flag.Type = spec.TypeString
 	}
+	norm, err := normalizeDefaultValue(flag.Type, flag.Default, fmt.Sprintf("flag %q", flag.Name))
 	if err != nil {
 		return err
 	}
 	flag.Default = wrapVariadicDefault(norm, flag.Variadic)
 
 	return nil
+}
+
+// normalizeOneArgDefault does for a positional argument what normalizeOneFlagDefault does for a flag:
+// a missing `type` becomes string and the default is coerced to its canonical Go type. Only scalar
+// defaults are meaningful for an argument (a variadic argument cannot define one, which the
+// validator reports), so a variadic argument's default is left untouched.
+func normalizeOneArgDefault(arg *spec.ArgumentItem) error {
+	if arg.Type == "" {
+		arg.Type = spec.TypeString
+	}
+	if arg.Variadic {
+		return nil
+	}
+	norm, err := normalizeDefaultValue(arg.Type, arg.Default, fmt.Sprintf("argument %q", arg.Name))
+	if err != nil {
+		return err
+	}
+	arg.Default = norm
+
+	return nil
+}
+
+// normalizeDefaultValue coerces a decoded default to the canonical Go type of the declared type:
+// string -> string, integer -> int64, number -> float64, boolean -> bool. A type it does not know
+// (e.g. count) leaves the value untouched. label names the flag or argument in errors.
+func normalizeDefaultValue(typ string, def any, label string) (any, error) {
+	switch typ {
+	case spec.TypeString:
+		return toStringDefault(def, label)
+	case spec.TypeInteger:
+		return toInt64Default(def, label)
+	case spec.TypeNumber:
+		return toFloat64Default(def, label)
+	case spec.TypeBoolean:
+		return toBoolDefault(def, label)
+	default:
+		return def, nil
+	}
 }
 
 // wrapVariadicDefault turns a scalar default on a variadic flag into a one-element list so every
@@ -377,7 +408,7 @@ func wrapVariadicDefault(norm any, variadic bool) any {
 	return norm
 }
 
-func toStringDefault(val any, name string) (any, error) {
+func toStringDefault(val any, label string) (any, error) {
 	switch v := val.(type) {
 	case nil:
 		return nil, nil
@@ -386,7 +417,7 @@ func toStringDefault(val any, name string) (any, error) {
 		for _, e := range v {
 			s, ok := coerceString(e)
 			if !ok {
-				return nil, fmt.Errorf("flag %q has a non-string element in its default list", name)
+				return nil, fmt.Errorf("%s has a non-string element in its default list", label)
 			}
 			out = append(out, s)
 		}
@@ -396,13 +427,13 @@ func toStringDefault(val any, name string) (any, error) {
 	default:
 		s, ok := coerceString(val)
 		if !ok {
-			return nil, fmt.Errorf("flag %q has a non-string default value", name)
+			return nil, fmt.Errorf("%s has a non-string default value", label)
 		}
 		return s, nil
 	}
 }
 
-func toInt64Default(val any, name string) (any, error) {
+func toInt64Default(val any, label string) (any, error) {
 	switch v := val.(type) {
 	case nil:
 		return nil, nil
@@ -411,7 +442,7 @@ func toInt64Default(val any, name string) (any, error) {
 		for _, e := range v {
 			n, ok := coerceInt64(e)
 			if !ok {
-				return nil, fmt.Errorf("flag %q has a non-integer element in its default list", name)
+				return nil, fmt.Errorf("%s has a non-integer element in its default list", label)
 			}
 			out = append(out, n)
 		}
@@ -419,13 +450,13 @@ func toInt64Default(val any, name string) (any, error) {
 	default:
 		n, ok := coerceInt64(val)
 		if !ok {
-			return nil, fmt.Errorf("flag %q has an invalid integer default value", name)
+			return nil, fmt.Errorf("%s has an invalid integer default value", label)
 		}
 		return n, nil
 	}
 }
 
-func toFloat64Default(val any, name string) (any, error) {
+func toFloat64Default(val any, label string) (any, error) {
 	switch v := val.(type) {
 	case nil:
 		return nil, nil
@@ -434,7 +465,7 @@ func toFloat64Default(val any, name string) (any, error) {
 		for _, e := range v {
 			f, ok := coerceFloat64(e)
 			if !ok {
-				return nil, fmt.Errorf("flag %q has a non-numeric element in its default list", name)
+				return nil, fmt.Errorf("%s has a non-numeric element in its default list", label)
 			}
 			out = append(out, f)
 		}
@@ -442,13 +473,13 @@ func toFloat64Default(val any, name string) (any, error) {
 	default:
 		f, ok := coerceFloat64(val)
 		if !ok {
-			return nil, fmt.Errorf("flag %q has an invalid number default value", name)
+			return nil, fmt.Errorf("%s has an invalid number default value", label)
 		}
 		return f, nil
 	}
 }
 
-func toBoolDefault(val any, name string) (any, error) {
+func toBoolDefault(val any, label string) (any, error) {
 	switch v := val.(type) {
 	case nil:
 		return nil, nil
@@ -457,7 +488,7 @@ func toBoolDefault(val any, name string) (any, error) {
 		for _, e := range v {
 			b, ok := coerceBool(e)
 			if !ok {
-				return nil, fmt.Errorf("flag %q has a non-boolean element in its default list", name)
+				return nil, fmt.Errorf("%s has a non-boolean element in its default list", label)
 			}
 			out = append(out, b)
 		}
@@ -465,7 +496,7 @@ func toBoolDefault(val any, name string) (any, error) {
 	default:
 		b, ok := coerceBool(val)
 		if !ok {
-			return nil, fmt.Errorf("flag %q has an invalid boolean default value", name)
+			return nil, fmt.Errorf("%s has an invalid boolean default value", label)
 		}
 		return b, nil
 	}

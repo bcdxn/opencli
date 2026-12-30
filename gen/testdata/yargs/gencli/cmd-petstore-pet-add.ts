@@ -99,7 +99,7 @@ export function newPetstorePetAddCmd(
         const _conv_pathToReqBody = (v: string): any => {
           return v;
         };
-        _args.pathToReqBody = _rest.length > 0 ? _conv_pathToReqBody(_rest.shift() as string) : undefined;
+        _args.pathToReqBody = _rest.length > 0 ? _conv_pathToReqBody(_rest.shift() as string) : "./pet.json";
         if (_rest.length > 0) {
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstorePetAddCmdHelpData()));
         }
@@ -137,7 +137,7 @@ function getPetstorePetAddCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     args: [
-      { name: "path-to-req-body", summary: "The path to a JSON file containing the new pet payload", isRequired: false },
+      { name: "path-to-req-body", summary: "The path to a JSON file containing the new pet payload", isRequired: false, defaultText: "(default \"./pet.json\")" },
     ],
     flags: [
       { name: "name", summary: "The name of the pet", aliases: ["n"], type: "string" },

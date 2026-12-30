@@ -127,6 +127,8 @@ can use this option instead of passing individual flags.
 .PP
 Type: \fIstring\fP
 .
+.br
+Default: \fB\./pet.json\fR
 .RE
 .RE
 .

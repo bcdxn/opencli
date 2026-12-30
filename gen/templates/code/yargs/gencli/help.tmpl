@@ -91,7 +91,7 @@ function appendArgSections(
       header: "ARGUMENTS",
       content: cmd.args.map((a) => ({
         name: a.name,
-        description: escapeChalk(a.summary),
+        description: escapeChalk([a.summary, a.defaultText].filter(Boolean).join(" ")),
       })),
     } as commandLineUsage.Content);
   }

@@ -21,6 +21,8 @@ export interface CommandHelpDataArgument {
   name: string;
   summary: string;
   isRequired: boolean;
+  // the default value as help shows it, e.g.: (default "rex")
+  defaultText?: string;
 }
 
 export interface CommandHelpDataFlag {

@@ -103,11 +103,10 @@
     "petstore pet add [flags]": {
       "args": [
         {
+          "default": "./pet.json",
           "description": "A JSON formatted file with the exact POST body to send as part of the request to add a\nnew pet to the store using the PetStore API. The exact schema can be found\n[here](https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/PetPet). You\ncan use this option instead of passing individual flags.\n",
           "name": "path-to-req-body",
-          "required": false,
-          "summary": "The path to a JSON file containing the new pet payload",
-          "type": "string"
+          "summary": "The path to a JSON file containing the new pet payload"
         }
       ],
       "description": "Create a new pet in the store using a JSON payload or explicit flags.\n",

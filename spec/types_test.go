@@ -297,3 +297,56 @@ func TestAlternativeSource_JSONRoundTrip(t *testing.T) {
 		t.Error("expected the old object form to be rejected")
 	}
 }
+
+func TestArgumentItem_Validate(t *testing.T) {
+	tests := []struct {
+		name    string
+		arg     spec.ArgumentItem
+		wantErr string
+	}{
+		{"no default", spec.ArgumentItem{Name: "a", Required: true}, ""},
+		{"optional with default", spec.ArgumentItem{Name: "a", Default: "x"}, ""},
+		{"required with default", spec.ArgumentItem{Name: "a", Required: true, Default: "x"}, "required argument cannot define a default"},
+		{"variadic with default", spec.ArgumentItem{Name: "a", Variadic: true, Default: "x"}, "variadic argument cannot define a default"},
+		{"passthrough with default", spec.ArgumentItem{Name: "a", Passthrough: true, Default: "x"}, "passthrough argument cannot define a default"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.arg.Validate()
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("got %v, want error containing %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestDefaultMatchesChoices(t *testing.T) {
+	choices := []spec.Choice{{Value: "fast"}, {Value: "slow"}, {Value: uint64(5)}, {Value: true}}
+	tests := []struct {
+		name string
+		def  any
+		want bool
+	}{
+		{"no default", nil, true},
+		{"a choice", "fast", true},
+		{"not a choice", "medium", false},
+		{"integer in any decoder representation", int64(5), true},
+		{"boolean", true, true},
+		{"list of choices", []string{"fast", "slow"}, true},
+		{"list with one non-choice", []string{"fast", "medium"}, false},
+	}
+	for _, tt := range tests {
+		if got := spec.DefaultMatchesChoices(tt.def, choices); got != tt.want {
+			t.Errorf("%s: DefaultMatchesChoices(%v) = %v, want %v", tt.name, tt.def, got, tt.want)
+		}
+	}
+	if !spec.DefaultMatchesChoices("anything", nil) {
+		t.Error("a default always matches when there are no choices")
+	}
+}

@@ -101,7 +101,9 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 					})
 				}
 {{- end}}
-			}
+			}{{if .DefaultLit}} else {
+				cmdArgs.{{.FieldName}} = {{if .TypeName}}{{.TypeName}}({{.DefaultLit}}){{else}}{{.DefaultLit}}{{end}}
+			}{{end}}
 {{- end}}
 {{- end}}
 {{- end}}
@@ -265,7 +267,7 @@ func {{.SpecFuncName}}() *spec.CommandItem {
 {{- if .SpecArgs}}
 		Args: []spec.ArgumentItem{
 {{- range .SpecArgs}}
-			{Name: {{goString .Name}}, Summary: {{goString .Summary}}},
+			{Name: {{goString .Name}}, Summary: {{goString .Summary}}{{if .Default}}, Default: {{.Default}}{{end}}},
 {{- end}}
 		},
 {{- end}}

@@ -83,14 +83,13 @@ commands:
       使用 JSON 请求体或显式参数在商店中创建新宠物。
     args:
     - name: path-to-req-body
-      type: string
       summary: 包含新宠物请求体的 JSON 文件路径
       description: |
         一个 JSON 格式文件，包含用于新增宠物请求的完整 POST 请求体。
         使用 PetStore API 在商店中新增宠物时可直接使用。完整 schema 可见
         [这里](https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/PetPet)。
         你可以使用该参数替代逐个传递 flag。
-      required: false
+      default: ./pet.json
     flags:
     - name: name
       aliases:

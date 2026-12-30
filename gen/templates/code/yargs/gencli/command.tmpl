@@ -190,7 +190,7 @@ export function {{.FuncName}}(
 {{- if .IsVariadic}}
         _args.{{.FieldName}} = _rest.splice(0).map(_conv_{{.FieldName}});
 {{- else}}
-        _args.{{.FieldName}} = _rest.length > 0 ? _conv_{{.FieldName}}(_rest.shift() as string) : undefined;
+        _args.{{.FieldName}} = _rest.length > 0 ? _conv_{{.FieldName}}(_rest.shift() as string) : {{if .Default}}{{.Default}}{{else}}undefined{{end}};
 {{- end}}
 {{- end}}
 {{- end}}
@@ -323,7 +323,7 @@ function {{.SpecFuncName}}(): CommandPrintData {
 {{- if .SpecArgs}}
     args: [
 {{- range .SpecArgs}}
-      { name: {{tsString .Name}}, summary: {{tsString .Summary}}, isRequired: false },
+      { name: {{tsString .Name}}, summary: {{tsString .Summary}}, isRequired: false{{if .DefaultText}}, defaultText: {{tsString .DefaultText}}{{end}} },
 {{- end}}
     ],
 {{- end}}

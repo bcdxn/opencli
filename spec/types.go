@@ -3,6 +3,7 @@ package spec
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"regexp"
 	"strings"
 )
@@ -169,6 +170,48 @@ func (f FlagItem) Validate() error {
 		return fmt.Errorf("flag %q: a count flag cannot define alternativeSources", f.Name)
 	}
 	return nil
+}
+
+// Validate enforces the argument-level rules of the schema that are not captured by the Go types
+// alone. An argument's `default` is only available for optional, non-variadic, non-passthrough
+// arguments.
+func (a ArgumentItem) Validate() error {
+	if a.Default == nil {
+		return nil
+	}
+	switch {
+	case a.Required:
+		return fmt.Errorf("argument %q: a required argument cannot define a default", a.Name)
+	case a.Variadic:
+		return fmt.Errorf("argument %q: a variadic argument cannot define a default", a.Name)
+	case a.Passthrough:
+		return fmt.Errorf("argument %q: a passthrough argument cannot define a default", a.Name)
+	}
+	return nil
+}
+
+// DefaultMatchesChoices reports whether a default value is one of the given choices. A default that
+// is a list (the default of a variadic flag) matches when every element is a choice. It is always true
+// when there are no choices or no default. Values are compared by their printed form, because decoders
+// represent the same literal differently (e.g. 5 as int64, uint64 or float64).
+func DefaultMatchesChoices(def any, choices []Choice) bool {
+	if def == nil || len(choices) == 0 {
+		return true
+	}
+	allowed := make(map[string]bool, len(choices))
+	for _, c := range choices {
+		allowed[fmt.Sprint(c.Value)] = true
+	}
+	rv := reflect.ValueOf(def)
+	if rv.Kind() == reflect.Slice {
+		for i := 0; i < rv.Len(); i++ {
+			if !allowed[fmt.Sprint(rv.Index(i).Interface())] {
+				return false
+			}
+		}
+		return true
+	}
+	return allowed[fmt.Sprint(def)]
 }
 
 type Choice struct {

@@ -105,6 +105,9 @@ type cobraArgEntry struct {
 	IsVariadic bool   // collects every remaining positional value
 	// IsPassthrough marks an argument collected from everything after the `--` terminator.
 	IsPassthrough bool
+	// DefaultLit is the Go string literal of the argument's default, used when it is not given on the
+	// command line; empty when there is none.
+	DefaultLit string
 }
 
 // cobraFlagEntry describes how to bind a flag in a cobra command.
@@ -397,7 +400,7 @@ func walkCmdTree(
 		if len(arg.Choices) > 0 && !arg.Passthrough {
 			argTypeName = methodName + toPascalCase(arg.Name)
 		}
-		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary})
+		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, Default: specArgDefaultLit(arg)})
 		cobraArgs = append(cobraArgs, cobraArgEntry{
 			Name:          arg.Name,
 			FieldName:     toPascalCase(arg.Name),
@@ -406,6 +409,7 @@ func walkCmdTree(
 			TypeName:      argTypeName,
 			IsVariadic:    arg.Variadic && !arg.Passthrough,
 			IsPassthrough: arg.Passthrough,
+			DefaultLit:    goArgDefaultLit(arg),
 		})
 		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
 		hasPositionalArg = hasPositionalArg || !arg.Passthrough

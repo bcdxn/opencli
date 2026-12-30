@@ -305,7 +305,7 @@
           "description": "The name of the argument."
         },
         "type": {
-          "description": "The type of the argument. Codegen tools MAY use this field to coerce argument types before passing them to the command handler implementations.",
+          "description": "The type of the argument; defaults to `string` when omitted. Codegen tools MAY use this field to coerce argument types before passing them to the command handler implementations.",
           "$ref": "#/$defs/ArgumentType"
         },
         "variadic": {
@@ -355,8 +355,22 @@
         },
         "required": {
           "type": "boolean",
-          "description": "Determines if the argument is mandatory. If required arguments are not supplied, the command will exit in error.",
+          "description": "Determines if the argument is mandatory. If required arguments are not supplied, the command will exit in error. A required argument cannot define a `default`.",
           "default": false
+        },
+        "default": {
+          "description": "The value the argument takes when it is not provided on the command line. It must be a constant that matches the argument's `type` and, if `choices` are declared, be one of them. Defaults are only available for optional, non-variadic, non-passthrough arguments: an argument cannot combine `default` with `required`, `variadic` or `passthrough`. Arguments cannot be sourced from the environment or a config file; use a flag for that.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
         },
         "passthrough": {
           "description": "Arguments specified after the standard POSIX double dash (`--`) convention used to signal the end of options/flags. Passthrough arguments follow the `--` are treated strictly as a positional arguments, even if it starts with a hyphen (e.g., -f or --verbose). Typically these are literally passed-through to an underlying tool call.",
@@ -387,6 +401,41 @@
               "maxItems": false
             }
           }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "properties": {
+                  "required": {
+                    "const": true
+                  }
+                },
+                "required": ["required"]
+              },
+              {
+                "properties": {
+                  "variadic": {
+                    "const": true
+                  }
+                },
+                "required": ["variadic"]
+              },
+              {
+                "properties": {
+                  "passthrough": {
+                    "const": true
+                  }
+                },
+                "required": ["passthrough"]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": false
+            }
+          }
         }
       ]
     },
@@ -409,7 +458,7 @@
           "uniqueItems": true
         },
         "type": {
-          "description": "The type of the flag. Codegen tools WILL use this field to coerce flag types before passing them to the command handler implementations. The `count` type is only available for flags; see `FlagType`.",
+          "description": "The type of the flag; defaults to `string` when omitted. Codegen tools WILL use this field to coerce flag types before passing them to the command handler implementations. The `count` type is only available for flags; see `FlagType`.",
           "$ref": "#/$defs/FlagType"
         },
         "variadic": {
@@ -497,7 +546,7 @@
       "patternProperties": {
         "^x-": {}
       },
-      "required": ["name", "type"],
+      "required": ["name"],
       "additionalProperties": false,
       "allOf": [
         {

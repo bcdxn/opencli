@@ -22,6 +22,8 @@ func NewCmdPetstorePetAdd(a ActionsInterface) *cobra.Command {
 			cmdArgs := PetstorePetAddArgs{}
 			if len(positional) > 0 {
 				cmdArgs.PathToReqBody = positional[0]
+			} else {
+				cmdArgs.PathToReqBody = "./pet.json"
 			}
 			// Values beyond the declared positional arguments are not understood by the command.
 			if len(positional) > 1 {
@@ -80,7 +82,7 @@ func getSpecPetstorePetAddCmd() *spec.CommandItem {
 			"[flags]",
 		},
 		Args: []spec.ArgumentItem{
-			{Name: "path-to-req-body", Summary: "The path to a JSON file containing the new pet payload"},
+			{Name: "path-to-req-body", Summary: "The path to a JSON file containing the new pet payload", Default: "./pet.json"},
 		},
 		Flags: []spec.FlagItem{
 			{

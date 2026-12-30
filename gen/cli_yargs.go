@@ -3,6 +3,7 @@ package gen
 import (
 	"bytes"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"sort"
@@ -465,7 +466,7 @@ func walkYargsCmdTree(
 				})
 			}
 		}
-		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary})
+		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, DefaultText: argHelpDefaultText(arg)})
 		scalarType := toTSType(arg.Type, false)
 		yargsArgs = append(yargsArgs, yargsArgEntry{
 			FieldName:     toCamelCase(arg.Name),
@@ -478,6 +479,7 @@ func walkYargsCmdTree(
 			IsPassthrough: arg.Passthrough,
 			TypeName:      argTypeName,
 			Choices:       choices,
+			Default:       yargsArgDefaultLit(arg),
 		})
 		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
 		if !arg.Passthrough {
@@ -608,6 +610,36 @@ func helpDefaultText(def any) string {
 		return fmt.Sprintf("(default %q)", s)
 	}
 	return fmt.Sprintf("(default %v)", def)
+}
+
+// yargsArgDefaultLit returns the TypeScript literal for a positional argument's default, used when it
+// is not given on the command line, or "" if it has none that applies. The codec has already coerced
+// the default to the argument's declared type.
+func yargsArgDefaultLit(arg spec.ArgumentItem) string {
+	if !argDefaultApplies(arg) {
+		return ""
+	}
+	switch v := arg.Default.(type) {
+	case string:
+		lit, _ := json.Marshal(v)
+		return string(lit)
+	case int64:
+		return strconv.FormatInt(v, 10)
+	case float64:
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	case bool:
+		return strconv.FormatBool(v)
+	}
+	return ""
+}
+
+// argHelpDefaultText renders a positional argument's default the way generated help shows it, e.g.:
+// (default "./pet.json"), or an empty string if the argument has no default that applies.
+func argHelpDefaultText(arg spec.ArgumentItem) string {
+	if !argDefaultApplies(arg) {
+		return ""
+	}
+	return helpDefaultText(arg.Default)
 }
 
 // helpFlagType returns the flag's type as the spec names it (string, number, integer, boolean or

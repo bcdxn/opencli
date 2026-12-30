@@ -10,6 +10,10 @@ import (
 type specArgEntry struct {
 	Name    string
 	Summary string
+	// Default is the Go literal of the argument's default as generated help shows it; empty if none.
+	Default string
+	// DefaultText is the default as yargs help shows it, e.g.: (default "rex"); empty if none.
+	DefaultText string
 }
 
 // specFlagEntry holds the minimal spec data for a flag (used in getSpec*Cmd()).
