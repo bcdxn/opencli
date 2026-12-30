@@ -25,7 +25,10 @@
     },
     "commands": {
       "type": "object",
-      "description": "The commands available for the CLI. Each key should contain the full command starting with the CLI binary name (e.g.: `$.info.binary`)",
+      "description": "The commands available for the CLI. Each key contains the full command starting with the CLI binary name (e.g.: `$.info.binary`), followed by the names of any nested commands, each separated by a single space and made of ASCII letters, digits, hyphens and underscores, starting with a letter (e.g.: `petstore pet add`). The command names may be followed by a free-form usage suffix such as `{command}`, `<name>`, `--flag <value>`, `[flags]` or `-- <arguments>` (e.g.: `petstore pet add <name> [flags]`); the suffix begins with a character that is not a letter and is informational only.",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*(?: [A-Za-z][A-Za-z0-9_-]*)*(?: [^A-Za-z\\s].*)?$"
+      },
       "patternProperties": {
         "^.*$": {
           "$ref": "#/$defs/CommandItemObject"
@@ -228,10 +231,12 @@
         },
         "aliases": {
           "type": "array",
-          "description": "Alternative names for a given command, e.g. `list` could be aliases with a shorter version like `ls`",
+          "description": "Alternative names for a given command, e.g. `list` could be aliased with a shorter version like `ls`. An alias is a single command name (no spaces), following the same rules as a command name: it starts with an ASCII letter and may contain ASCII letters, digits, hyphens and underscores. An alias must not equal the name or an alias of the command itself or of a sibling command.",
           "items": {
-            "type": "string"
-          }
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+          },
+          "uniqueItems": true
         },
         "args": {
           "type": "array",
@@ -391,7 +396,9 @@
       "properties": {
         "name": {
           "type": "string",
-          "description": "The name of the flag."
+          "description": "The name of the flag in its long form, as a bare name without leading dashes: a flag named `verbose` is passed as `--verbose`. It must be at least two characters long, start with an ASCII letter, and may contain ASCII letters and digits separated by single hyphens or underscores (e.g.: `output`, `dry-run`, `photo_urls`, `additionalMetadata`). Short (single-character) forms are declared as `aliases`. The name must not equal any alias, or any name or alias of another flag in the same command or of a global flag.",
+          "minLength": 2,
+          "pattern": "^[A-Za-z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$"
         },
         "aliases": {
           "type": "array",

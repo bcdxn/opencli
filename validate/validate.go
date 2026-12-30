@@ -271,6 +271,9 @@ func validateCommandTree(cmd *spec.CommandItem, definedConfigFiles map[string]bo
 
 	// Validate all subcommands
 	if cmd.Commands != nil {
+		if err := validateSubcommandNames(cmd.Commands); err != nil {
+			return err
+		}
 		for _, subcmd := range cmd.Commands {
 			if err := validateCommandTree(subcmd, definedConfigFiles, globalFlagNames); err != nil {
 				return err
@@ -278,6 +281,36 @@ func validateCommandTree(cmd *spec.CommandItem, definedConfigFiles map[string]bo
 		}
 	}
 
+	return nil
+}
+
+// validateSubcommandNames checks that, among sibling commands, no command name or alias is also the
+// name or alias of another sibling. The names and aliases of one command's children share a single
+// namespace because they are all typed in the same position of the command line.
+func validateSubcommandNames(children []*spec.CommandItem) error {
+	// owner maps each name and alias to the command that claims it
+	owner := make(map[string]*spec.CommandItem)
+	for _, child := range children {
+		owner[child.Segment] = child
+	}
+	for _, child := range children {
+		for j, alias := range child.Aliases {
+			path := fmt.Sprintf("command '%s', aliases[%d]", child.CommandLine, j)
+			if alias == child.Segment {
+				return &ValidationError{
+					Message: fmt.Sprintf("command alias '%s' is the same as the name of command '%s'", alias, child.CommandLine),
+					Path:    path,
+				}
+			}
+			if prev, taken := owner[alias]; taken {
+				return &ValidationError{
+					Message: fmt.Sprintf("command alias '%s' conflicts with command '%s'", alias, prev.CommandLine),
+					Path:    path,
+				}
+			}
+			owner[alias] = child
+		}
+	}
 	return nil
 }
 

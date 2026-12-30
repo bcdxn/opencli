@@ -3,6 +3,7 @@ import { createBadUserInputError } from "./errors";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { parse as parseYaml } from "yaml";
 import { JSONPath } from "jsonpath-plus";
 
 // AltSource is a single alternative source for a flag value: either an
@@ -35,6 +36,12 @@ function expandTilde(p: string): string {
 export function loadConfig(): void {
   if (globalConfig !== null) return;
   globalConfig = {};
+  // Try YAML config.
+  try {
+    const data = fs.readFileSync(expandTilde("~/.gflag/config.yaml"), "utf8");
+    globalConfig = parseYaml(data) as Record<string, unknown>;
+    return;
+  } catch {}
 }
 
 // bracketPath rewrites a dotted config path such as `$.cli.output-dir` into bracket notation

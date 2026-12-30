@@ -4,6 +4,7 @@ package gencli
 import (
 	"fmt"
 	"github.com/ohler55/ojg/jp"
+	"gopkg.in/yaml.v3"
 	"math"
 	"os"
 	"path/filepath"
@@ -45,6 +46,14 @@ func loadConfig() {
 		return
 	}
 	globalConfig = make(map[string]any)
+	// Try YAML config
+	if data, err := os.ReadFile(expandTilde("~/.gflag/config.yaml")); err == nil {
+		var cfg map[string]any
+		if err := yaml.Unmarshal(data, &cfg); err == nil {
+			globalConfig = cfg
+			return
+		}
+	}
 }
 
 // bracketPath rewrites a dotted config path such as `$.cli.output-dir` into bracket notation

@@ -107,8 +107,6 @@ commands:
 
   ocli gen {command} [flags]:
     summary: "Collection of commands used to generate code/docs from an OpenCLI Spec document"
-    aliases:
-      - "gen"
     kind: group
 
   ocli gen docs [flags]:

@@ -21,7 +21,8 @@ global:
     - code: 2
       category: BAD_USER_INPUT_ERROR
       summary: Missing or invalid input
-  config: {}
+  config:
+    yaml: ~/.gflag/config.yaml
   flags:
     # help/version are filtered out by codegen and must NOT appear in GlobalFlags.
     - name: "help"
