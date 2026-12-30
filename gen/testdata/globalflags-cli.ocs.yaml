@@ -16,10 +16,10 @@ info:
 global:
   exitCodes:
     - code: 0
-      status: OK
+      category: OK
       summary: The command was successful
     - code: 2
-      status: BAD_USER_INPUT_ERROR
+      category: BAD_USER_INPUT_ERROR
       summary: Missing or invalid input
   config: {}
   flags:

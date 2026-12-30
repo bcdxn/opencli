@@ -72,81 +72,111 @@ func TestResolveExitCodes(t *testing.T) {
 		{
 			name: "all three declared",
 			codes: []spec.ExitCode{
-				{Code: 3, Status: "OK"},
-				{Code: 10, Status: "INTERNAL_CLI_ERROR"},
-				{Code: 64, Status: "BAD_USER_INPUT_ERROR"},
+				{Code: 3, Category: "OK"},
+				{Code: 10, Category: "INTERNAL_CLI_ERROR"},
+				{Code: 64, Category: "BAD_USER_INPUT_ERROR"},
 			},
 			want: spec.ResolvedExitCodes{OK: 3, Internal: 10, BadUserInput: 64},
 		},
 		{
+			name: "several codes sharing a category: the first declared wins",
+			codes: []spec.ExitCode{
+				{Code: 64, Category: "BAD_USER_INPUT_ERROR"},
+				{Code: 78, Category: "BAD_USER_INPUT_ERROR", Name: "INVALID_CONFIG"},
+			},
+			want: spec.ResolvedExitCodes{OK: 0, Internal: 1, BadUserInput: 64, Named: []spec.NamedExitCode{{Name: "INVALID_CONFIG", Const: "InvalidConfig", Code: 78}}},
+		},
+		{
+			name: "named codes are returned in declaration order",
+			codes: []spec.ExitCode{
+				{Code: 4, Category: "NOT_FOUND_ERROR", Name: "PET_NOT_FOUND"},
+				{Code: 5, Category: "NOT_FOUND_ERROR"},
+				{Code: 6, Category: "RESOURCE_EXHAUSTED_ERROR", Name: "RATE_LIMITED"},
+			},
+			want: spec.ResolvedExitCodes{OK: 0, Internal: 1, BadUserInput: 2, Named: []spec.NamedExitCode{
+				{Name: "PET_NOT_FOUND", Const: "PetNotFound", Code: 4},
+				{Name: "RATE_LIMITED", Const: "RateLimited", Code: 6},
+			}},
+		},
+		{
+			name:    "a name may not reuse a built-in constant",
+			codes:   []spec.ExitCode{{Code: 4, Category: "UNAVAILABLE_ERROR", Name: "BAD_USER_INPUT_ERR"}},
+			wantErr: []string{"BAD_USER_INPUT_ERR", "BadUserInputErr", "already uses"},
+		},
+		{
+			name:    "two names may not generate the same constant",
+			codes:   []spec.ExitCode{{Code: 4, Category: "NOT_FOUND_ERROR", Name: "NO_PET"}, {Code: 5, Category: "NOT_FOUND_ERROR", Name: "NO__PET"}},
+			wantErr: []string{"NO_PET", "NO__PET", "NoPet"},
+		},
+		{
 			name:  "only OK declared keeps the other defaults",
-			codes: []spec.ExitCode{{Code: 5, Status: "OK"}},
+			codes: []spec.ExitCode{{Code: 5, Category: "OK"}},
 			want:  spec.ResolvedExitCodes{OK: 5, Internal: 1, BadUserInput: 2},
 		},
 		{
 			name:  "only INTERNAL_CLI_ERROR declared keeps the other defaults",
-			codes: []spec.ExitCode{{Code: 10, Status: "INTERNAL_CLI_ERROR"}},
+			codes: []spec.ExitCode{{Code: 10, Category: "INTERNAL_CLI_ERROR"}},
 			want:  spec.ResolvedExitCodes{OK: 0, Internal: 10, BadUserInput: 2},
 		},
 		{
 			name:  "only BAD_USER_INPUT_ERROR declared keeps the other defaults",
-			codes: []spec.ExitCode{{Code: 64, Status: "BAD_USER_INPUT_ERROR"}},
+			codes: []spec.ExitCode{{Code: 64, Category: "BAD_USER_INPUT_ERROR"}},
 			want:  spec.ResolvedExitCodes{OK: 0, Internal: 1, BadUserInput: 64},
 		},
 		{
 			name: "statuses generated code never raises are accepted when their codes are free",
 			codes: []spec.ExitCode{
-				{Code: 77, Status: "UNAUTHORIZED_ERROR"},
-				{Code: 130, Status: "CANCELED_ERROR"},
+				{Code: 77, Category: "UNAUTHORIZED_ERROR"},
+				{Code: 130, Category: "CANCELED_ERROR"},
 			},
 			want: spec.ResolvedExitCodes{OK: 0, Internal: 1, BadUserInput: 2},
 		},
 		{
 			name: "swapping the default codes is allowed",
 			codes: []spec.ExitCode{
-				{Code: 2, Status: "INTERNAL_CLI_ERROR"},
-				{Code: 1, Status: "BAD_USER_INPUT_ERROR"},
+				{Code: 2, Category: "INTERNAL_CLI_ERROR"},
+				{Code: 1, Category: "BAD_USER_INPUT_ERROR"},
 			},
 			want: spec.ResolvedExitCodes{OK: 0, Internal: 2, BadUserInput: 1},
 		},
 		{
 			name:    "declared code collides with the default of OK",
-			codes:   []spec.ExitCode{{Code: 0, Status: "INTERNAL_CLI_ERROR"}},
+			codes:   []spec.ExitCode{{Code: 0, Category: "INTERNAL_CLI_ERROR"}},
 			wantErr: []string{"exit code 0", "INTERNAL_CLI_ERROR", "OK (default)"},
 		},
 		{
 			name:    "declared code collides with the default of INTERNAL_CLI_ERROR",
-			codes:   []spec.ExitCode{{Code: 1, Status: "UNAUTHENTICATED_ERROR"}},
+			codes:   []spec.ExitCode{{Code: 1, Category: "UNAUTHENTICATED_ERROR"}},
 			wantErr: []string{"exit code 1", "UNAUTHENTICATED_ERROR", "INTERNAL_CLI_ERROR (default)"},
 		},
 		{
 			name:    "declared code collides with the default of BAD_USER_INPUT_ERROR",
-			codes:   []spec.ExitCode{{Code: 2, Status: "INTERNAL_CLI_ERROR"}},
+			codes:   []spec.ExitCode{{Code: 2, Category: "INTERNAL_CLI_ERROR"}},
 			wantErr: []string{"exit code 2", "INTERNAL_CLI_ERROR", "BAD_USER_INPUT_ERROR (default)"},
 		},
 		{
 			name: "two declared statuses share a code",
 			codes: []spec.ExitCode{
-				{Code: 0, Status: "OK"},
-				{Code: 1, Status: "INTERNAL_CLI_ERROR"},
-				{Code: 2, Status: "BAD_USER_INPUT_ERROR"},
-				{Code: 77, Status: "UNAUTHENTICATED_ERROR"},
-				{Code: 77, Status: "UNAUTHORIZED_ERROR"},
+				{Code: 0, Category: "OK"},
+				{Code: 1, Category: "INTERNAL_CLI_ERROR"},
+				{Code: 2, Category: "BAD_USER_INPUT_ERROR"},
+				{Code: 77, Category: "UNAUTHENTICATED_ERROR"},
+				{Code: 77, Category: "UNAUTHORIZED_ERROR"},
 			},
 			wantErr: []string{"exit code 77", "UNAUTHENTICATED_ERROR", "UNAUTHORIZED_ERROR"},
 		},
 		{
 			name: "all three declared and colliding with each other",
 			codes: []spec.ExitCode{
-				{Code: 4, Status: "OK"},
-				{Code: 4, Status: "BAD_USER_INPUT_ERROR"},
-				{Code: 9, Status: "INTERNAL_CLI_ERROR"},
+				{Code: 4, Category: "OK"},
+				{Code: 4, Category: "BAD_USER_INPUT_ERROR"},
+				{Code: 9, Category: "INTERNAL_CLI_ERROR"},
 			},
 			wantErr: []string{"exit code 4", "OK", "BAD_USER_INPUT_ERROR"},
 		},
 		{
 			name:    "an undeclared default does not collide with itself",
-			codes:   []spec.ExitCode{{Code: 0, Status: "OK"}},
+			codes:   []spec.ExitCode{{Code: 0, Category: "OK"}},
 			want:    spec.ResolvedExitCodes{OK: 0, Internal: 1, BadUserInput: 2},
 			wantErr: nil,
 		},
@@ -158,7 +188,7 @@ func TestResolveExitCodes(t *testing.T) {
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
 				}
-				if got != tt.want {
+				if !reflect.DeepEqual(got, tt.want) {
 					t.Fatalf("got %+v, want %+v", got, tt.want)
 				}
 				return
@@ -176,7 +206,7 @@ func TestResolveExitCodes(t *testing.T) {
 }
 
 func TestResolveExitCodes_ErrorExplainsDefaults(t *testing.T) {
-	_, err := spec.ResolveExitCodes([]spec.ExitCode{{Code: 2, Status: "INTERNAL_CLI_ERROR"}})
+	_, err := spec.ResolveExitCodes([]spec.ExitCode{{Code: 2, Category: "INTERNAL_CLI_ERROR"}})
 	if err == nil {
 		t.Fatal("expected a collision error")
 	}
@@ -189,8 +219,18 @@ func TestResolveExitCodes_ErrorExplainsDefaults(t *testing.T) {
 	}
 }
 
+func TestExitCodeConstName(t *testing.T) {
+	for in, want := range map[string]string{
+		"INVALID_CONFIG": "InvalidConfig", "OK": "Ok", "A": "A", "RATE_LIMITED_V2": "RateLimitedV2", "X__Y": "XY",
+	} {
+		if got := spec.ExitCodeConstName(in); got != want {
+			t.Errorf("ExitCodeConstName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestResolveExitCodes_DoesNotMutateInput(t *testing.T) {
-	codes := []spec.ExitCode{{Code: 3, Status: "OK", Summary: "fine"}, {Code: 10, Status: "INTERNAL_CLI_ERROR"}}
+	codes := []spec.ExitCode{{Code: 3, Category: "OK", Summary: "fine"}, {Code: 10, Category: "INTERNAL_CLI_ERROR"}}
 	if _, err := spec.ResolveExitCodes(codes); err != nil {
 		t.Fatal(err)
 	}

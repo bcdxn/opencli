@@ -5,6 +5,12 @@ const (
 	ExitCodeOK              int = 0
 	ExitCodeInternalErr     int = 1
 	ExitCodeBadUserInputErr int = 2
+	// ExitCodePetNotFound is the exit code named PET_NOT_FOUND in the spec.
+	ExitCodePetNotFound int = 3
+	// ExitCodeRateLimited is the exit code named RATE_LIMITED in the spec.
+	ExitCodeRateLimited int = 4
+	// ExitCodeInvalidPetId is the exit code named INVALID_PET_ID in the spec.
+	ExitCodeInvalidPetId int = 65
 )
 
 // UsageFunc is a function that renders the usage for a command.

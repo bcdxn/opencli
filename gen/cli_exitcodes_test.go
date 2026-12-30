@@ -1,6 +1,7 @@
 package gen
 
 import (
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -17,30 +18,30 @@ func TestResolveExitCodes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got != (exitCodeValues{OK: 0, Internal: 1, BadUserInput: 2}) {
+		if !reflect.DeepEqual(got, exitCodeValues{OK: 0, Internal: 1, BadUserInput: 2}) {
 			t.Fatalf("unexpected defaults: %+v", got)
 		}
 	})
-	t.Run("spec values override by status", func(t *testing.T) {
+	t.Run("spec values override by category", func(t *testing.T) {
 		_, got, err := resolveExitCodes(&spec.Document{Global: &spec.Global{ExitCodes: []spec.ExitCode{
-			{Code: 0, Status: "OK"},
-			{Code: 10, Status: "INTERNAL_CLI_ERROR"},
-			{Code: 64, Status: "BAD_USER_INPUT_ERROR"},
-			{Code: 77, Status: "UNAUTHORIZED_ERROR"},
+			{Code: 0, Category: "OK"},
+			{Code: 10, Category: "INTERNAL_CLI_ERROR"},
+			{Code: 64, Category: "BAD_USER_INPUT_ERROR"},
+			{Code: 77, Category: "UNAUTHORIZED_ERROR"},
 		}}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got != (exitCodeValues{OK: 0, Internal: 10, BadUserInput: 64}) {
+		if !reflect.DeepEqual(got, exitCodeValues{OK: 0, Internal: 10, BadUserInput: 64}) {
 			t.Fatalf("unexpected values: %+v", got)
 		}
 	})
-	t.Run("missing status keeps default", func(t *testing.T) {
-		_, got, err := resolveExitCodes(&spec.Document{Global: &spec.Global{ExitCodes: []spec.ExitCode{{Code: 64, Status: "BAD_USER_INPUT_ERROR"}}}})
+	t.Run("missing category keeps default", func(t *testing.T) {
+		_, got, err := resolveExitCodes(&spec.Document{Global: &spec.Global{ExitCodes: []spec.ExitCode{{Code: 64, Category: "BAD_USER_INPUT_ERROR"}}}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got != (exitCodeValues{OK: 0, Internal: 1, BadUserInput: 64}) {
+		if !reflect.DeepEqual(got, exitCodeValues{OK: 0, Internal: 1, BadUserInput: 64}) {
 			t.Fatalf("unexpected values: %+v", got)
 		}
 	})
@@ -96,9 +97,9 @@ func unmarshalExitCodesSpec() (*spec.Document, error) {
 		return nil, err
 	}
 	doc.Global.ExitCodes = []spec.ExitCode{
-		{Code: 3, Status: "OK", Summary: "ok"},
-		{Code: 10, Status: "INTERNAL_CLI_ERROR", Summary: "internal"},
-		{Code: 64, Status: "BAD_USER_INPUT_ERROR", Summary: "input"},
+		{Code: 3, Category: "OK", Summary: "ok"},
+		{Code: 10, Category: "INTERNAL_CLI_ERROR", Summary: "internal"},
+		{Code: 64, Category: "BAD_USER_INPUT_ERROR", Summary: "input"},
 	}
 	return doc, nil
 }
@@ -109,7 +110,7 @@ func TestCLI_ExitCodeCollisionWithDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	// INTERNAL_CLI_ERROR = 2 collides with the default of the undeclared BAD_USER_INPUT_ERROR.
-	doc.Global.ExitCodes = []spec.ExitCode{{Code: 2, Status: "INTERNAL_CLI_ERROR"}}
+	doc.Global.ExitCodes = []spec.ExitCode{{Code: 2, Category: "INTERNAL_CLI_ERROR"}}
 	opts := &genCLIOptions{ModuleVersion: "test", Strict: true}
 	generators := map[string]func(*spec.Document, *genCLIOptions) (map[string][]byte, error){
 		"cobra":  genCLICobra,
@@ -126,5 +127,41 @@ func TestCLI_ExitCodeCollisionWithDefault(t *testing.T) {
 		if _, err := CLI(doc, GenCLIWithFramework(fw)); err == nil {
 			t.Errorf("%s: CLI accepted colliding exit codes", fw)
 		}
+	}
+}
+
+// A code with a name gets a constant in every framework's generated errors file; the built-in
+// constants still resolve to the first code declared in their category.
+func TestCLI_NamedExitCodes(t *testing.T) {
+	doc, err := unmarshalExitCodesSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Global.ExitCodes = []spec.ExitCode{
+		{Code: 0, Category: "OK", Summary: "ok"},
+		{Code: 1, Category: "INTERNAL_CLI_ERROR", Summary: "internal"},
+		{Code: 2, Category: "BAD_USER_INPUT_ERROR", Summary: "input"},
+		{Code: 78, Category: "BAD_USER_INPUT_ERROR", Name: "INVALID_CONFIG", Summary: "bad config"},
+		{Code: 4, Category: "NOT_FOUND_ERROR", Name: "PET_NOT_FOUND", Summary: "no such pet"},
+	}
+	want := map[CLIFramework][]string{
+		CobraFramework:     {"ExitCodeBadUserInputErr int = 2", "ExitCodeInvalidConfig int = 78", "ExitCodePetNotFound int = 4"},
+		UrfaveCliFramework: {"ExitCodeBadUserInputErr int = 2", "ExitCodeInvalidConfig int = 78", "ExitCodePetNotFound int = 4"},
+		YargsFramework:     {"BadUserInputErr: 2,", "InvalidConfig: 78,", "PetNotFound: 4,"},
+	}
+	for fw, snippets := range want {
+		t.Run(string(fw), func(t *testing.T) {
+			files, err := CLI(doc, GenCLIWithFramework(fw))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var errs string
+			for path, c := range files {
+				if strings.HasSuffix(path, "errors.gen.go") || strings.HasSuffix(path, "errors.ts") {
+					errs = string(c)
+				}
+			}
+			requireContains(t, string(fw)+" errors", errs, snippets...)
+		})
 	}
 }

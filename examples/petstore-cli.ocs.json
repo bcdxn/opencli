@@ -37,18 +37,36 @@
     "exitCodes": [
       {
         "code": 0,
-        "status": "OK",
+        "category": "OK",
         "summary": "The command was successful"
       },
       {
         "code": 1,
-        "status": "INTERNAL_CLI_ERROR",
+        "category": "INTERNAL_CLI_ERROR",
         "summary": "The command failed"
       },
       {
         "code": 2,
-        "status": "BAD_USER_INPUT_ERROR",
+        "category": "BAD_USER_INPUT_ERROR",
         "summary": "Missing or invalid input"
+      },
+      {
+        "code": 3,
+        "category": "NOT_FOUND_ERROR",
+        "name": "PET_NOT_FOUND",
+        "summary": "No pet exists with the given ID"
+      },
+      {
+        "code": 4,
+        "category": "RESOURCE_EXHAUSTED_ERROR",
+        "name": "RATE_LIMITED",
+        "summary": "The API rate limit was exceeded; retry later"
+      },
+      {
+        "code": 65,
+        "category": "BAD_USER_INPUT_ERROR",
+        "name": "INVALID_PET_ID",
+        "summary": "The pet ID must be a positive integer"
       }
     ],
     "flags": [

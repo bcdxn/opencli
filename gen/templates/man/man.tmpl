@@ -47,7 +47,7 @@ YAML configuration file.
 .SH EXIT STATUS
 {{range .Doc.Global.ExitCodes}}
 .TP
-\fB{{.Code}}\fP ({{.Status | roffEscape}})
+\fB{{.Code}}\fP ({{if .Name}}{{.Name | roffEscape}}, {{end}}{{.Category | roffEscape}})
 {{.Summary | roffEscape}}{{if .Description}}
 .PP
 {{.Description | roffEscape}}{{end}}

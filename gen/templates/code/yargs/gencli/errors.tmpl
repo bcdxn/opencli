@@ -5,6 +5,10 @@ export const ExitCode = {
   OK: {{.ExitCodeVals.OK}},
   InternalErr: {{.ExitCodeVals.Internal}},
   BadUserInputErr: {{.ExitCodeVals.BadUserInput}},
+{{- range .ExitCodeVals.Named}}
+  /** The exit code named {{.Name}} in the spec. */
+  {{.Const}}: {{.Code}},
+{{- end}}
 } as const;
 
 export type ExitCode = (typeof ExitCode)[keyof typeof ExitCode];

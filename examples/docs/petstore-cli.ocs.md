@@ -60,6 +60,9 @@ go install github.com/bcdxn/petstore/cmd/cli@latest
 - `0` `OK` - The command was successful
 - `1` `INTERNAL_CLI_ERROR` - The command failed
 - `2` `BAD_USER_INPUT_ERROR` - Missing or invalid input
+- `3` `PET_NOT_FOUND` (`NOT_FOUND_ERROR`) - No pet exists with the given ID
+- `4` `RATE_LIMITED` (`RESOURCE_EXHAUSTED_ERROR`) - The API rate limit was exceeded; retry later
+- `65` `INVALID_PET_ID` (`BAD_USER_INPUT_ERROR`) - The pet ID must be a positive integer
 
 ## Global Flags
 

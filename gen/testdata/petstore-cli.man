@@ -1016,6 +1016,18 @@ The command failed
 \fB2\fP (BAD_USER_INPUT_ERROR)
 Missing or invalid input
 .
+.TP
+\fB3\fP (PET_NOT_FOUND, NOT_FOUND_ERROR)
+No pet exists with the given ID
+.
+.TP
+\fB4\fP (RATE_LIMITED, RESOURCE_EXHAUSTED_ERROR)
+The API rate limit was exceeded; retry later
+.
+.TP
+\fB65\fP (INVALID_PET_ID, BAD_USER_INPUT_ERROR)
+The pet ID must be a positive integer
+.
 .
 .SH EXAMPLES
 

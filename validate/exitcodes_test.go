@@ -14,8 +14,8 @@ func TestRunLogicalValidations_ExitCodes(t *testing.T) {
 			Commands: &spec.CommandItem{CommandLine: "test", Kind: spec.CommandKindAction},
 		}
 	}
-	ok := spec.ExitCode{Code: 0, Status: "OK"}
-	internal := spec.ExitCode{Code: 1, Status: "INTERNAL_CLI_ERROR"}
+	ok := spec.ExitCode{Code: 0, Category: "OK"}
+	internal := spec.ExitCode{Code: 1, Category: "INTERNAL_CLI_ERROR"}
 
 	tests := []struct {
 		name    string
@@ -25,12 +25,15 @@ func TestRunLogicalValidations_ExitCodes(t *testing.T) {
 	}{
 		{"none declared", doc(), "", ""},
 		{"unique", doc(ok, internal), "", ""},
-		{"duplicate status", doc(ok, spec.ExitCode{Code: 5, Status: "OK"}), "duplicate exit code status 'OK'", "global.exitCodes[1]"},
-		{"duplicate code", doc(ok, spec.ExitCode{Code: 0, Status: "INTERNAL_CLI_ERROR"}), "exit code 0 is used by both OK and INTERNAL_CLI_ERROR", "global.exitCodes"},
-		{"declared code collides with default of undeclared status", doc(spec.ExitCode{Code: 2, Status: "INTERNAL_CLI_ERROR"}), "exit code 2 is used by both INTERNAL_CLI_ERROR and BAD_USER_INPUT_ERROR (default)", "global.exitCodes"},
-		{"other status collides with default of undeclared status", doc(ok, spec.ExitCode{Code: 1, Status: "UNAUTHENTICATED_ERROR"}), "exit code 1 is used by both UNAUTHENTICATED_ERROR and INTERNAL_CLI_ERROR (default)", "global.exitCodes"},
-		{"non-generator statuses sharing a code", doc(ok, internal, spec.ExitCode{Code: 77, Status: "UNAUTHENTICATED_ERROR"}, spec.ExitCode{Code: 77, Status: "UNAUTHORIZED_ERROR"}), "exit code 77 is used by both", "global.exitCodes"},
-		{"declared code avoids defaults", doc(spec.ExitCode{Code: 10, Status: "INTERNAL_CLI_ERROR"}), "", ""},
+		{"codes may share a category", doc(ok, internal, spec.ExitCode{Code: 64, Category: "BAD_USER_INPUT_ERROR"}, spec.ExitCode{Code: 78, Category: "BAD_USER_INPUT_ERROR", Name: "INVALID_CONFIG"}), "", ""},
+		{"duplicate name", doc(ok, spec.ExitCode{Code: 4, Category: "NOT_FOUND_ERROR", Name: "MISSING"}, spec.ExitCode{Code: 5, Category: "NOT_FOUND_ERROR", Name: "MISSING"}), "duplicate exit code name 'MISSING'", "global.exitCodes[2]"},
+		{"names generating the same constant", doc(ok, spec.ExitCode{Code: 4, Category: "NOT_FOUND_ERROR", Name: "NO_PET"}, spec.ExitCode{Code: 5, Category: "NOT_FOUND_ERROR", Name: "NO__PET"}), "both generate the constant", "global.exitCodes"},
+		{"name colliding with a built-in constant", doc(ok, spec.ExitCode{Code: 4, Category: "UNAVAILABLE_ERROR", Name: "INTERNAL_ERR"}), "already uses", "global.exitCodes"},
+		{"duplicate code", doc(ok, spec.ExitCode{Code: 0, Category: "INTERNAL_CLI_ERROR"}), "exit code 0 is used by both OK and INTERNAL_CLI_ERROR", "global.exitCodes"},
+		{"declared code collides with default of undeclared status", doc(spec.ExitCode{Code: 2, Category: "INTERNAL_CLI_ERROR"}), "exit code 2 is used by both INTERNAL_CLI_ERROR and BAD_USER_INPUT_ERROR (default)", "global.exitCodes"},
+		{"other status collides with default of undeclared status", doc(ok, spec.ExitCode{Code: 1, Category: "UNAUTHENTICATED_ERROR"}), "exit code 1 is used by both UNAUTHENTICATED_ERROR and INTERNAL_CLI_ERROR (default)", "global.exitCodes"},
+		{"non-generator statuses sharing a code", doc(ok, internal, spec.ExitCode{Code: 77, Category: "UNAUTHENTICATED_ERROR"}, spec.ExitCode{Code: 77, Category: "UNAUTHORIZED_ERROR"}), "exit code 77 is used by both", "global.exitCodes"},
+		{"declared code avoids defaults", doc(spec.ExitCode{Code: 10, Category: "INTERNAL_CLI_ERROR"}), "", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -46,5 +49,28 @@ func TestRunLogicalValidations_ExitCodes(t *testing.T) {
 				t.Fatalf("got %v, want message containing %q at %q", err, tt.wantErr, tt.wantPth)
 			}
 		})
+	}
+}
+
+func TestRunLogicalValidations_CommandExitCodeNames(t *testing.T) {
+	dup := []spec.ExitCode{
+		{Code: 4, Category: "NOT_FOUND_ERROR", Name: "MISSING"},
+		{Code: 5, Category: "CONFLICT_ERROR", Name: "MISSING"},
+	}
+	doc := &spec.Document{Commands: &spec.CommandItem{CommandLine: "test run", Kind: spec.CommandKindAction, ExitCodes: dup}}
+	err := runLogicalValidations(doc)
+	verr, ok := err.(*ValidationError)
+	if !ok || !strings.Contains(verr.Message, "duplicate exit code name 'MISSING'") || verr.Path != "command 'test run', exitCodes[1]" {
+		t.Fatalf("got %v, want duplicate exit code name error at the command's exitCodes[1]", err)
+	}
+
+	// The same name in the global list and a command list is fine: command lists document the codes
+	// a command can return and may repeat a global one.
+	doc = &spec.Document{
+		Global:   &spec.Global{ExitCodes: dup[:1]},
+		Commands: &spec.CommandItem{CommandLine: "test run", Kind: spec.CommandKindAction, ExitCodes: dup[:1]},
+	}
+	if err := runLogicalValidations(doc); err != nil {
+		t.Fatalf("expected no error, got: %v", err)
 	}
 }

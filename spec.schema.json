@@ -543,7 +543,7 @@
     },
     "ExitCodeObject": {
       "type": "object",
-      "description": "An exit code the CLI can return upon termination, with the category of outcome it represents. Codes must be unique, as must names, including the defaults (OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2) for any of those categories not declared. Several codes may share a category; use `name` to tell them apart.",
+      "description": "An exit code the CLI can return upon termination, with the category of outcome it represents. Codes must be unique, including the defaults (OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2) for any of those categories not declared. Several codes may share a category; use `name` to tell them apart (names must be unique within a list).",
       "properties": {
         "code": {
           "type": "integer",
@@ -570,7 +570,7 @@
         },
         "name": {
           "type": "string",
-          "description": "An optional identifier for this specific exit code, in SCREAMING_SNAKE_CASE, e.g. `INVALID_CONFIG`. Code generators may use it to name constants and documentation may display it. Names must be unique within the document. When omitted, tooling falls back to the category.",
+          "description": "An optional identifier for this specific exit code, in SCREAMING_SNAKE_CASE, e.g. `INVALID_CONFIG`. Code generators may use it to name constants and documentation may display it. Names must be unique within the list of exit codes they are declared in. When omitted, tooling falls back to the category.",
           "pattern": "^[A-Z][A-Z0-9_]*$"
         },
         "summary": {

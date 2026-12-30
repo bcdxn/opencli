@@ -5,6 +5,12 @@ export const ExitCode = {
   OK: 0,
   InternalErr: 1,
   BadUserInputErr: 2,
+  /** The exit code named PET_NOT_FOUND in the spec. */
+  PetNotFound: 3,
+  /** The exit code named RATE_LIMITED in the spec. */
+  RateLimited: 4,
+  /** The exit code named INVALID_PET_ID in the spec. */
+  InvalidPetId: 65,
 } as const;
 
 export type ExitCode = (typeof ExitCode)[keyof typeof ExitCode];

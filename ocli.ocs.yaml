@@ -52,13 +52,13 @@ install:
 global:
   exitCodes:
     - code: 0
-      status: "OK"
+      category: "OK"
       summary: "The command was successful"
     - code: 1
-      status: "INTERNAL_CLI_ERROR"
+      category: "INTERNAL_CLI_ERROR"
       summary: "The command failed"
     - code: 2
-      status: "BAD_USER_INPUT_ERROR"
+      category: "BAD_USER_INPUT_ERROR"
       summary: "Missing or invalid input"
   config:
     yaml: ~/.ocli/config.yaml

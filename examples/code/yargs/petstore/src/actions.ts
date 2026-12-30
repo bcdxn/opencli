@@ -1,4 +1,5 @@
 import { ActionsInterface } from "./gencli/actions";
+import { CliError, ExitCode } from "./gencli/errors";
 import { getGlobalFlags } from "./gencli/params";
 import {
   PetstoreListArgs,
@@ -91,6 +92,18 @@ export class Actions implements ActionsInterface {
 
   async PetstorePetGet(flags: PetstorePetGetFlags): Promise<void> {
     this.invoked("petstore pet get");
+    // The example has no real API behind it, so a few IDs stand in for the failures a real call could
+    // hit. Each throws one of the exit codes the spec names under `global.exitCodes`.
+    const noUsage = () => {};
+    if (flags.id <= 0) {
+      throw new CliError("the pet ID must be a positive integer", ExitCode.InvalidPetId, noUsage);
+    }
+    if (flags.id === 404) {
+      throw new CliError("no pet exists with ID 404", ExitCode.PetNotFound, noUsage);
+    }
+    if (flags.id === 429) {
+      throw new CliError("rate limit exceeded; retry later", ExitCode.RateLimited, noUsage);
+    }
   }
 
   async PetstorePetUpdateForm(

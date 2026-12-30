@@ -77,7 +77,7 @@ _{{.Doc.Info.Summary}}_
 
 ## Exit Codes
 {{range .Doc.Global.ExitCodes}}
-- `{{.Code}}` `{{.Status}}` - {{.Summary}}
+- `{{.Code}}` `{{if .Name}}{{.Name}}` (`{{.Category}}`){{else}}{{.Category}}`{{end}} - {{.Summary}}
 {{- if .Description}}
   - {{.Description}}
 {{- end}}
@@ -213,7 +213,7 @@ _{{.Doc.Info.Summary}}_
 
 #### Exit Codes
 {{range .ExitCodes}}
-- `{{.Code}}` `{{.Status}}` - {{.Summary}}
+- `{{.Code}}` `{{if .Name}}{{.Name}}` (`{{.Category}}`){{else}}{{.Category}}`{{end}} - {{.Summary}}
 {{- if .Description}}
   - {{.Description}}
 {{- end}}

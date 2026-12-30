@@ -5,6 +5,10 @@ const (
 	ExitCodeOK              int = {{.ExitCodeVals.OK}}
 	ExitCodeInternalErr     int = {{.ExitCodeVals.Internal}}
 	ExitCodeBadUserInputErr int = {{.ExitCodeVals.BadUserInput}}
+{{- range .ExitCodeVals.Named}}
+	// ExitCode{{.Const}} is the exit code named {{.Name}} in the spec.
+	ExitCode{{.Const}} int = {{.Code}}
+{{- end}}
 )
 
 // UsageFunc is a function that renders the usage for a command.

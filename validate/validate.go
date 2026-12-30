@@ -283,6 +283,10 @@ func validateCommandTree(cmd *spec.CommandItem, definedConfigFiles map[string]bo
 
 // validateCommand performs validations on a single command
 func validateCommand(cmd *spec.CommandItem, definedConfigFiles map[string]bool, globalFlagNames map[string]string) error {
+	if err := validateExitCodeNames(cmd.ExitCodes, fmt.Sprintf("command '%s', exitCodes", cmd.CommandLine)); err != nil {
+		return err
+	}
+
 	// Validate positional arguments ordering
 	if len(cmd.Args) > 0 {
 		if err := validateArgumentOrdering(cmd); err != nil {
@@ -520,24 +524,34 @@ func validateFlagList(flags []spec.FlagItem, location func(i int) string, global
 	return nil
 }
 
-// validateExitCodes checks that no status is declared twice in global.exitCodes and that every exit
-// code is unique, including the defaults of the generator statuses left undeclared. Generated
-// code resolves exit codes by status, and a shared code would make two outcomes indistinguishable to
-// the caller.
+// validateExitCodes checks that every exit code in global.exitCodes is unique, including the defaults
+// of the generator categories left undeclared, and that no name is declared twice. Generated code
+// resolves its exit codes by category, and a shared code would make two outcomes indistinguishable to
+// the caller. Several codes may share a category.
 func validateExitCodes(codes []spec.ExitCode) error {
-	statuses := make(map[string]int)
-	for i, c := range codes {
-		path := fmt.Sprintf("global.exitCodes[%d]", i)
-		if prev, exists := statuses[c.Status]; exists {
-			return &ValidationError{
-				Message: fmt.Sprintf("duplicate exit code status '%s' (also defined at index %d)", c.Status, prev),
-				Path:    path,
-			}
-		}
-		statuses[c.Status] = i
+	if err := validateExitCodeNames(codes, "global.exitCodes"); err != nil {
+		return err
 	}
 	if _, err := spec.ResolveExitCodes(codes); err != nil {
 		return &ValidationError{Message: err.Error(), Path: "global.exitCodes"}
+	}
+	return nil
+}
+
+// validateExitCodeNames checks that no exit code name is declared twice in one list of exit codes.
+func validateExitCodeNames(codes []spec.ExitCode, path string) error {
+	names := make(map[string]int)
+	for i, c := range codes {
+		if c.Name == "" {
+			continue
+		}
+		if prev, exists := names[c.Name]; exists {
+			return &ValidationError{
+				Message: fmt.Sprintf("duplicate exit code name '%s' (also defined at index %d)", c.Name, prev),
+				Path:    fmt.Sprintf("%s[%d]", path, i),
+			}
+		}
+		names[c.Name] = i
 	}
 	return nil
 }

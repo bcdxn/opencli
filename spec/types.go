@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strings"
 )
 
 //go:generate go run ../internal/genschema -schema ../spec.schema.json -out schema_version_gen.go
@@ -53,8 +54,12 @@ type Global struct {
 }
 
 type ExitCode struct {
-	Code        int    `json:"code" yaml:"code"`
-	Status      string `json:"status" yaml:"status"`
+	Code int `json:"code" yaml:"code"`
+	// Category is one of the closed set of exit code categories (e.g. BAD_USER_INPUT_ERROR); several
+	// codes may share one.
+	Category string `json:"category" yaml:"category"`
+	// Name optionally identifies this specific code (SCREAMING_SNAKE_CASE, e.g. INVALID_CONFIG).
+	Name        string `json:"name,omitempty" yaml:"name,omitempty"`
 	Summary     string `json:"summary" yaml:"summary"`
 	Description string `json:"description,omitempty" yaml:"description,omitempty"`
 }
@@ -267,60 +272,121 @@ func (c CommandKind) String() string {
 	return string(c)
 }
 
+// Exit code categories the generators raise themselves.
+const (
+	ExitCategoryOK           = "OK"
+	ExitCategoryInternal     = "INTERNAL_CLI_ERROR"
+	ExitCategoryBadUserInput = "BAD_USER_INPUT_ERROR"
+)
+
+// NamedExitCode is a declared exit code that has a `name`, for which generated code emits a constant.
+type NamedExitCode struct {
+	Name  string // as declared, e.g. INVALID_CONFIG
+	Const string // the constant's identifier suffix, e.g. InvalidConfig
+	Code  int
+}
+
 // ResolvedExitCodes are the exit codes generated code raises: success, an internal CLI error and bad
-// user input.
+// user input, plus the codes the spec gives a name.
 type ResolvedExitCodes struct {
 	OK           int
 	Internal     int
 	BadUserInput int
+	// Named lists, in declaration order, every code that has a name.
+	Named []NamedExitCode
 }
 
-// ResolveExitCodes maps the statuses generated code can raise (OK, INTERNAL_CLI_ERROR and
-// BAD_USER_INPUT_ERROR) to their codes in the spec. A status the spec does not declare keeps its
-// default of 0, 1 or 2 respectively.
+// builtinExitConstNames are the constant identifier suffixes generated code already uses (e.g.
+// ExitCodeOK, ExitCodeInternalErr); a named exit code may not reuse one.
+var builtinExitConstNames = map[string]bool{"OK": true, "InternalErr": true, "BadUserInputErr": true}
+
+// ExitCodeConstName converts an exit code name such as INVALID_CONFIG to the identifier suffix used
+// for its generated constant, e.g. InvalidConfig.
+func ExitCodeConstName(name string) string {
+	var b strings.Builder
+	for _, part := range strings.Split(name, "_") {
+		if part == "" {
+			continue
+		}
+		b.WriteString(strings.ToUpper(part[:1]))
+		b.WriteString(strings.ToLower(part[1:]))
+	}
+	return b.String()
+}
+
+// ResolveExitCodes maps the categories generated code can raise (OK, INTERNAL_CLI_ERROR and
+// BAD_USER_INPUT_ERROR) to their codes in the spec. When several codes share a category the first one
+// declared is used. A category the spec does not declare keeps its default of 0, 1 or 2 respectively.
+// Codes that have a name are returned in Named.
 //
 // It returns an error when any two codes collide. The comparison covers every declared code, whatever
-// its status, plus the defaults still in effect for the generator statuses the spec leaves out, so a
-// declared code that happens to equal such a default is rejected too.
+// its category, plus the defaults still in effect for the generator categories the spec leaves out, so
+// a declared code that happens to equal such a default is rejected too. It also rejects names that
+// would produce the same constant, or the same constant as one generated code already uses.
 func ResolveExitCodes(codes []ExitCode) (ResolvedExitCodes, error) {
 	v := ResolvedExitCodes{OK: 0, Internal: 1, BadUserInput: 2}
 	declared := make(map[string]bool)
 	for _, c := range codes {
-		declared[c.Status] = true
-		switch c.Status {
-		case "OK":
+		if declared[c.Category] {
+			continue // the first code declared for a category wins
+		}
+		declared[c.Category] = true
+		switch c.Category {
+		case ExitCategoryOK:
 			v.OK = c.Code
-		case "INTERNAL_CLI_ERROR":
+		case ExitCategoryInternal:
 			v.Internal = c.Code
-		case "BAD_USER_INPUT_ERROR":
+		case ExitCategoryBadUserInput:
 			v.BadUserInput = c.Code
 		}
 	}
 
-	// users maps each code to the status that holds it ("(default)" marks an undeclared status).
+	// users maps each code to the label of whatever holds it ("(default)" marks an undeclared category).
 	users := make(map[int]string)
 	claim := func(code int, label string) error {
 		if prev, taken := users[code]; taken {
-			return fmt.Errorf("exit code %d is used by both %s and %s; exit codes must be unique (statuses missing from global.exitCodes default to OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2)", code, prev, label)
+			return fmt.Errorf("exit code %d is used by both %s and %s; exit codes must be unique (categories missing from global.exitCodes default to OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2)", code, prev, label)
 		}
 		users[code] = label
 		return nil
 	}
+	label := func(c ExitCode) string {
+		if c.Name != "" {
+			return c.Name
+		}
+		return c.Category
+	}
 	for _, c := range codes {
-		if err := claim(c.Code, c.Status); err != nil {
+		if err := claim(c.Code, label(c)); err != nil {
 			return v, err
 		}
 	}
 	for _, d := range []struct {
-		status string
-		code   int
-	}{{"OK", v.OK}, {"INTERNAL_CLI_ERROR", v.Internal}, {"BAD_USER_INPUT_ERROR", v.BadUserInput}} {
-		if declared[d.status] {
+		category string
+		code     int
+	}{{ExitCategoryOK, v.OK}, {ExitCategoryInternal, v.Internal}, {ExitCategoryBadUserInput, v.BadUserInput}} {
+		if declared[d.category] {
 			continue
 		}
-		if err := claim(d.code, d.status+" (default)"); err != nil {
+		if err := claim(d.code, d.category+" (default)"); err != nil {
 			return v, err
 		}
+	}
+
+	consts := make(map[string]string)
+	for _, c := range codes {
+		if c.Name == "" {
+			continue
+		}
+		id := ExitCodeConstName(c.Name)
+		if builtinExitConstNames[id] {
+			return v, fmt.Errorf("exit code name %q would generate the constant %q, which generated code already uses; choose another name", c.Name, id)
+		}
+		if prev, taken := consts[id]; taken {
+			return v, fmt.Errorf("exit code names %q and %q both generate the constant %q; names must be distinct", prev, c.Name, id)
+		}
+		consts[id] = c.Name
+		v.Named = append(v.Named, NamedExitCode{Name: c.Name, Const: id, Code: c.Code})
 	}
 	return v, nil
 }

@@ -89,7 +89,7 @@
   <div class="ocli-exit-code">
     <span class="ocli-exit-code__code">{{.Code}}</span>
     <div class="ocli-exit-code__details">
-      <div class="ocli-exit-code__status">{{.Status}}</div>
+      <div class="ocli-exit-code__status">{{if .Name}}{{.Name}} ({{.Category}}){{else}}{{.Category}}{{end}}</div>
       <div class="ocli-exit-code__summary">{{mdToHTML .Summary}}</div>
       {{- if .Description}}
       <div class="ocli-exit-code__desc">{{mdToHTML .Description}}</div>

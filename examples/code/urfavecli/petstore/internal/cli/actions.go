@@ -93,8 +93,22 @@ func (a Actions) PetstorePetFindByTags(ctx context.Context, flags gencli.Petstor
 
 func (a Actions) PetstorePetGet(ctx context.Context, flags gencli.PetstorePetGetFlags) error {
 	a.invoked(ctx, "petstore pet get")
+	// The example has no real API behind it, so a few IDs stand in for the failures a real call could
+	// hit. Each returns one of the exit codes the spec names under `global.exitCodes`.
+	switch {
+	case flags.Id <= 0:
+		return &gencli.CLIError{Code: gencli.ExitCodeInvalidPetId, Message: "the pet ID must be a positive integer", UsageFunc: noUsage}
+	case flags.Id == 404:
+		return &gencli.CLIError{Code: gencli.ExitCodePetNotFound, Message: "no pet exists with ID 404", UsageFunc: noUsage}
+	case flags.Id == 429:
+		return &gencli.CLIError{Code: gencli.ExitCodeRateLimited, Message: "rate limit exceeded; retry later", UsageFunc: noUsage}
+	}
 	return nil
 }
+
+// noUsage is the usage function for errors that print no usage: the command line was fine, so the
+// usage would not help.
+func noUsage() error { return nil }
 
 func (a Actions) PetstorePetUpdateForm(ctx context.Context, flags gencli.PetstorePetUpdateFormFlags) error {
 	a.invoked(ctx, "petstore pet update-form")

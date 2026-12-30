@@ -39,14 +39,26 @@ install:
 global:
   exitCodes:
     - code: 0
-      status: OK
+      category: OK
       summary: 命令执行成功
     - code: 1
-      status: INTERNAL_CLI_ERROR
+      category: INTERNAL_CLI_ERROR
       summary: 命令执行失败
     - code: 2
-      status: BAD_USER_INPUT_ERROR
+      category: BAD_USER_INPUT_ERROR
       summary: 输入缺失或无效
+    - code: 3
+      category: NOT_FOUND_ERROR
+      name: PET_NOT_FOUND
+      summary: 不存在具有给定 ID 的宠物
+    - code: 4
+      category: RESOURCE_EXHAUSTED_ERROR
+      name: RATE_LIMITED
+      summary: 已超出 API 速率限制；请稍后重试
+    - code: 65
+      category: BAD_USER_INPUT_ERROR
+      name: INVALID_PET_ID
+      summary: 宠物 ID 必须是正整数
   config:
     json: ~/.petstore/config.json
     toml: ~/.petstore/config.toml
