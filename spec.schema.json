@@ -7,7 +7,7 @@
   "properties": {
     "opencliVersion": {
       "type": "string",
-      "description": "This property MUST be the exact version number of the OpenCLI Specification that this OpenCLI Document uses. The opencli field SHOULD be used by tooling to interpret the OpenCLI Document. This field is not related to the CLI `info.version` string.",
+      "description": "This property MUST be the exact version number of the OpenCLI Specification that this OpenCLI Document uses. The opencliVersion field should be used by tooling to interpret the OpenCLI Document. This field is not related to the CLI `info.version` string.",
       "enum": ["1.0.0-alpha.18"]
     },
     "info": {
@@ -211,7 +211,8 @@
       },
       "patternProperties": {
         "^x-": {}
-      }
+      },
+      "additionalProperties": false
     },
     "CommandItemObject": {
       "type": "object",
@@ -542,24 +543,35 @@
     },
     "ExitCodeObject": {
       "type": "object",
-      "description": "The exit code returned by the CLI upon termination to report its execution status. Codes must be unique, including the defaults (OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2) for any of those statuses not declared. ",
+      "description": "An exit code the CLI can return upon termination, with the category of outcome it represents. Codes must be unique, as must names, including the defaults (OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2) for any of those categories not declared. Several codes may share a category; use `name` to tell them apart.",
       "properties": {
         "code": {
           "type": "integer",
-          "description": "The code the CLI returns to the operating system or parent process. Zero means success; any other code indicates an error. POSIX systems keep only the low 8 bits, so values should be 0-255; this is not enforced."
+          "description": "The code the CLI returns to the operating system or parent process. Zero means success and is the only code in the `OK` category; any other code indicates an error. POSIX systems keep only the low 8 bits, so values should be 0-255; this is not enforced."
         },
-        "status": {
+        "category": {
           "type": "string",
-          "description": "The enumerated exit code categories. These help the users quickly understand the scope of the error.",
+          "description": "The category of outcome the exit code represents. These help users quickly understand the scope of the error, and tooling MAY switch on them exhaustively. The set is closed. `INTERNAL_CLI_ERROR` is the catch-all, much like HTTP's 500 Internal Server Error: use it for any error that fits none of the other categories, and use `name` to identify the specific failure.",
           "enum": [
+            "OK",
             "BAD_USER_INPUT_ERROR",
             "UNAUTHENTICATED_ERROR",
             "UNAUTHORIZED_ERROR",
+            "NOT_FOUND_ERROR",
+            "CONFLICT_ERROR",
+            "PRECONDITION_FAILED_ERROR",
+            "RESOURCE_EXHAUSTED_ERROR",
             "CANCELED_ERROR",
-            "INTERNAL_CLI_ERROR",
+            "TIMEOUT_ERROR",
+            "UNAVAILABLE_ERROR",
             "NOT_IMPLEMENTED_ERROR",
-            "OK"
+            "INTERNAL_CLI_ERROR"
           ]
+        },
+        "name": {
+          "type": "string",
+          "description": "An optional identifier for this specific exit code, in SCREAMING_SNAKE_CASE, e.g. `INVALID_CONFIG`. Code generators may use it to name constants and documentation may display it. Names must be unique within the document. When omitted, tooling falls back to the category.",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
         },
         "summary": {
           "type": "string",
@@ -573,8 +585,44 @@
       "patternProperties": {
         "^x-": {}
       },
-      "required": ["code", "status", "summary"],
-      "additionalProperties": false
+      "required": ["code", "category", "summary"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "category": {
+                "const": "OK"
+              }
+            },
+            "required": ["category"]
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": 0
+              }
+            },
+            "required": ["code"]
+          },
+          "then": {
+            "properties": {
+              "category": {
+                "const": "OK"
+              }
+            }
+          }
+        }
+      ]
     },
     "ArgumentType": {
       "type": "string",
