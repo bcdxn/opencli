@@ -91,8 +91,8 @@ func TestValidateYAML_LogicalValidationErrors(t *testing.T) {
 			name: "file source without global config",
 			input: replaceOnce(t, pleasantriesYAML,
 				"        default: \"english\"",
-				"        default: \"english\"\n        alternativeSources:\n          - type: \"$FILE\"\n            property: \"$.greet.language\""),
-			wantErr: "references $FILE but no config files are defined in global.config",
+				"        default: \"english\"\n        alternativeSources:\n          - \"$.greet.language\""),
+			wantErr: "references a config path source but no config files are defined in global.config",
 		},
 	}
 
@@ -328,7 +328,7 @@ func TestValidateYAML_CountFlagInvalidCombinations(t *testing.T) {
 		{"minItems", "        minItems: 1"},
 		{"maxItems", "        maxItems: 3"},
 		{"default", "        default: 2"},
-		{"alternativeSources", "        alternativeSources:\n          - type: $ENV\n            property: VERBOSE"},
+		{"alternativeSources", "        alternativeSources:\n          - $VERBOSE"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -515,7 +515,7 @@ func TestValidateYAML_ConditionalRuleMessages(t *testing.T) {
 		{"flag maxItems", countFlagYAMLWith("string", "        maxItems: 2"), "'maxItems' is only allowed when 'variadic' is true"},
 		{"count default", countFlagYAML("        default: 2"), "'default' is not allowed on a 'count' flag"},
 		{"count choices", countFlagYAML("        choices:\n          - value: 1"), "'choices' is not allowed on a 'count' flag"},
-		{"count alternativeSources", countFlagYAML("        alternativeSources:\n          - type: $ENV\n            property: V"), "'alternativeSources' is not allowed on a 'count' flag"},
+		{"count alternativeSources", countFlagYAML("        alternativeSources:\n          - $V"), "'alternativeSources' is not allowed on a 'count' flag"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

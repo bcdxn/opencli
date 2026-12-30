@@ -57,12 +57,18 @@ export function loadConfig(): void {
   } catch {}
 }
 
+// bracketPath rewrites a dotted config path such as `$.cli.output-dir` into bracket notation
+// (`$['cli']['output-dir']`) so keys containing hyphens resolve the same way in every runtime.
+function bracketPath(expr: string): string {
+  return "$" + expr.replace(/^\$\./, "").split(".").map((k) => `['${k}']`).join("");
+}
+
 // resolveJSONPath resolves a JSONPath expression against the loaded config. It returns
 // null when no config was loaded or the path does not match.
 function resolveJSONPath(expr: string): unknown {
   if (globalConfig === null) return null;
   try {
-    const results = JSONPath({ path: expr, json: globalConfig });
+    const results = JSONPath({ path: bracketPath(expr), json: globalConfig });
     if (!Array.isArray(results)) return results;
     return results.length > 0 ? results[0] : null;
   } catch {
@@ -89,6 +95,33 @@ function altSourceValue(src: AltSource): unknown {
   return null;
 }
 
+// splitEscapedCommas splits an environment variable value into the items of a variadic flag. Items
+// are separated by commas; a literal comma within an item is escaped as `\,` and a literal
+// backslash as `\\`. Any other backslash is kept as written. Items are trimmed and empty items are
+// dropped.
+function splitEscapedCommas(value: string): string[] {
+  const items: string[] = [];
+  let cur = "";
+  const flush = () => {
+    const trimmed = cur.trim();
+    if (trimmed !== "") items.push(trimmed);
+    cur = "";
+  };
+  for (let i = 0; i < value.length; i++) {
+    const c = value[i];
+    if (c === "\\" && i + 1 < value.length && (value[i + 1] === "," || value[i + 1] === "\\")) {
+      i++;
+      cur += value[i];
+    } else if (c === ",") {
+      flush();
+    } else {
+      cur += c;
+    }
+  }
+  flush();
+  return items;
+}
+
 // altSourceItems returns the raw element values from a single alternative source for a
 // variadic flag. $ENV sources are comma-separated; $FILE sources are arrays (a single
 // value is treated as a one-element list).
@@ -97,10 +130,7 @@ function altSourceItems(src: AltSource): unknown[] {
     case "$ENV": {
       const variable = process.env[src.property];
       if (!variable || variable === "") return [];
-      return variable
-        .split(",")
-        .map((p) => p.trim())
-        .filter((p) => p !== "");
+      return splitEscapedCommas(variable);
     }
     case "$FILE": {
       const val = resolveJSONPath(src.property);

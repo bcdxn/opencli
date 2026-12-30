@@ -1,6 +1,10 @@
 package spec
 
-import "fmt"
+import (
+	"encoding/json"
+	"fmt"
+	"regexp"
+)
 
 //go:generate go run ../internal/genschema -schema ../spec.schema.json -out schema_version_gen.go
 
@@ -168,9 +172,83 @@ type Choice struct {
 	Description string `json:"description,omitempty"`
 }
 
+// Alternative source kinds. In a document an alternative source is a single string (see
+// ParseAlternativeSource); in memory it is split into one of these kinds and its property.
+const (
+	// AltSourceEnv is an environment variable, written `$NAME` in a document.
+	AltSourceEnv = "$ENV"
+	// AltSourceFile is a property in a config file, written `$.dot.separated.keys` in a document.
+	AltSourceFile = "$FILE"
+)
+
+var (
+	altSourceEnvPattern  = regexp.MustCompile(`^\$([A-Za-z_][A-Za-z0-9_]*)$`)
+	altSourceFilePattern = regexp.MustCompile(`^\$(?:\.[A-Za-z0-9_-]+)+$`)
+)
+
+// AlternativeSource is a place to read a flag value from when it is not given on the command line.
+// In an OpenCLI document it is a string: `$NAME` for an environment variable (Type AltSourceEnv,
+// Property `NAME`) or `$.a.b` for a config-file property (Type AltSourceFile, Property `$.a.b`).
 type AlternativeSource struct {
-	Type     string `json:"type" yaml:"type"`
-	Property string `json:"property" yaml:"property"`
+	Type     string
+	Property string
+}
+
+// ParseAlternativeSource parses the string form of an alternative source.
+func ParseAlternativeSource(s string) (AlternativeSource, error) {
+	if m := altSourceEnvPattern.FindStringSubmatch(s); m != nil {
+		return AlternativeSource{Type: AltSourceEnv, Property: m[1]}, nil
+	}
+	if altSourceFilePattern.MatchString(s) {
+		return AlternativeSource{Type: AltSourceFile, Property: s}, nil
+	}
+	return AlternativeSource{}, fmt.Errorf("invalid alternative source %q: expected $NAME (environment variable) or $.key.path (config file property)", s)
+}
+
+// String returns the document form of the alternative source: `$NAME` or `$.key.path`.
+func (a AlternativeSource) String() string {
+	if a.Type == AltSourceEnv {
+		return "$" + a.Property
+	}
+	return a.Property
+}
+
+// MarshalJSON encodes the alternative source as its string form.
+func (a AlternativeSource) MarshalJSON() ([]byte, error) {
+	return json.Marshal(a.String())
+}
+
+// UnmarshalJSON decodes the alternative source from its string form.
+func (a *AlternativeSource) UnmarshalJSON(data []byte) error {
+	var s string
+	if err := json.Unmarshal(data, &s); err != nil {
+		return fmt.Errorf("alternative source must be a string: %w", err)
+	}
+	parsed, err := ParseAlternativeSource(s)
+	if err != nil {
+		return err
+	}
+	*a = parsed
+	return nil
+}
+
+// MarshalYAML encodes the alternative source as its string form.
+func (a AlternativeSource) MarshalYAML() (any, error) {
+	return a.String(), nil
+}
+
+// UnmarshalYAML decodes the alternative source from its string form.
+func (a *AlternativeSource) UnmarshalYAML(unmarshal func(any) error) error {
+	var s string
+	if err := unmarshal(&s); err != nil {
+		return fmt.Errorf("alternative source must be a string: %w", err)
+	}
+	parsed, err := ParseAlternativeSource(s)
+	if err != nil {
+		return err
+	}
+	*a = parsed
+	return nil
 }
 
 type Example struct {

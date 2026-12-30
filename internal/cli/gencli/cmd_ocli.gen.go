@@ -4,6 +4,7 @@ package gencli
 import (
 	"github.com/bcdxn/opencli/spec"
 	"github.com/spf13/cobra"
+	"strconv"
 )
 
 func NewCmdOcli(a ActionsInterface) *cobra.Command {
@@ -11,7 +12,14 @@ func NewCmdOcli(a ActionsInterface) *cobra.Command {
 		Use:   "ocli",
 		Short: "A CLI for working with OpenCLI Specs",
 		Long:  "`ocli` is a command line interface designed to make working with [OpenCLI\nSpec documents](https://github.com/bcdxn/opencli/tree/main) easier. It provides a number of capabilities, including:\n\n- validating OpenCLI Spec documents\n- generating Documentation from OpenCLI Spec documents\n\nThe commands are documented below. You can also find out more about each\ncommand using the contextual `--help` flag. e.g.:\n\n```sh\nocli gen --help\n```\n",
-		Args:  cobra.NoArgs,
+		Args: func(c *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return BadUserInput("unknown command "+strconv.Quote(args[0]), func() error {
+					return a.UsageFunc(getSpecOcliCmd())
+				})
+			}
+			return nil
+		},
 		RunE: func(c *cobra.Command, args []string) error {
 			return BadUserInput("subcommand is required", func() error {
 				return a.UsageFunc(getSpecOcliCmd())

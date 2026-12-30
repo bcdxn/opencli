@@ -8,8 +8,7 @@ global:
     - name: retries
       type: integer
       alternativeSources:
-        - type: $ENV
-          property: TEST_RETRIES
+        - "$TEST_RETRIES"
 commands:
   test {command} <arguments> [flags]:
     kind: group
@@ -18,14 +17,12 @@ commands:
       - name: ratio
         type: number
         alternativeSources:
-          - type: $ENV
-            property: TEST_RATIO
+          - "$TEST_RATIO"
       - name: tags
         type: string
         variadic: true
         alternativeSources:
-          - type: $ENV
-            property: TEST_TAGS
+          - "$TEST_TAGS"
       - name: plain
         type: string
       - name: verbose

@@ -330,19 +330,15 @@ commands:
       summary: 用户名
       required: false
       alternativeSources:
-      - type: $ENV
-        property: PETSTORE_USER
-      - type: $FILE
-        property: $.auth.user
+      - "$PETSTORE_USER"
+      - "$.auth.user"
     - name: password
       type: string
       summary: 用户密码
       required: false
       alternativeSources:
-      - type: $ENV
-        property: PETSTORE_PASS
-      - type: $FILE
-        property: $.auth.pass
+      - "$PETSTORE_PASS"
+      - "$.auth.pass"
 
   petstore user logout:
     summary: 退出当前用户登录

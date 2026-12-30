@@ -138,10 +138,8 @@ commands:
           - value: "man"
             description: "[Man Page](https://en.wikipedia.org/wiki/Man_page) using standard groff"
         alternativeSources:
-          - type: "$ENV"
-            property: "OCLI_DOCS_FORMAT"
-          - type: "$FILE"
-            property: "$.docs.format"
+          - "$OCLI_DOCS_FORMAT"
+          - "$.docs.format"
       - name: out
         aliases: ["o"]
         summary: "The path to the directory where the generated docs will be written"
@@ -195,10 +193,8 @@ commands:
           # - value: "oclif"
           #   description: "[oclif](https://oclif.io) is a popular CLI framework written in Typescript"
         alternativeSources:
-          - type: "$ENV"
-            property: "OCLI_CLI_FRAMEWORK"
-          - type: "$FILE"
-            property: "$.cli.framework"
+          - "$OCLI_CLI_FRAMEWORK"
+          - "$.cli.framework"
       - name: "strict"
         summary: "(Yargs Only) Reject unknown flags and unknown subcommands"
         type: "boolean"

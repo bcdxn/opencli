@@ -4,6 +4,7 @@ package gencli
 import (
 	"github.com/bcdxn/opencli/spec"
 	"github.com/spf13/cobra"
+	"strconv"
 )
 
 func NewCmdOcliGen(a ActionsInterface) *cobra.Command {
@@ -12,7 +13,14 @@ func NewCmdOcliGen(a ActionsInterface) *cobra.Command {
 		Short:   "Collection of commands used to generate code/docs from an OpenCLI Spec document",
 		Long:    "",
 		Aliases: []string{"gen"},
-		Args:    cobra.NoArgs,
+		Args: func(c *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return BadUserInput("unknown command "+strconv.Quote(args[0]), func() error {
+					return a.UsageFunc(getSpecOcliGenCmd())
+				})
+			}
+			return nil
+		},
 		RunE: func(c *cobra.Command, args []string) error {
 			return BadUserInput("subcommand is required", func() error {
 				return a.UsageFunc(getSpecOcliGenCmd())

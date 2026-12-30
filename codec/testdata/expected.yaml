@@ -357,18 +357,14 @@ commands:
       type: string
       summary: The user's username
       alternativeSources:
-      - type: $ENV
-        property: PETSTORE_USER
-      - type: $FILE
-        property: $.auth.user
+      - $PETSTORE_USER
+      - $.auth.user
     - name: password
       type: string
       summary: The user's password
       alternativeSources:
-      - type: $ENV
-        property: PETSTORE_PASS
-      - type: $FILE
-        property: $.auth.pass
+      - $PETSTORE_PASS
+      - $.auth.pass
     kind: action
   petstore user logout:
     summary: Log out the current user

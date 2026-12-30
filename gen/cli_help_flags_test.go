@@ -116,10 +116,8 @@ global:
       summary: API token
       aliases: [t]
       alternativeSources:
-        - type: $ENV
-          property: REPRO_TOKEN
-        - type: $FILE
-          property: $.auth.token
+        - "$REPRO_TOKEN"
+        - "$.auth.token"
     - name: region
       type: string
       default: us
@@ -133,8 +131,7 @@ commands:
         default: 8080
         required: true
         alternativeSources:
-          - type: $ENV
-            property: REPRO_PORT
+          - "$REPRO_PORT"
 `
 
 // The generated Go help data carries required, alternative sources and the global flags.

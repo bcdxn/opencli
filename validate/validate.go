@@ -399,7 +399,7 @@ func validateArgumentConstraints(cmd *spec.CommandItem) error {
 	return nil
 }
 
-// validateFlagFileReferences checks that $FILE references exist in global config
+// validateFlagFileReferences checks that config-file path sources ($.a.b) have a global config defined
 func validateFlagFileReferences(cmd *spec.CommandItem, definedConfigFiles map[string]bool) error {
 	for i, flag := range cmd.Flags {
 		if err := validateFileReferences(cmd.CommandLine, flag.Name, "flag", i, flag.AltSources, definedConfigFiles); err != nil {
@@ -409,14 +409,14 @@ func validateFlagFileReferences(cmd *spec.CommandItem, definedConfigFiles map[st
 	return nil
 }
 
-// validateFileReferences checks that $FILE references exist in global config
+// validateFileReferences checks that config-file path sources ($.a.b) have a global config defined
 func validateFileReferences(cmdLine, itemName, itemType string, index int, altSources []spec.AlternativeSource, definedConfigFiles map[string]bool) error {
 	for j, source := range altSources {
-		if source.Type == "$FILE" {
+		if source.Type == spec.AltSourceFile {
 			// Verify that at least one config file is defined globally
 			if len(definedConfigFiles) == 0 {
 				return &ValidationError{
-					Message: fmt.Sprintf("%s '%s' references $FILE but no config files are defined in global.config", itemType, itemName),
+					Message: fmt.Sprintf("%s '%s' references a config path source but no config files are defined in global.config", itemType, itemName),
 					Path:    fmt.Sprintf("command '%s', %s[%d].alternativeSources[%d]", cmdLine, itemType, index, j),
 				}
 			}

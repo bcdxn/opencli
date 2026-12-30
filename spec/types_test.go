@@ -1,6 +1,8 @@
 package spec_test
 
 import (
+	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -194,5 +196,64 @@ func TestResolveExitCodes_DoesNotMutateInput(t *testing.T) {
 	}
 	if len(codes) != 2 || codes[0].Code != 3 || codes[0].Summary != "fine" || codes[1].Code != 10 {
 		t.Fatalf("input was modified: %+v", codes)
+	}
+}
+
+func TestAlternativeSource_Parse(t *testing.T) {
+	tests := []struct {
+		in      string
+		want    spec.AlternativeSource
+		wantErr bool
+	}{
+		{"$OCLI_DOCS_FORMAT", spec.AlternativeSource{Type: spec.AltSourceEnv, Property: "OCLI_DOCS_FORMAT"}, false},
+		{"$_x1", spec.AlternativeSource{Type: spec.AltSourceEnv, Property: "_x1"}, false},
+		{"$.docs.format", spec.AlternativeSource{Type: spec.AltSourceFile, Property: "$.docs.format"}, false},
+		{"$.cli.output-dir", spec.AlternativeSource{Type: spec.AltSourceFile, Property: "$.cli.output-dir"}, false},
+		{"", spec.AlternativeSource{}, true},
+		{"$", spec.AlternativeSource{}, true},
+		{"$.", spec.AlternativeSource{}, true},
+		{"$1A", spec.AlternativeSource{}, true},
+		{"${A}", spec.AlternativeSource{}, true},
+		{"$.a..b", spec.AlternativeSource{}, true},
+		{"$.a b", spec.AlternativeSource{}, true},
+		{"$.a[0]", spec.AlternativeSource{}, true},
+		{"NAME", spec.AlternativeSource{}, true},
+	}
+	for _, tt := range tests {
+		got, err := spec.ParseAlternativeSource(tt.in)
+		if (err != nil) != tt.wantErr {
+			t.Errorf("ParseAlternativeSource(%q) error = %v, wantErr %v", tt.in, err, tt.wantErr)
+			continue
+		}
+		if err == nil && got != tt.want {
+			t.Errorf("ParseAlternativeSource(%q) = %+v, want %+v", tt.in, got, tt.want)
+		}
+		if err == nil && got.String() != tt.in {
+			t.Errorf("String() = %q, want round trip %q", got.String(), tt.in)
+		}
+	}
+}
+
+func TestAlternativeSource_JSONRoundTrip(t *testing.T) {
+	in := []spec.AlternativeSource{
+		{Type: spec.AltSourceEnv, Property: "A"},
+		{Type: spec.AltSourceFile, Property: "$.b.c"},
+	}
+	data, err := json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != `["$A","$.b.c"]` {
+		t.Fatalf("marshal = %s", data)
+	}
+	var out []spec.AlternativeSource
+	if err := json.Unmarshal(data, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(in, out) {
+		t.Fatalf("round trip = %+v, want %+v", out, in)
+	}
+	if err := json.Unmarshal([]byte(`[{"type":"$ENV","property":"A"}]`), &out); err == nil {
+		t.Error("expected the old object form to be rejected")
 	}
 }

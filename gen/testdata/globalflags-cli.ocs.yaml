@@ -53,10 +53,8 @@ global:
         - value: text
         - value: json
       alternativeSources:
-        - type: $ENV
-          property: GFLAG_OUTPUT_FORMAT
-        - type: $FILE
-          property: $.greeting.outputFormat
+        - "$GFLAG_OUTPUT_FORMAT"
+        - "$.greeting.outputFormat"
       summary: preferred output format
 
 commands:
@@ -88,10 +86,8 @@ commands:
           - value: alice
           - value: bob
         alternativeSources:
-          - type: $ENV
-            property: GFLAG_NAME
-          - type: $FILE
-            property: $.greeting.name
+          - "$GFLAG_NAME"
+          - "$.greeting.name"
         summary: who to greet (only alice or bob)
 
   # Args + flags -> action called with both cmdArgs and cmdFlags.

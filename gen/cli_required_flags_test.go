@@ -29,8 +29,7 @@ commands:
         type: string
         required: true
         alternativeSources:
-          - type: $ENV
-            property: TEST_TOKEN
+          - "$TEST_TOKEN"
       - name: note
         type: string
 `

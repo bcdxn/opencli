@@ -679,8 +679,7 @@ commands:
       - name: username
         type: string
         alternativeSources:
-          - type: $ENV
-            property: MINI_USER
+          - "$MINI_USER"
 `)
 
 		if _, hasConfig := files["gencli/config.gen.go"]; !hasConfig {
@@ -902,8 +901,7 @@ commands:
       - name: username
         type: string
         alternativeSources:
-          - type: $ENV
-            property: MINI_USER
+          - "$MINI_USER"
 `)
 
 		if _, hasConfig := files["gencli/config.ts"]; !hasConfig {

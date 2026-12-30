@@ -184,7 +184,7 @@
         },
         "config": {
           "type": "object",
-          "description": "An object where each property key is a supported file format and each property value is the path to a config file of that format; the defined paths are the expected locations of those config iles. Once defined, `alternativeSourced` referenced elsewhere in the OpenCLI Spec Document ca use the `$FILE` type.",
+          "description": "An object where each property key is a supported file format and each property value is the path to a config file of that format; the defined paths are the expected locations of those config files. Once defined, `alternativeSources` elsewhere in the OpenCLI Spec Document may use config-file path sources such as `$.docs.format`.",
           "properties": {
             "json": {
               "type": "string"
@@ -459,7 +459,7 @@
           "default": false
         },
         "default": {
-          "description": "default is the default value the flag will take if it is not provided in the command line. It can be a constant or it can be sourced from the environment or a file. If sourced, resolution will be attempted from each source in the order it is defined, stopping once a value is found or the sources have been exhausted.",
+          "description": "default is the default value the flag will take if it is not provided in the command line. It is a constant. To source a value from the environment or a config file, use `alternativeSources`.",
           "oneOf": [
             {
               "type": "string"
@@ -473,7 +473,7 @@
           ]
         },
         "alternativeSources": {
-          "description": "The possible sources of the default value; order is important as it determines the order of resolution.",
+          "description": "Environment variables and config-file properties to read the flag value from when it is not provided on the command line. Resolution order is: the command line, then each source in the order it is defined (stopping at the first source that has a value), then `default`. See `AlternativeSource` for the format of each entry.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/AlternativeSource"
@@ -535,24 +535,10 @@
       ]
     },
     "AlternativeSource": {
-      "type": "object",
-      "description": "A source for a parameter value that is not stdin, e.g. environment variables or a property within a specified config file.",
-      "properties": {
-        "type": {
-          "description": "The name of the source; it can be `$ENV` indicating the property is sourced from an environment variable OR $FILE, indicating the property is sourced from a config file defined in the global.configFiles section of the document.",
-          "type": "string",
-          "enum": ["$ENV", "$FILE"]
-        },
-        "property": {
-          "description": "The variable name within the environment or JSON path to the property in the config file.",
-          "type": "string"
-        }
-      },
-      "patternProperties": {
-        "^x-": {}
-      },
-      "required": ["type", "property"],
-      "additionalProperties": false
+      "type": "string",
+      "description": "A place to look for a parameter value when it is not provided on the command line. There are two forms, distinguished by the character that follows the leading `$`. (1) `$NAME` is an environment variable: `$` followed by a name made of ASCII letters, digits and underscores that does not start with a digit, e.g. `$OCLI_DOCS_FORMAT`. (2) `$.key.path` is a config-file property: `$` followed by one or more dot-separated keys, e.g. `$.docs.format` reads `format` within the `docs` object. Keys may contain ASCII letters, digits, hyphens and underscores; keys containing dots, array indexing, wildcards and filters are not supported. The path is resolved against each config file declared in `global.config` (after converting TOML and YAML to the JSON data model), so a path source requires `global.config` to be defined. A source that is absent (an unset environment variable, or a missing key) is skipped. No shell-style expansion is performed on `$NAME` (e.g. `${NAME}` is not valid). Values are coerced to the parameter `type`. For `variadic` parameters, an environment variable value is split on commas into a list; a literal comma within an item MUST be escaped as `\\,` (and a literal backslash as `\\\\`), e.g. `a,b\\,c` yields the items `a` and `b,c`. Authors should document variadic environment variables as comma-separated and comma-escaped. For `variadic` parameters, a config-file property should be an array of scalars (a lone scalar is treated as a single item). Values are never split on commas for non-variadic parameters.",
+      "pattern": "^\\$(?:[A-Za-z_][A-Za-z0-9_]*|(?:\\.[A-Za-z0-9_-]+)+)$",
+      "examples": ["$OCLI_DOCS_FORMAT", "$.docs.format", "$.cli.output-dir"]
     },
     "ExitCodeObject": {
       "type": "object",
