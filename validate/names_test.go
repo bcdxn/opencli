@@ -1,0 +1,233 @@
+package validate_test
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/bcdxn/opencli/spec"
+	"github.com/bcdxn/opencli/validate"
+)
+
+func namesDoc(commands string) []byte {
+	return []byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: Test CLI
+  version: "1.0.0"
+  binary: test
+commands:
+` + commands)
+}
+
+func flagNamesDoc(name string) []byte {
+	return namesDoc(fmt.Sprintf(`  test [flags]:
+    flags:
+      - name: %s
+        type: string
+`, name))
+}
+
+// A flag name is its long form: at least two characters, starting with a letter, with hyphens and
+// underscores only between letters and digits. Short forms are aliases.
+func TestValidateYAML_FlagNames(t *testing.T) {
+	for _, name := range []string{"output", "dry-run", "photo_urls", "additionalMetadata", "v2", "pet-id", "a1-b2_c3"} {
+		if err := validate.ValidateYAML(flagNamesDoc(name)); err != nil {
+			t.Errorf("flag name %q should validate, got: %v", name, err)
+		}
+	}
+	for _, name := range []string{`"v"`, `"-v"`, `"--verbose"`, `"1abc"`, `"_x"`, `"a--b"`, `"a-"`, `"a_"`, `"x y"`, `"é"`, `"a=b"`, `""`} {
+		err := validate.ValidateYAML(flagNamesDoc(name))
+		if err == nil {
+			t.Errorf("flag name %s should be rejected", name)
+		}
+	}
+}
+
+func commandAliasDoc(aliases string) []byte {
+	return namesDoc(fmt.Sprintf(`  test {command}:
+    kind: group
+  test list:
+    aliases: %s
+`, aliases))
+}
+
+func TestValidateYAML_CommandAliasPattern(t *testing.T) {
+	for _, aliases := range []string{`[ls]`, `[ls, list-all, "l_s", l2]`} {
+		if err := validate.ValidateYAML(commandAliasDoc(aliases)); err != nil {
+			t.Errorf("aliases %s should validate, got: %v", aliases, err)
+		}
+	}
+	for _, aliases := range []string{`["l s"]`, `["1l"]`, `["-l"]`, `[""]`, `["a/b"]`, `["é"]`, `[ls, ls]`} {
+		if err := validate.ValidateYAML(commandAliasDoc(aliases)); err == nil {
+			t.Errorf("aliases %s should be rejected", aliases)
+		}
+	}
+}
+
+// A command key is the command names separated by single spaces, optionally followed by a usage
+// suffix that starts with a non-letter, so a key cannot hide odd characters in a command name.
+func TestValidateYAML_CommandKeyPattern(t *testing.T) {
+	valid := []string{
+		"test",
+		"test list",
+		"test pet find-by-status [flags]",
+		"test {command} <arguments> [flags]",
+		"test greet --name <string> [flags]",
+		"test tag <id> <tags...> [flags] -- <arguments>",
+		"test_cli sub_command",
+	}
+	for _, key := range valid {
+		if err := validate.ValidateYAML(namesDoc(fmt.Sprintf("  %q:\n    summary: s\n", key))); err != nil {
+			t.Errorf("command key %q should validate, got: %v", key, err)
+		}
+	}
+	// A digit after a space begins the usage suffix, so this is the command `test` plus a suffix.
+	if err := validate.ValidateYAML(namesDoc("  \"test 1list\":\n    summary: s\n")); err != nil {
+		t.Errorf("command key %q should validate as `test` plus a usage suffix, got: %v", "test 1list", err)
+	}
+	invalid := []string{
+		"",
+		" test",
+		"1test",
+		"test  list", // more than one space between names
+		"test li$t",  // illegal character in a name
+		"test.list",  // illegal separator
+		"test list!", // the usage suffix must be separated by a space
+	}
+	for _, key := range invalid {
+		if err := validate.ValidateYAML(namesDoc(fmt.Sprintf("  %q:\n    summary: s\n", key))); err == nil {
+			t.Errorf("command key %q should be rejected", key)
+		}
+	}
+}
+
+func TestValidateYAML_NameAndAliasCollisions(t *testing.T) {
+	tests := []struct {
+		name     string
+		commands string
+		wantErr  string
+	}{
+		{
+			name: "flag alias equals its own name",
+			commands: `  test [flags]:
+    flags:
+      - name: output
+        type: string
+        aliases: [output]
+`,
+			wantErr: "duplicate flag alias 'output'",
+		},
+		{
+			name: "flag name equals another flag's alias",
+			commands: `  test [flags]:
+    flags:
+      - name: quiet
+        type: boolean
+        aliases: [silent]
+      - name: silent
+        type: boolean
+`,
+			wantErr: "duplicate flag name 'silent'",
+		},
+		{
+			name: "flag alias equals another flag's name",
+			commands: `  test [flags]:
+    flags:
+      - name: silent
+        type: boolean
+      - name: quiet
+        type: boolean
+        aliases: [silent]
+`,
+			wantErr: "duplicate flag alias 'silent'",
+		},
+		{
+			name: "two flags share an alias",
+			commands: `  test [flags]:
+    flags:
+      - name: quiet
+        type: boolean
+        aliases: [q]
+      - name: query
+        type: string
+        aliases: [q]
+`,
+			wantErr: "duplicate flag alias 'q'",
+		},
+		{
+			name: "flag names are checked per command, not across commands",
+			commands: `  test {command}:
+    kind: group
+  test one [flags]:
+    flags:
+      - name: output
+        type: string
+        aliases: [o]
+  test two [flags]:
+    flags:
+      - name: output
+        type: string
+        aliases: [o]
+`,
+		},
+		{
+			name: "command alias equals its own name",
+			commands: `  test {command}:
+    kind: group
+  test list:
+    aliases: [list]
+`,
+			wantErr: "command alias 'list' is the same as the name of command 'test list'",
+		},
+		{
+			name: "command alias equals a sibling command",
+			commands: `  test {command}:
+    kind: group
+  test list:
+    aliases: [get]
+  test get:
+    summary: s
+`,
+			wantErr: "command alias 'get' conflicts with command 'test get'",
+		},
+		{
+			name: "two sibling commands share an alias",
+			commands: `  test {command}:
+    kind: group
+  test list:
+    aliases: [ls]
+  test files:
+    aliases: [ls]
+`,
+			wantErr: "command alias 'ls' conflicts with command 'test list'",
+		},
+		{
+			name: "the same alias on commands with different parents is fine",
+			commands: `  test {command}:
+    kind: group
+  test a {command}:
+    kind: group
+  test b {command}:
+    kind: group
+  test a list:
+    aliases: [ls]
+  test b list:
+    aliases: [ls]
+`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validate.ValidateYAML(namesDoc(tt.commands))
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("expected no error, got: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("expected error containing %q, got: %v", tt.wantErr, err)
+			}
+		})
+	}
+}
