@@ -350,7 +350,7 @@
         },
         "choices": {
           "type": "array",
-          "description": "The enumerated choices available for the argument. Codegen tools MAY enforce this enumeration before passing them to the command handler implementations. This will appear in generated help output and documentation. [Markdown](https://spec.commonmark.org) may be used for rich text representation.",
+          "description": "The enumerated choices available for the argument. Each choice's `value` must be a value of the argument's `type` (a string, a whole number for `integer`, a number for `number`, or a boolean). Codegen tools MAY enforce this enumeration before passing them to the command handler implementations. This will appear in generated help output and documentation. [Markdown](https://spec.commonmark.org) may be used for rich text representation.",
           "items": {
             "type": "object",
             "properties": {
@@ -384,7 +384,7 @@
           "default": false
         },
         "default": {
-          "description": "The value the argument takes when it is not provided on the command line. It must be a constant that matches the argument's `type` and, if `choices` are declared, be one of them. Defaults are only available for optional, non-variadic arguments: an argument cannot combine `default` with `required` or `variadic`. Arguments cannot be sourced from the environment or a config file; use a flag for that.",
+          "description": "The value the argument takes when it is not provided on the command line. It must be a constant that matches the argument's `type` and, if `choices` are declared, be one of them. Defaults are only available for optional, non-variadic arguments: an argument cannot combine `default` with `required` or `variadic`. Arguments cannot be sourced from the environment or a config file; use a flag for that. The default is delivered to the action exactly as a value given on the command line would be: as a value of the declared `type`.",
           "oneOf": [
             {
               "type": "string"
@@ -490,7 +490,7 @@
         },
         "choices": {
           "type": "array",
-          "description": "The enumerated choices available for the flag. If the flag is not one of the choices, the command will exit in error.",
+          "description": "The enumerated choices available for the flag. Each choice's `value` must be a value of the flag's `type` (a string, a whole number for `integer`, a number for `number`, or a boolean). If the flag is not one of the choices, the command will exit in error. This applies to every type and to a variadic flag's every value, whether the value is given on the command line or comes from an alternative source.",
           "items": {
             "type": "object",
             "properties": {

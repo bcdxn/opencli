@@ -40,6 +40,9 @@ type cliAllCommandsTmplData struct {
 	// HasFileAltSource is true if any flag declares a $FILE alternative source,
 	// which requires the generated config code to import a JSONPath library.
 	HasFileAltSource bool
+	// HasValueHelpers is true if any positional argument is an integer, number or boolean, or such a
+	// flag has choices: the helpers in gencli/values.gen.go parse and check them.
+	HasValueHelpers bool
 }
 
 // cliCmdEntry holds the pre-computed template data for a single leaf command.
@@ -105,22 +108,30 @@ type cobraArgEntry struct {
 	IsVariadic bool   // collects every remaining positional value
 	// IsPassthrough marks an argument collected from everything after the `--` terminator.
 	IsPassthrough bool
-	// DefaultLit is the Go string literal of the argument's default, used when it is not given on the
-	// command line; empty when there is none.
+	// DefaultLit is the Go literal of the argument's default, used when it is not given on the command
+	// line; empty when there is none. It has the argument's own type.
 	DefaultLit string
+	// ParseFn is the generated function that parses a typed (integer, number or boolean) argument from
+	// its text, and Expected the hint appended to the error for a bad value; both are empty for a
+	// string argument. ChoiceLits are the Go literals the parsed value must be one of (when it has choices).
+	ParseFn    string
+	Expected   string
+	ChoiceLits []string
 }
 
 // cobraFlagEntry describes how to bind a flag in a cobra command.
 type cobraFlagEntry struct {
-	FieldName    string
-	VarName      string
-	FlagName     string
-	GoType       string
-	CobraBindFn  string
-	Default      string
-	Summary      string
-	TypeName     string // non-empty when the struct field uses a generated type (needs cast)
-	IsVariadic   bool   // repeatable flag; with TypeName the field is a slice of that type
+	FieldName   string
+	VarName     string
+	FlagName    string
+	GoType      string
+	CobraBindFn string
+	Default     string
+	Summary     string
+	TypeName    string // non-empty when the struct field uses a generated type (needs cast)
+	IsVariadic  bool   // repeatable flag; with TypeName the field is a slice of that type
+	// ChoiceLits are the Go literals an integer, number or boolean flag must be one of; empty otherwise.
+	ChoiceLits   []string
 	Choices      []cliChoiceEntry
 	Shorthand    string   // first single-char alias, or empty string (pflag supports exactly one)
 	ExtraShorts  []string // additional single-char aliases; bound as hidden flags sharing the flag's value
@@ -196,6 +207,7 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 				Summary:      flag.Summary,
 				TypeName:     flagTypeName,
 				IsVariadic:   flag.Variadic,
+				ChoiceLits:   goFlagChoiceLits(flag),
 				Choices:      choices,
 				Shorthand:    shorthand,
 				ExtraShorts:  extraShorts,
@@ -234,9 +246,14 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		HasShortAliases:  hasExtraShorts(globalFlags),
 	}
 	allCmdsData.HasRequiredFlags = anyMustBeGiven(globalFlags)
+	allCmdsData.HasValueHelpers = anyChoiceLits(globalFlags, func(f cobraFlagEntry) []string { return f.ChoiceLits })
 	for i := range cmdFiles {
 		allCmdsData.HasRequiredFlags = allCmdsData.HasRequiredFlags || anyMustBeGiven(cmdFiles[i].CobraFlags)
 		allCmdsData.HasShortAliases = allCmdsData.HasShortAliases || hasExtraShorts(cmdFiles[i].CobraFlags)
+		for _, arg := range cmdFiles[i].CobraArgs {
+			allCmdsData.HasValueHelpers = allCmdsData.HasValueHelpers || arg.ParseFn != ""
+		}
+		allCmdsData.HasValueHelpers = allCmdsData.HasValueHelpers || anyChoiceLits(cmdFiles[i].CobraFlags, func(f cobraFlagEntry) []string { return f.ChoiceLits })
 	}
 
 	funcMap := cobraTemplateFuncMap()
@@ -252,6 +269,10 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 	}
 	if hasAltSources {
 		gencliFiles = append(gencliFiles, gencliFile{"gencli/config.gen.go", "templates/code/cobra/gencli/config.tmpl"})
+	}
+	// Only emitted when a positional argument is an integer, number or boolean, or such a flag has choices.
+	if allCmdsData.HasValueHelpers {
+		gencliFiles = append(gencliFiles, gencliFile{"gencli/values.gen.go", "templates/code/cobra/gencli/values.tmpl"})
 	}
 	gencliFiles = append(gencliFiles, []gencliFile{
 		{"gencli/errors.gen.go", "templates/code/cobra/gencli/errors.tmpl"},
@@ -342,9 +363,9 @@ func walkCmdTree(
 		for _, arg := range cmd.Args {
 			fe := cliFieldEntry{
 				FieldName: toPascalCase(arg.Name),
-				GoType:    goArgGoType(arg), // positional args arrive as strings from cobra
+				GoType:    goArgGoType(arg),
 			}
-			if len(arg.Choices) > 0 && !arg.Passthrough {
+			if goArgIsEnum(arg) {
 				fe.TypeName = methodName + toPascalCase(arg.Name)
 				fe.GoType = goArgFieldType(arg, fe.TypeName)
 				fe.Choices = goChoiceEntries(arg.Choices, fe.TypeName)
@@ -382,9 +403,10 @@ func walkCmdTree(
 	maxPositional, hasVariadicPositional := 0, false
 	for i, arg := range cmd.Args {
 		argTypeName := ""
-		if len(arg.Choices) > 0 && !arg.Passthrough {
+		if goArgIsEnum(arg) {
 			argTypeName = methodName + toPascalCase(arg.Name)
 		}
+		parseFn, parseExpected := goArgParse(arg)
 		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, Default: specArgDefault(arg)})
 		cobraArgs = append(cobraArgs, cobraArgEntry{
 			Name:          arg.Name,
@@ -395,6 +417,9 @@ func walkCmdTree(
 			IsVariadic:    arg.Variadic && !arg.Passthrough,
 			IsPassthrough: arg.Passthrough,
 			DefaultLit:    goArgDefaultLit(arg),
+			ParseFn:       parseFn,
+			Expected:      parseExpected,
+			ChoiceLits:    goArgChoiceLits(arg),
 		})
 		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
 		hasPositionalArg = hasPositionalArg || !arg.Passthrough
@@ -422,6 +447,7 @@ func walkCmdTree(
 			Summary:      flag.Summary,
 			TypeName:     flagTypeName,
 			IsVariadic:   flag.Variadic,
+			ChoiceLits:   goFlagChoiceLits(flag),
 			Shorthand:    shorthand,
 			ExtraShorts:  extraShorts,
 			ExtraAliases: extraAliases,

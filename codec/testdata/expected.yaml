@@ -182,8 +182,13 @@ commands:
       description: |
         Provide this flag multiple times to add multiple tags.
     kind: action
-  petstore pet find-by-status [flags]:
+  petstore pet find-by-status <arguments> [flags]:
     summary: Find pets by status
+    args:
+    - name: limit
+      type: integer
+      summary: The most pets to return
+      default: 10
     flags:
     - name: status
       type: string
@@ -203,6 +208,18 @@ commands:
       summary: The tags to filter pets by
       description: |
         Provide this flag multiple times to filter by multiple tags.
+    - name: page-size
+      type: integer
+      summary: The number of pets per page
+      description: |
+        Only the listed sizes are accepted. May also be set with the `PETSTORE_PAGE_SIZE`
+        environment variable.
+      choices:
+      - value: 10
+      - value: 25
+      - value: 50
+      alternativeSources:
+      - $PETSTORE_PAGE_SIZE
     kind: action
   petstore pet get [flags]:
     summary: Find pet by ID

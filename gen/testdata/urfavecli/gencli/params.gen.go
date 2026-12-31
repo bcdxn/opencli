@@ -185,7 +185,7 @@ type PetstoreStoreOrderGetFlags struct {
 
 // PetstoreStoreOrderDeleteArgs holds the positional arguments for the PetstoreStoreOrderDelete action.
 type PetstoreStoreOrderDeleteArgs struct {
-	Id string
+	Id int64
 }
 
 // PetstoreUserCreateArgs holds the positional arguments for the PetstoreUserCreate action.

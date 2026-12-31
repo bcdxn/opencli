@@ -40,6 +40,9 @@ type urfaveCliAllCommandsTmplData struct {
 	// HasPassthroughArgs is true if any command declares a passthrough argument. urfave/cli drops the
 	// `--` terminator from its arguments, so run.gen.go then records where it was.
 	HasPassthroughArgs bool
+	// HasValueHelpers is true if any positional argument is an integer, number or boolean, or such a
+	// flag has choices: the helpers in gencli/values.gen.go parse and check them.
+	HasValueHelpers bool
 }
 
 // hasCountFlag reports whether any of the flags is a count flag.
@@ -86,9 +89,15 @@ type urfaveCliArgEntry struct {
 	IsVariadic bool   // collects every remaining positional value
 	// IsPassthrough marks an argument collected from everything after the `--` terminator.
 	IsPassthrough bool
-	// DefaultLit is the Go string literal of the argument's default, used when it is not given on the
-	// command line; empty when there is none.
+	// DefaultLit is the Go literal of the argument's default, used when it is not given on the command
+	// line; empty when there is none. It has the argument's own type.
 	DefaultLit string
+	// ParseFn is the generated function that parses a typed (integer, number or boolean) argument from
+	// its text, and Expected the hint appended to the error for a bad value; both are empty for a
+	// string argument. ChoiceLits are the Go literals the parsed value must be one of (when it has choices).
+	ParseFn    string
+	Expected   string
+	ChoiceLits []string
 }
 
 // urfaveCliFlagEntry describes how to bind a flag in an urfave command.
@@ -102,6 +111,8 @@ type urfaveCliFlagEntry struct {
 	Summary    string
 	TypeName   string // non-empty when the struct field uses a generated type (needs cast)
 	IsVariadic bool   // repeatable flag; with TypeName the field is a slice of that type
+	// ChoiceLits are the Go literals an integer, number or boolean flag must be one of; empty otherwise.
+	ChoiceLits []string
 	Choices    []cliChoiceEntry
 	Aliases    []string // all aliases (urfave uses Aliases []string, not separate shorthand)
 	Accessor   string   // e.g. "String", "Int64", "Bool", "Float64", "StringSlice", etc.
@@ -176,6 +187,7 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 				Summary:     flag.Summary,
 				TypeName:    flagTypeName,
 				IsVariadic:  flag.Variadic,
+				ChoiceLits:  goFlagChoiceLits(flag),
 				Choices:     choices,
 				Aliases:     flag.Aliases,
 				Accessor:    urfaveCliAccessor(flag.Type, flag.Variadic),
@@ -192,13 +204,17 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 	// additionally requires the generated config code to import a JSONPath library.
 	hasAltSources, hasFileAltSource := scanUrfaveCliAltSources(globalFlags)
 	anyCountFlag := hasCountFlag(globalFlags)
-	anyPassthroughArg := false
+	anyPassthroughArg, anyTypedArg := false, anyChoiceLits(globalFlags, func(f urfaveCliFlagEntry) []string { return f.ChoiceLits })
 	for i := range cmdFiles {
 		cmdHasAlt, cmdHasFile := scanUrfaveCliAltSources(cmdFiles[i].UrfaveFlags)
 		hasAltSources = hasAltSources || cmdHasAlt
 		hasFileAltSource = hasFileAltSource || cmdHasFile
 		anyCountFlag = anyCountFlag || hasCountFlag(cmdFiles[i].UrfaveFlags)
 		anyPassthroughArg = anyPassthroughArg || cmdFiles[i].HasPassthroughArg
+		for _, arg := range cmdFiles[i].UrfaveArgs {
+			anyTypedArg = anyTypedArg || arg.ParseFn != ""
+		}
+		anyTypedArg = anyTypedArg || anyChoiceLits(cmdFiles[i].UrfaveFlags, func(f urfaveCliFlagEntry) []string { return f.ChoiceLits })
 	}
 	cmdFiles[0].UseShortOptionHandling = anyCountFlag
 	hasRequiredFlags := anyUrfaveMustBeGiven(globalFlags)
@@ -222,6 +238,7 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 		HasAltSources:      hasAltSources,
 		HasFileAltSource:   hasFileAltSource,
 		HasPassthroughArgs: anyPassthroughArg,
+		HasValueHelpers:    anyTypedArg,
 	}
 
 	funcMap := urfaveCliTemplateFuncMap()
@@ -237,6 +254,10 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 	}
 	if hasAltSources {
 		gencliFiles = append(gencliFiles, gencliFile{"gencli/config.gen.go", "templates/code/urfavecli/gencli/config.tmpl"})
+	}
+	// Only emitted when a positional argument is an integer, number or boolean, or such a flag has choices.
+	if allCmdsData.HasValueHelpers {
+		gencliFiles = append(gencliFiles, gencliFile{"gencli/values.gen.go", "templates/code/urfavecli/gencli/values.tmpl"})
 	}
 	gencliFiles = append(gencliFiles, []gencliFile{
 		{"gencli/errors.gen.go", "templates/code/urfavecli/gencli/errors.tmpl"},
@@ -335,9 +356,9 @@ func walkUrfaveCliCmdTree(
 		for _, arg := range cmd.Args {
 			fe := cliFieldEntry{
 				FieldName: toPascalCase(arg.Name),
-				GoType:    goArgGoType(arg), // positional args arrive as strings
+				GoType:    goArgGoType(arg),
 			}
-			if len(arg.Choices) > 0 && !arg.Passthrough {
+			if goArgIsEnum(arg) {
 				fe.TypeName = methodName + toPascalCase(arg.Name)
 				fe.GoType = goArgFieldType(arg, fe.TypeName)
 				fe.Choices = goChoiceEntries(arg.Choices, fe.TypeName)
@@ -375,9 +396,10 @@ func walkUrfaveCliCmdTree(
 	maxPositional, hasVariadicPositional := 0, false
 	for i, arg := range cmd.Args {
 		argTypeName := ""
-		if len(arg.Choices) > 0 && !arg.Passthrough {
+		if goArgIsEnum(arg) {
 			argTypeName = methodName + toPascalCase(arg.Name)
 		}
+		parseFn, parseExpected := goArgParse(arg)
 		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, Default: specArgDefault(arg)})
 		urfaveArgs = append(urfaveArgs, urfaveCliArgEntry{
 			Name:          arg.Name,
@@ -388,6 +410,9 @@ func walkUrfaveCliCmdTree(
 			IsVariadic:    arg.Variadic && !arg.Passthrough,
 			IsPassthrough: arg.Passthrough,
 			DefaultLit:    goArgDefaultLit(arg),
+			ParseFn:       parseFn,
+			Expected:      parseExpected,
+			ChoiceLits:    goArgChoiceLits(arg),
 		})
 		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
 		hasPositionalArg = hasPositionalArg || !arg.Passthrough
@@ -413,6 +438,7 @@ func walkUrfaveCliCmdTree(
 			Summary:     flag.Summary,
 			TypeName:    flagTypeName,
 			IsVariadic:  flag.Variadic,
+			ChoiceLits:  goFlagChoiceLits(flag),
 			Aliases:     flag.Aliases,
 			Accessor:    urfaveCliAccessor(flag.Type, flag.Variadic),
 			AltSources:  flag.AltSources,
@@ -501,7 +527,7 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 		// IsValid()).
 		"hoistGlobals": func(flags []urfaveCliFlagEntry) bool {
 			for _, f := range flags {
-				if f.TypeName != "" {
+				if f.TypeName != "" || len(f.ChoiceLits) > 0 {
 					return true
 				}
 			}

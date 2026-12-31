@@ -76,6 +76,7 @@ type yargsFieldEntry struct {
 type yargsChoiceEntry struct {
 	EnumKey string // e.g. AVAILABLE
 	Value   string // e.g. "available"
+	Literal string // the TypeScript literal of the choice: "available", 3, 0.5 or true
 }
 
 // yargsCommandFileTmplData is the template data for a single generated command module file.
@@ -192,9 +193,13 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 			// used for resolver lookup in resolveFlagValue, which keys on "string"/"number".
 			flagTypeName := ""
 			var choices []yargsChoiceEntry
-			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
-				flagTypeName = binaryPascal + toPascalCase(flag.Name)
-				choices = yargsChoiceEntries(flag.Choices)
+			if len(flag.Choices) > 0 {
+				// Every type's choices are registered with yargs and checked on alternative-source
+				// values; only a string flag also gets a generated enum.
+				choices = yargsChoiceEntries(flag.Choices, flag.Type)
+				if flag.Type == "string" || flag.Type == "" {
+					flagTypeName = binaryPascal + toPascalCase(flag.Name)
+				}
 			}
 
 			globalFlags = append(globalFlags, yargsFlagEntry{
@@ -313,7 +318,7 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 			}
 			// Choice-typed alt-source flags also need assertChoice to validate values
 			// resolved from $ENV/$FILE against the declared choices.
-			if f.TypeName != "" && !seen["assertChoice"] {
+			if len(f.Choices) > 0 && !seen["assertChoice"] {
 				seen["assertChoice"] = true
 				imports = append(imports, "assertChoice")
 			}
@@ -405,7 +410,7 @@ func walkYargsCmdTree(
 				if arg.Variadic {
 					fe.TSType += "[]"
 				}
-				fe.Choices = yargsChoiceEntries(arg.Choices)
+				fe.Choices = yargsChoiceEntries(arg.Choices, arg.Type)
 			}
 			entry.Args = append(entry.Args, fe)
 		}
@@ -424,7 +429,7 @@ func walkYargsCmdTree(
 				if flag.Variadic {
 					fe.TSType += "[]"
 				}
-				fe.Choices = yargsChoiceEntries(flag.Choices)
+				fe.Choices = yargsChoiceEntries(flag.Choices, flag.Type)
 			}
 			entry.Flags = append(entry.Flags, fe)
 		}
@@ -447,7 +452,7 @@ func walkYargsCmdTree(
 			if yargsArgIsEnum(arg) {
 				argTypeName = methodName + toPascalCase(arg.Name)
 			}
-			choices = yargsChoiceEntries(arg.Choices)
+			choices = yargsChoiceEntries(arg.Choices, arg.Type)
 		}
 		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, Default: specArgDefault(arg)})
 		scalarType := toTSType(arg.Type, false)
@@ -474,9 +479,11 @@ func walkYargsCmdTree(
 	for _, flag := range cmd.Flags {
 		flagTypeName := ""
 		var choices []yargsChoiceEntry
-		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
-			flagTypeName = methodName + toPascalCase(flag.Name)
-			choices = yargsChoiceEntries(flag.Choices)
+		if len(flag.Choices) > 0 {
+			choices = yargsChoiceEntries(flag.Choices, flag.Type)
+			if flag.Type == "string" || flag.Type == "" {
+				flagTypeName = methodName + toPascalCase(flag.Name)
+			}
 		}
 		shorthand := ""
 		extraAliases := []string{}
@@ -692,7 +699,7 @@ func yargsTemplateFuncMap() template.FuncMap {
 			}
 			names := formatTSAltNames(yargsAltSourceNames(f))
 			expr := fmt.Sprintf("%s(argv, %s, %s)", resolver, names, formatTSAltSources(f.AltSources))
-			if f.TypeName != "" {
+			if len(f.Choices) > 0 {
 				expr = fmt.Sprintf("assertChoice(%q, (%s) as %s | undefined, [%s])", f.RawName, expr, yargsFlagEnumType(f), yargsChoicesLiteral(f.Choices))
 			}
 			return expr
@@ -712,8 +719,11 @@ func plainYargsFlagExpr(f yargsFlagEntry) string {
 }
 
 // yargsFlagEnumType is the TypeScript type of a choice-constrained flag's value: its generated enum, or
-// an array of it for a variadic flag.
+// an array of it for a variadic flag. A flag without an enum (a number or boolean one) keeps its type.
 func yargsFlagEnumType(f yargsFlagEntry) string {
+	if f.TypeName == "" {
+		return f.TSType
+	}
 	if f.IsVariadic {
 		return f.TypeName + "[]"
 	}
@@ -1003,15 +1013,21 @@ func yargsDefaultVal(val any) string {
 	}
 }
 
-// yargsChoiceEntries returns the TypeScript enum members of a choice list: one per choice, keyed by
-// its canonical text in SCREAMING_SNAKE_CASE.
-func yargsChoiceEntries(choices []spec.Choice) []yargsChoiceEntry {
+// yargsChoiceEntries returns the members of a choice list: one per choice, keyed by its canonical
+// text in SCREAMING_SNAKE_CASE (used when the choices become an enum) and with its TypeScript literal,
+// a quoted string for a string choice and a plain number or boolean otherwise.
+func yargsChoiceEntries(choices []spec.Choice, typ string) []yargsChoiceEntry {
 	var entries []yargsChoiceEntry
 	for _, c := range choices {
 		valStr := spec.ScalarString(c.Value)
+		lit := strconv.Quote(valStr)
+		if typ == "integer" || typ == "number" || typ == "boolean" {
+			lit = valStr
+		}
 		entries = append(entries, yargsChoiceEntry{
 			EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
 			Value:   valStr,
+			Literal: lit,
 		})
 	}
 	return entries

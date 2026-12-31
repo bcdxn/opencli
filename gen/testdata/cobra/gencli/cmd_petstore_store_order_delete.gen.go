@@ -25,7 +25,13 @@ func NewCmdPetstoreStoreOrderDelete(a ActionsInterface) *cobra.Command {
 			}
 			cmdArgs := PetstoreStoreOrderDeleteArgs{}
 			if len(positional) > 0 {
-				cmdArgs.Id = positional[0]
+				v, ok := parseIntegerArg(positional[0])
+				if !ok {
+					return BadUserInput("invalid value for Id argument: "+positional[0]+" (expected an integer)", func() error {
+						return a.UsageFunc(getSpecPetstoreStoreOrderDeleteCmd())
+					})
+				}
+				cmdArgs.Id = v
 			}
 			// Values beyond the declared positional arguments are not understood by the command.
 			if len(positional) > 1 {

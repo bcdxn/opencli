@@ -96,18 +96,32 @@ func toGoType(t string, variadic bool) string {
 	return base
 }
 
-// goArgGoType is the Go type of a positional argument as the action receives it. Positional values
-// arrive from the framework as strings. A variadic argument collects every remaining positional value
-// and a passthrough argument collects everything after the `--` terminator, so both are string slices.
+// goArgIsTyped reports whether a positional argument is delivered as a typed value (int64, float64
+// or bool) that generated code parses from the command line. String arguments and passthrough
+// arguments (which are always strings) are not.
+func goArgIsTyped(arg spec.ArgumentItem) bool {
+	return !arg.Passthrough && (arg.Type == "integer" || arg.Type == "number" || arg.Type == "boolean")
+}
+
+// goArgIsEnum reports whether a positional argument is typed as a generated enum: it has choices and
+// is a string, like a flag with choices. The values of an integer, number or boolean argument stay
+// typed values, checked against their choices when parsed.
+func goArgIsEnum(arg spec.ArgumentItem) bool {
+	return len(arg.Choices) > 0 && !arg.Passthrough && (arg.Type == "string" || arg.Type == "")
+}
+
+// goArgGoType is the Go type of a positional argument as the action receives it: its declared type
+// (string, int64, float64 or bool), or a slice of it for a variadic argument. A passthrough argument
+// collects everything after the `--` terminator, so it is always a string slice.
 func goArgGoType(arg spec.ArgumentItem) string {
-	if arg.Variadic || arg.Passthrough {
+	if arg.Passthrough {
 		return "[]string"
 	}
-	return "string"
+	return toGoType(arg.Type, arg.Variadic)
 }
 
 // goArgFieldType is goArgGoType, but using the generated enum type (and a slice of it for variadic
-// arguments) when the argument declares choices. Passthrough values are never constrained by choices.
+// arguments) when the argument is an enum.
 func goArgFieldType(arg spec.ArgumentItem, typeName string) string {
 	if typeName == "" || arg.Passthrough {
 		return goArgGoType(arg)
@@ -118,18 +132,76 @@ func goArgFieldType(arg spec.ArgumentItem, typeName string) string {
 	return typeName
 }
 
+// goArgParse describes how generated code reads a typed positional argument from its text: the
+// generated parse function (see args.tmpl), and the hint appended to the error for a bad value. Both
+// are empty for an argument that is not typed.
+func goArgParse(arg spec.ArgumentItem) (fn, expected string) {
+	if !goArgIsTyped(arg) {
+		return "", ""
+	}
+	switch arg.Type {
+	case "integer":
+		return "parseIntegerArg", " (expected an integer)"
+	case "number":
+		return "parseNumberArg", " (expected a number)"
+	default:
+		return "parseBooleanArg", " (expected true or false)"
+	}
+}
+
+// goArgChoiceLits returns the Go literals of the choices of a typed (integer, number or boolean)
+// argument, which generated code checks the parsed value against. It is nil for any other argument.
+func goArgChoiceLits(arg spec.ArgumentItem) []string {
+	if !goArgIsTyped(arg) {
+		return nil
+	}
+	var lits []string
+	for _, c := range arg.Choices {
+		lits = append(lits, spec.ScalarString(c.Value))
+	}
+	return lits
+}
+
+// goFlagChoiceLits returns the Go literals of the choices of an integer, number or boolean flag,
+// which generated code checks the resolved value against. It is nil for a flag without choices and for
+// a string flag, whose choices become a generated enum.
+func goFlagChoiceLits(flag spec.FlagItem) []string {
+	if flag.Type == "string" || flag.Type == "" || flag.IsCount() {
+		return nil
+	}
+	var lits []string
+	for _, c := range flag.Choices {
+		lits = append(lits, spec.ScalarString(c.Value))
+	}
+	return lits
+}
+
+// anyChoiceLits reports whether any of the flag entries has choices that generated code checks as
+// numbers or booleans. The lits function returns an entry's literals.
+func anyChoiceLits[E any](entries []E, lits func(E) []string) bool {
+	for _, e := range entries {
+		if len(lits(e)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // argDefaultApplies reports whether generated code applies the argument's default: only an optional,
 // non-variadic, non-passthrough positional argument can have one (the validator rejects the rest).
 func argDefaultApplies(arg spec.ArgumentItem) bool {
 	return arg.Default != nil && !arg.Required && !arg.Variadic && !arg.Passthrough
 }
 
-// goArgDefaultLit returns the Go string literal for an argument's default, or "" if it has none.
-// Positional arguments arrive as strings in the Go CLIs whatever their declared type, so the default
-// is handed to the action as its string form too.
+// goArgDefaultLit returns the Go literal for an argument's default, or "" if it has none. It has the
+// argument's own type: a quoted string, or a plain decimal number or boolean (see spec.ScalarString)
+// that Go assigns to an int64, float64 or bool field. A generated enum wraps it in its own type.
 func goArgDefaultLit(arg spec.ArgumentItem) string {
 	if !argDefaultApplies(arg) {
 		return ""
+	}
+	if goArgIsTyped(arg) {
+		return spec.ScalarString(arg.Default)
 	}
 	return strconv.Quote(spec.ScalarString(arg.Default))
 }

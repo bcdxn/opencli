@@ -20,6 +20,12 @@ func TestGoArgTypes(t *testing.T) {
 		{"choices", spec.ArgumentItem{}, "Color", "Color"},
 		{"variadic choices", spec.ArgumentItem{Variadic: true}, "Color", "[]Color"},
 		{"passthrough ignores choices", spec.ArgumentItem{Passthrough: true}, "Color", "[]string"},
+		{"integer", spec.ArgumentItem{Type: "integer"}, "", "int64"},
+		{"number", spec.ArgumentItem{Type: "number"}, "", "float64"},
+		{"boolean", spec.ArgumentItem{Type: "boolean"}, "", "bool"},
+		{"variadic integer", spec.ArgumentItem{Type: "integer", Variadic: true}, "", "[]int64"},
+		{"variadic boolean", spec.ArgumentItem{Type: "boolean", Variadic: true}, "", "[]bool"},
+		{"passthrough is always strings", spec.ArgumentItem{Type: "integer", Passthrough: true}, "", "[]string"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

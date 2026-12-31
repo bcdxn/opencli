@@ -120,3 +120,45 @@ func TestDefaultMatchesChoices_NumbersAcrossDecoderTypes(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateChoiceTypes(t *testing.T) {
+	str := []spec.Choice{{Value: "a"}}
+	tests := []struct {
+		name    string
+		typ     string
+		choices []spec.Choice
+		wantErr string
+	}{
+		{"strings for a string", "string", str, ""},
+		{"strings for an untyped one", "", str, ""},
+		{"a number for a string", "string", []spec.Choice{{Value: 1}}, "is not a string"},
+		{"a bool for an untyped one", "", []spec.Choice{{Value: true}}, "is not a string"},
+		{"whole numbers for an integer", "integer", []spec.Choice{{Value: 1}, {Value: int64(2)}, {Value: uint64(3)}, {Value: float64(4)}}, ""},
+		{"a fraction for an integer", "integer", []spec.Choice{{Value: 1.5}}, "is not a whole number"},
+		{"a string for an integer", "integer", str, "is not a whole number"},
+		{"a bool for an integer", "integer", []spec.Choice{{Value: true}}, "is not a whole number"},
+		{"numbers for a number", "number", []spec.Choice{{Value: 1}, {Value: 1.5}, {Value: uint8(2)}}, ""},
+		{"a string for a number", "number", str, "is not a number"},
+		{"booleans for a boolean", "boolean", []spec.Choice{{Value: true}, {Value: false}}, ""},
+		{"a number for a boolean", "boolean", []spec.Choice{{Value: 1}}, "is not true or false"},
+		{"no choices", "integer", nil, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for name, err := range map[string]error{
+				"flag":     ValidateFlag(spec.FlagItem{Name: "x", Type: tt.typ, Choices: tt.choices}),
+				"argument": validateArgumentRules(spec.ArgumentItem{Name: "x", Type: tt.typ, Choices: tt.choices}),
+			} {
+				if tt.wantErr == "" {
+					if err != nil {
+						t.Fatalf("%s: unexpected error: %v", name, err)
+					}
+					continue
+				}
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) || !strings.Contains(err.Error(), name) {
+					t.Fatalf("%s: got %v, want an error containing %q", name, err, tt.wantErr)
+				}
+			}
+		})
+	}
+}

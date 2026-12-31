@@ -77,7 +77,24 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 			cmdArgs.{{.FieldName}} = passthrough
 {{- else if .IsVariadic}}
 			if len(positional) > {{.Position}} {
-{{- if .TypeName}}
+{{- if .ParseFn}}
+				for _, text := range positional[{{.Position}}:] {
+					v, ok := {{.ParseFn}}(text)
+					if !ok {
+						return BadUserInput("invalid value for {{.FieldName}} argument: "+text+{{printf "%q" .Expected}}, func() error {
+							return a.UsageFunc({{$.SpecFuncName}}())
+						})
+					}
+{{- if .ChoiceLits}}
+					if !argIn(v, {{range $i, $c := .ChoiceLits}}{{if $i}}, {{end}}{{$c}}{{end}}) {
+						return BadUserInput("invalid value for {{.FieldName}} argument: "+text, func() error {
+							return a.UsageFunc({{$.SpecFuncName}}())
+						})
+					}
+{{- end}}
+					cmdArgs.{{.FieldName}} = append(cmdArgs.{{.FieldName}}, v)
+				}
+{{- else if .TypeName}}
 				for _, v := range positional[{{.Position}}:] {
 					item := {{.TypeName}}(v)
 					if !item.IsValid() {
@@ -93,7 +110,24 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 			}
 {{- else}}
 			if len(positional) > {{.Position}} {
+{{- if .ParseFn}}
+				v, ok := {{.ParseFn}}(positional[{{.Position}}])
+				if !ok {
+					return BadUserInput("invalid value for {{.FieldName}} argument: "+positional[{{.Position}}]+{{printf "%q" .Expected}}, func() error {
+						return a.UsageFunc({{$.SpecFuncName}}())
+					})
+				}
+{{- if .ChoiceLits}}
+				if !argIn(v, {{range $i, $c := .ChoiceLits}}{{if $i}}, {{end}}{{$c}}{{end}}) {
+					return BadUserInput("invalid value for {{.FieldName}} argument: "+positional[{{.Position}}], func() error {
+						return a.UsageFunc({{$.SpecFuncName}}())
+					})
+				}
+{{- end}}
+				cmdArgs.{{.FieldName}} = v
+{{- else}}
 				cmdArgs.{{.FieldName}} = {{if .TypeName}}{{.TypeName}}(positional[{{.Position}}]){{else}}positional[{{.Position}}]{{end}}
+{{- end}}
 {{- if .TypeName}}
 				if !cmdArgs.{{.FieldName}}.IsValid() {
 					return BadUserInput("invalid value for {{.FieldName}} argument: "+string(cmdArgs.{{.FieldName}}), func() error {
@@ -173,6 +207,27 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 			}
 {{- end}}
 {{- end}}
+{{- range .UrfaveFlags}}
+{{- if .ChoiceLits}}
+			if c.IsSet({{printf "%q" .FlagName}}){{if .AltSources}} || altSourceGiven({{altSources .AltSources}}){{end}} {
+{{- if .IsVariadic}}
+				for _, v := range cmdFlags.{{.FieldName}} {
+					if !argIn(v, {{range $i, $c := .ChoiceLits}}{{if $i}}, {{end}}{{$c}}{{end}}) {
+						return BadUserInput("invalid value for --{{.FlagName}} flag: "+valueText(v), func() error {
+							return a.UsageFunc({{$.SpecFuncName}}())
+						})
+					}
+				}
+{{- else}}
+				if !argIn(cmdFlags.{{.FieldName}}, {{range $i, $c := .ChoiceLits}}{{if $i}}, {{end}}{{$c}}{{end}}) {
+					return BadUserInput("invalid value for --{{.FlagName}} flag: "+valueText(cmdFlags.{{.FieldName}}), func() error {
+						return a.UsageFunc({{$.SpecFuncName}}())
+					})
+				}
+{{- end}}
+			}
+{{- end}}
+{{- end}}
 {{- end}}
 {{- range .GlobalFlags}}
 {{- if and .AltSources (not .IsCount)}}
@@ -203,6 +258,27 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 				return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(globalFlags.{{.FieldName}}), func() error {
 					return a.UsageFunc({{$.SpecFuncName}}())
 				})
+			}
+{{- end}}
+{{- end}}
+{{- range .GlobalFlags}}
+{{- if .ChoiceLits}}
+			if c.IsSet({{printf "%q" .FlagName}}){{if .AltSources}} || altSourceGiven({{altSources .AltSources}}){{end}} {
+{{- if .IsVariadic}}
+				for _, v := range globalFlags.{{.FieldName}} {
+					if !argIn(v, {{range $i, $c := .ChoiceLits}}{{if $i}}, {{end}}{{$c}}{{end}}) {
+						return BadUserInput("invalid value for --{{.FlagName}} flag: "+valueText(v), func() error {
+							return a.UsageFunc({{$.SpecFuncName}}())
+						})
+					}
+				}
+{{- else}}
+				if !argIn(globalFlags.{{.FieldName}}, {{range $i, $c := .ChoiceLits}}{{if $i}}, {{end}}{{$c}}{{end}}) {
+					return BadUserInput("invalid value for --{{.FlagName}} flag: "+valueText(globalFlags.{{.FieldName}}), func() error {
+						return a.UsageFunc({{$.SpecFuncName}}())
+					})
+				}
+{{- end}}
 			}
 {{- end}}
 {{- end}}

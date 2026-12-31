@@ -55,7 +55,7 @@ export async function run(
 {{- end}}
 {{- end}}
 {{- if .Choices}}
-      choices: [{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{tsString $c.Value}}{{end}}],
+      choices: [{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{$c.Literal}}{{end}}],
 {{- end}}
 {{- if and .IsRequired (not .AltSources)}}
       demandOption: true,

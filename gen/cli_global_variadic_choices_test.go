@@ -9,7 +9,8 @@ import (
 
 // globalVariadicChoicesDoc declares repeatable global flags: `include` (string, choices, with an
 // alternative source), `topic` (string, choices, no alternative source) and `level` (integer,
-// choices, which stay untyped because only string choices generate an enum).
+// choices, which stay a plain []int64 because only string choices generate an enum; each value is
+// still checked against the choices).
 func globalVariadicChoicesDoc() *spec.Document {
 	return &spec.Document{
 		OpenCLIVersion: spec.SchemaVersion,
@@ -105,9 +106,21 @@ func TestCLI_GoGlobalVariadicChoices(t *testing.T) {
 					t.Errorf("cmd_ping.gen.go missing %q\n%s", want, ping)
 				}
 			}
-			// Only the typed flags are validated, and never with the scalar "!= empty" check.
-			if strings.Contains(ping, "globalFlags.Level") || strings.Contains(ping, `globalFlags.Include != ""`) {
+			// An integer flag's values are checked as numbers; no flag uses the scalar "!= empty" check.
+			for _, want := range []string{
+				"for _, v := range globalFlags.Level {",
+				"!argIn(v, 1, 2)",
+				`"invalid value for --level flag: "+valueText(v)`,
+			} {
+				if !containsNormalized(ping, want) {
+					t.Errorf("cmd_ping.gen.go missing %q\n%s", want, ping)
+				}
+			}
+			if strings.Contains(ping, `globalFlags.Include != ""`) || strings.Contains(ping, `globalFlags.Level != ""`) {
 				t.Errorf("unexpected validation in cmd_ping.gen.go\n%s", ping)
+			}
+			if !strings.Contains(string(files["gencli/values.gen.go"]), "func argIn[T comparable](") {
+				t.Errorf("the value helpers must be generated when a flag has numeric choices: %v", fileNames(files))
 			}
 		})
 	}
@@ -122,7 +135,7 @@ func containsNormalized(s, want string) bool {
 // yargs gives a repeatable global flag with string choices the same checks as the Go frameworks: the
 // option registers its choices (yargs validates every command-line element), a generated enum exists,
 // and a value resolved from an alternative source is checked per element with assertChoice before the
-// action runs. An integer flag with choices stays untyped.
+// action runs. An integer flag with choices gets no enum but its values are checked as numbers.
 func TestCLI_YargsGlobalVariadicChoices(t *testing.T) {
 	files, err := CLI(globalVariadicChoicesDoc(), GenCLIWithFramework(YargsFramework))
 	if err != nil {
@@ -149,11 +162,12 @@ func TestCLI_YargsGlobalVariadicChoices(t *testing.T) {
 	)
 	requireNotContains(t, "cmd-ping.ts", ping, "GvchoiceLevel")
 
-	// Both choice-constrained options register their choices with yargs, so command-line values are
-	// validated; the integer one does not.
-	if got := strings.Count(run, "choices: ["); got != 2 {
-		t.Errorf("expected 2 global options with choices in run.ts, got %d\n%s", got, run)
+	// Every choice-constrained option registers its choices with yargs, so command-line values are
+	// validated; the integer one's are numbers, not strings.
+	if got := strings.Count(run, "choices: ["); got != 3 {
+		t.Errorf("expected 3 global options with choices in run.ts, got %d\n%s", got, run)
 	}
+	requireContains(t, "run.ts", run, "choices: [1, 2]")
 
 	// assertChoice checks every element of a list value.
 	requireContains(t, "config.ts", config, "Array.isArray(value)")

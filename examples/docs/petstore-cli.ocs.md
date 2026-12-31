@@ -276,9 +276,16 @@ $ petstore pet update --status sold --tags adopted
 
 ---
 
-### `$ petstore pet find-by-status [flags]`
+### `$ petstore pet find-by-status <arguments> [flags]`
 
 Find pets by status
+#### Arguments
+
+##### `<limit>`
+
+The most pets to return
+
+`integer` `default:10`
 
 #### Flags
 
@@ -304,6 +311,15 @@ $ petstore pet find-by-status --status available
 #   { "id": 101, "name": "Rex", "status": "available" },
 #   { "id": 102, "name": "Whiskers", "status": "available" }
 # ]
+
+```
+```sh
+# Find at most one available pet
+
+$ petstore pet find-by-status 1 --status available
+# [
+#   { "id": 101, "name": "Rex", "status": "available" }
+# ]
 ```
 
 ---
@@ -321,6 +337,25 @@ The tags to filter pets by
 Provide this flag multiple times to filter by multiple tags.
 
 `string` `variadic`
+
+##### `--page-size`
+
+The number of pets per page
+
+Only the listed sizes are accepted. May also be set with the `PETSTORE_PAGE_SIZE`
+environment variable.
+
+`integer` `enum`
+
+###### Supported Values of `--page-size`
+
+- `10`
+- `25`
+- `50`
+
+###### Alternative Sources
+
+- `env:$PETSTORE_PAGE_SIZE`
 
 ---
 

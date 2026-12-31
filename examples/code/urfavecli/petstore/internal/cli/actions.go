@@ -91,13 +91,19 @@ func (a Actions) PetstorePetUpdate(ctx context.Context, args gencli.PetstorePetU
 	return nil
 }
 
-func (a Actions) PetstorePetFindByStatus(ctx context.Context, flags gencli.PetstorePetFindByStatusFlags) error {
+// The `limit` argument is an integer, so it arrives as an int64 (10 when it is left out).
+func (a Actions) PetstorePetFindByStatus(ctx context.Context, args gencli.PetstorePetFindByStatusArgs, flags gencli.PetstorePetFindByStatusFlags) error {
 	a.invoked(ctx, "petstore pet find-by-status")
+	fmt.Fprintf(a.IOS.Out(), "limit: %d\n", args.Limit)
 	return nil
 }
 
 func (a Actions) PetstorePetFindByTags(ctx context.Context, flags gencli.PetstorePetFindByTagsFlags) error {
 	a.invoked(ctx, "petstore pet find-by-tags")
+	// --page-size only accepts the integer choices 10, 25 and 50, so it is an int64 (0 when not given).
+	if flags.PageSize != 0 {
+		fmt.Fprintf(a.IOS.Out(), "page-size: %d\n", flags.PageSize)
+	}
 	return nil
 }
 
@@ -150,8 +156,10 @@ func (a Actions) PetstoreStoreOrderGet(ctx context.Context, flags gencli.Petstor
 	return nil
 }
 
+// The `id` argument is an integer, so it arrives as an int64 and is printed as a number.
 func (a Actions) PetstoreStoreOrderDelete(ctx context.Context, args gencli.PetstoreStoreOrderDeleteArgs) error {
 	a.invoked(ctx, "petstore store order delete")
+	fmt.Fprintf(a.IOS.Out(), "id: %d\n", args.Id)
 	return nil
 }
 

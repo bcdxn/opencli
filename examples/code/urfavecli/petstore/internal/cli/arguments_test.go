@@ -208,8 +208,8 @@ func TestPassthroughBoundaryIsPerInvocation(t *testing.T) {
 		if _, err := direct("store", "order", "delete", "-1", "--"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		// ...but a `--` given as data is
-		if out, err := direct("store", "order", "delete", "--", "--"); err != nil || !strings.Contains(out, "invoked") {
+		// ...but a `--` given as data is (to a string argument: an integer one would reject it)
+		if out, err := direct("user", "create-with-list", "--", "--"); err != nil || !strings.Contains(out, "invoked") {
 			t.Fatalf("a literal -- value must bind, got %q (err %v)", out, err)
 		}
 	})

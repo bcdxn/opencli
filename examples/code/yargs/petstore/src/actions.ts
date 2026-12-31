@@ -8,6 +8,7 @@ import {
   PetstorePetTagArgs,
   PetstorePetUpdateArgs,
   PetstorePetUpdateFlags,
+  PetstorePetFindByStatusArgs,
   PetstorePetFindByStatusFlags,
   PetstorePetFindByTagsFlags,
   PetstorePetGetFlags,
@@ -82,16 +83,21 @@ export class Actions implements ActionsInterface {
     this.invoked("petstore pet update");
   }
 
+  // The `limit` argument is an integer, so it arrives as a number (10 when it is left out).
   async PetstorePetFindByStatus(
+    args: PetstorePetFindByStatusArgs,
     flags: PetstorePetFindByStatusFlags,
   ): Promise<void> {
     this.invoked("petstore pet find-by-status");
+    console.log(`limit: ${args.limit}`);
   }
 
   async PetstorePetFindByTags(
     flags: PetstorePetFindByTagsFlags,
   ): Promise<void> {
     this.invoked("petstore pet find-by-tags");
+    // --page-size only accepts the integer choices 10, 25 and 50, so it is a number.
+    if (flags.pageSize !== undefined) console.log(`page-size: ${flags.pageSize}`);
   }
 
   async PetstorePetGet(flags: PetstorePetGetFlags): Promise<void> {
@@ -151,6 +157,7 @@ export class Actions implements ActionsInterface {
     args: PetstoreStoreOrderDeleteArgs,
   ): Promise<void> {
     this.invoked("petstore store order delete");
+    console.log(`id: ${args.id}`);
   }
 
   async PetstoreUserCreate(

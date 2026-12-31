@@ -214,8 +214,13 @@ commands:
         $ petstore pet update --status sold --tags adopted
         # ✓ Pet updated successfully
 
-  petstore pet find-by-status [flags]:
+  petstore pet find-by-status [limit] [flags]:
     summary: Find pets by status
+    args:
+    - name: limit
+      type: integer
+      summary: The most pets to return
+      default: 10
     flags:
     - name: status
       type: string
@@ -233,6 +238,12 @@ commands:
         #   { "id": 101, "name": "Rex", "status": "available" },
         #   { "id": 102, "name": "Whiskers", "status": "available" }
         # ]
+    - title: Find at most one available pet
+      content: |
+        $ petstore pet find-by-status 1 --status available
+        # [
+        #   { "id": 101, "name": "Rex", "status": "available" }
+        # ]
 
   petstore pet find-by-tags [flags]:
     summary: Find pets by tags
@@ -243,6 +254,18 @@ commands:
       description: |
         Provide this flag multiple times to filter by multiple tags.
       variadic: true
+    - name: page-size
+      type: integer
+      summary: The number of pets per page
+      description: |
+        Only the listed sizes are accepted. May also be set with the `PETSTORE_PAGE_SIZE`
+        environment variable.
+      choices:
+      - value: 10
+      - value: 25
+      - value: 50
+      alternativeSources:
+      - "$PETSTORE_PAGE_SIZE"
 
   petstore pet get [flags]:
     summary: Find pet by ID

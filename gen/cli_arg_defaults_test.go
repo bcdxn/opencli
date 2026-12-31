@@ -27,15 +27,15 @@ commands:
         variadic: true
 `
 
-// An omitted optional argument takes its default in every framework: the Go CLIs hand it over as a
-// string (like every positional argument), a choice-typed one through its enum type, and the yargs CLI
-// as a value of the argument's own type. Arguments without a default, and variadic ones, are untouched.
+// An omitted optional argument takes its default in every framework, as a value of the argument's own
+// type (an int64 in Go and a number in yargs for an integer argument) or, for a string argument with
+// choices, through its enum type. Arguments without a default, and variadic ones, are untouched.
 func TestCLI_ArgumentDefaults(t *testing.T) {
 	doc := cobraAliasesDoc(t, argDefaultsSpec)
 
 	goWants := []string{
 		`cmdArgs.Path = "./x.json"`,
-		`cmdArgs.Count = "5"`,
+		`cmdArgs.Count = 5`,
 		`cmdArgs.Mode = TestRunMode("fast")`,
 	}
 	cobra := generateCobra(t, doc)
@@ -154,9 +154,10 @@ func TestCLI_ChoicesAndDefaultsOfLargeNumbersAreCanonical(t *testing.T) {
 		t.Fatalf("unmarshal failed: %v", err)
 	}
 	cobra := generateCobra(t, doc)
-	requireContains(t, "cobra command", cobra["gencli/cmd_test_run.gen.go"], `cmdArgs.Limit = TestRunLimit("1000000")`)
-	requireContains(t, "cobra params", cobra["gencli/params.gen.go"], `= "1000000"`, `= "2000000"`)
-	requireNotContains(t, "cobra params", cobra["gencli/params.gen.go"], "e+06")
+	// An integer argument is an int64 whose choices are checked as numbers, in plain decimal notation.
+	requireContains(t, "cobra command", cobra["gencli/cmd_test_run.gen.go"], `cmdArgs.Limit = 1000000`, `argIn(v, 1000000, 2000000)`)
+	requireNotContains(t, "cobra command", cobra["gencli/cmd_test_run.gen.go"], "e+06")
+	requireNotContains(t, "cobra params", cobra["gencli/params.gen.go"], "TestRunLimit", "e+06")
 
 	yargs, err := CLI(doc, GenCLIWithFramework(YargsFramework))
 	if err != nil {
