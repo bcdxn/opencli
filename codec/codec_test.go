@@ -450,3 +450,91 @@ commands:
 		}
 	}
 }
+
+// A default that cannot be represented as the declared type is a decode error that names the flag.
+func TestUnmarshalYAML_InvalidFlagDefaults(t *testing.T) {
+	for name, tt := range map[string]struct{ flag, wantErr string }{
+		"string list element":  {"type: string\n        variadic: true\n        default: [a, {b: c}]", "non-string element"},
+		"string scalar":        {"type: string\n        default: {b: c}", "non-string default"},
+		"integer list element": {"type: integer\n        variadic: true\n        default: [1, x]", "non-integer element"},
+		"integer scalar":       {"type: integer\n        default: x", "invalid integer default"},
+		"number list element":  {"type: number\n        variadic: true\n        default: [1.5, x]", "non-numeric element"},
+		"number scalar":        {"type: number\n        default: x", "invalid number default"},
+		"boolean list element": {"type: boolean\n        variadic: true\n        default: [true, x]", "non-boolean element"},
+		"boolean scalar":       {"type: boolean\n        default: x", "invalid boolean default"},
+	} {
+		_, err := codec.UnmarshalYAML([]byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: T
+  version: 1.0.0
+  binary: t
+commands:
+  t run [flags]:
+    flags:
+      - name: level
+        ` + tt.flag + `
+`))
+		if err == nil || !strings.Contains(err.Error(), tt.wantErr) || !strings.Contains(err.Error(), `flag "level"`) {
+			t.Errorf("%s: expected an error mentioning flag \"level\" and %q, got: %v", name, tt.wantErr, err)
+		}
+	}
+}
+
+// Default coercion accepts the lists and scalars decoders produce for every type.
+func TestUnmarshalYAML_FlagDefaultLists(t *testing.T) {
+	doc, err := codec.UnmarshalYAML([]byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: T
+  version: 1.0.0
+  binary: t
+commands:
+  t run [flags]:
+    flags:
+      - {name: names, type: string, variadic: true, default: [a, b]}
+      - {name: ids, type: integer, variadic: true, default: [1, 2]}
+      - {name: ratios, type: number, variadic: true, default: [1.5, 2]}
+      - {name: switches, type: boolean, variadic: true, default: [true, false]}
+`))
+	if err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	var run *spec.CommandItem
+	for _, c := range doc.Commands.Commands {
+		if c.Segment == "run" {
+			run = c
+		}
+	}
+	want := []any{[]string{"a", "b"}, []int64{1, 2}, []float64{1.5, 2}, []bool{true, false}}
+	for i, w := range want {
+		if !reflect.DeepEqual(run.Flags[i].Default, w) {
+			t.Errorf("flag %q default = %#v, want %#v", run.Flags[i].Name, run.Flags[i].Default, w)
+		}
+	}
+}
+
+// Hidden arguments do not make a command's arguments visible; the passthrough is tracked separately.
+func TestUnmarshalYAML_HiddenArgumentsAreNotVisible(t *testing.T) {
+	doc, err := codec.UnmarshalYAML([]byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: T
+  version: 1.0.0
+  binary: t
+commands:
+  t run:
+    args:
+      - name: secret
+        hidden: true
+`))
+	if err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	var run *spec.CommandItem
+	for _, c := range doc.Commands.Commands {
+		if c.Segment == "run" {
+			run = c
+		}
+	}
+	if run.VisibleArgs || run.VisiblePassthroughArgs || len(run.ArgsModifiers) != 0 {
+		t.Errorf("a hidden argument must not be visible: %+v", run)
+	}
+}

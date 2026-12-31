@@ -1,6 +1,10 @@
 package gen
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/bcdxn/opencli/spec"
+)
 
 const argDefaultsSpec = `
 commands:
@@ -69,4 +73,28 @@ func TestCLI_ArgumentDefaultsInHelp(t *testing.T) {
 	}
 	requireContains(t, "yargs command", string(yargs["gencli/cmd-test-run.ts"]),
 		`defaultText: "(default \"./x.json\")"`, `defaultText: "(default 5)"`)
+}
+
+// The yargs generator renders an argument's default as a TypeScript literal of the argument's type,
+// and nothing for a default that does not apply (or a type the codec does not produce).
+func TestYargsArgDefaultLit(t *testing.T) {
+	for name, tt := range map[string]struct {
+		arg  spec.ArgumentItem
+		want string
+	}{
+		"string":                 {spec.ArgumentItem{Default: `say "hi"`}, `"say \"hi\""`},
+		"integer":                {spec.ArgumentItem{Default: int64(5)}, "5"},
+		"number":                 {spec.ArgumentItem{Default: 1.5}, "1.5"},
+		"whole number":           {spec.ArgumentItem{Default: float64(2)}, "2"},
+		"boolean":                {spec.ArgumentItem{Default: true}, "true"},
+		"no default":             {spec.ArgumentItem{}, ""},
+		"required ignores it":    {spec.ArgumentItem{Required: true, Default: "x"}, ""},
+		"variadic ignores it":    {spec.ArgumentItem{Variadic: true, Default: "x"}, ""},
+		"passthrough ignores it": {spec.ArgumentItem{Passthrough: true, Default: "x"}, ""},
+		"an unexpected Go type":  {spec.ArgumentItem{Default: []string{"a"}}, ""},
+	} {
+		if got := yargsArgDefaultLit(tt.arg); got != tt.want {
+			t.Errorf("%s: yargsArgDefaultLit() = %q, want %q", name, got, tt.want)
+		}
+	}
 }

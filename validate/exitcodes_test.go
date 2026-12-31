@@ -74,3 +74,20 @@ func TestRunLogicalValidations_CommandExitCodeNames(t *testing.T) {
 		t.Fatalf("expected no error, got: %v", err)
 	}
 }
+
+// The argument rules are also enforced on a document that did not come through the schema (e.g. one
+// built in code): a default needs an optional, non-variadic, non-passthrough argument.
+func TestRunLogicalValidations_ArgumentDefaultRules(t *testing.T) {
+	for name, arg := range map[string]spec.ArgumentItem{
+		"required":    {Name: "path", Required: true, Default: "x"},
+		"variadic":    {Name: "path", Variadic: true, Default: "x"},
+		"passthrough": {Name: "path", Passthrough: true, Default: "x"},
+	} {
+		doc := &spec.Document{Commands: &spec.CommandItem{CommandLine: "test", Kind: spec.CommandKindAction, Args: []spec.ArgumentItem{arg}}}
+		err := runLogicalValidations(doc)
+		verr, ok := err.(*ValidationError)
+		if !ok || !strings.Contains(verr.Message, "cannot define a default") || verr.Path != "command 'test', args[0]" {
+			t.Errorf("%s: got %v, want a default-rule error at args[0]", name, err)
+		}
+	}
+}

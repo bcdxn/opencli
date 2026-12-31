@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	yaml "github.com/goccy/go-yaml"
+
 	"github.com/bcdxn/opencli/spec"
 )
 
@@ -356,5 +358,63 @@ func TestPassthroughItem_PassthroughArgument(t *testing.T) {
 	want := spec.ArgumentItem{Name: "extra", Type: spec.TypeString, Summary: "s", Description: "d", Passthrough: true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestAlternativeSource_JSONErrors(t *testing.T) {
+	for name, in := range map[string]string{
+		"not a string":         `5`,
+		"the old object form":  `{"type":"$ENV","property":"A"}`,
+		"a malformed string":   `"$.a..b"`,
+		"a shell-style string": `"${A}"`,
+	} {
+		var a spec.AlternativeSource
+		if err := json.Unmarshal([]byte(in), &a); err == nil {
+			t.Errorf("%s: expected an error decoding %s, got %+v", name, in, a)
+		}
+	}
+}
+
+// YAML documents carry alternative sources in the same string form as JSON ones.
+func TestAlternativeSource_YAMLRoundTrip(t *testing.T) {
+	type holder struct {
+		Sources []spec.AlternativeSource `yaml:"sources"`
+	}
+	var in holder
+	if err := yaml.Unmarshal([]byte("sources:\n  - $OCLI_DOCS_FORMAT\n  - $.docs.format\n"), &in); err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	want := []spec.AlternativeSource{
+		{Type: spec.AltSourceEnv, Property: "OCLI_DOCS_FORMAT"},
+		{Type: spec.AltSourceFile, Property: "$.docs.format"},
+	}
+	if !reflect.DeepEqual(in.Sources, want) {
+		t.Fatalf("decoded %+v, want %+v", in.Sources, want)
+	}
+
+	out, err := yaml.Marshal(in)
+	if err != nil {
+		t.Fatalf("marshal failed: %v", err)
+	}
+	if !strings.Contains(string(out), "$OCLI_DOCS_FORMAT") || !strings.Contains(string(out), "$.docs.format") {
+		t.Fatalf("expected the string forms in %q", out)
+	}
+	if strings.Contains(string(out), "type") || strings.Contains(string(out), "property") {
+		t.Fatalf("the struct fields must not leak into %q", out)
+	}
+}
+
+func TestAlternativeSource_YAMLErrors(t *testing.T) {
+	type holder struct {
+		Sources []spec.AlternativeSource `yaml:"sources"`
+	}
+	for name, in := range map[string]string{
+		"the old object form": "sources:\n  - type: $ENV\n    property: A\n",
+		"a malformed string":  "sources:\n  - $.a..b\n",
+	} {
+		var h holder
+		if err := yaml.Unmarshal([]byte(in), &h); err == nil {
+			t.Errorf("%s: expected an error, got %+v", name, h)
+		}
 	}
 }
