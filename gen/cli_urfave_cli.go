@@ -72,6 +72,8 @@ type urfaveCliCommandFileTmplData struct {
 	// any number is accepted. Values beyond that are rejected as unknown arguments.
 	MaxPositional         int
 	HasVariadicPositional bool
+	// HasVariadicBounds is true when a minItems/maxItems check is generated (it needs strconv).
+	HasVariadicBounds bool
 	// HasRequiredPositionalArg is true when at least one positional argument is required.
 	HasRequiredPositionalArg bool
 	// UseShortOptionHandling is set on the root command when any flag is a count flag. urfave/cli only
@@ -92,6 +94,9 @@ type urfaveCliFlagEntry struct {
 	IsVariadic bool   // repeatable flag; with TypeName the field is a slice of that type
 	// ChoiceLits are the Go literals an integer, number or boolean flag must be one of; empty otherwise.
 	ChoiceLits []string
+	// MinItems / MaxItems bound the values of a variadic flag when it has any (0: no bound).
+	MinItems   int
+	MaxItems   int
 	Choices    []cliChoiceEntry
 	Aliases    []string // all aliases (urfave uses Aliases []string, not separate shorthand)
 	Accessor   string   // e.g. "String", "Int64", "Bool", "Float64", "StringSlice", etc.
@@ -162,6 +167,8 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 				TypeName:    flagTypeName,
 				IsVariadic:  flag.Variadic,
 				ChoiceLits:  goFlagChoiceLits(flag),
+				MinItems:    flagBound(flag, flag.MinItems),
+				MaxItems:    flagBound(flag, flag.MaxItems),
 				Choices:     choices,
 				Aliases:     flag.Aliases,
 				Accessor:    urfaveCliAccessor(flag.Type, flag.Variadic),
@@ -370,6 +377,8 @@ func walkUrfaveCliCmdTree(
 			TypeName:    flagTypeName,
 			IsVariadic:  flag.Variadic,
 			ChoiceLits:  goFlagChoiceLits(flag),
+			MinItems:    flagBound(flag, flag.MinItems),
+			MaxItems:    flagBound(flag, flag.MaxItems),
 			Aliases:     flag.Aliases,
 			Accessor:    urfaveCliAccessor(flag.Type, flag.Variadic),
 			AltSources:  flag.AltSources,
@@ -396,6 +405,7 @@ func walkUrfaveCliCmdTree(
 		HasPositionalArg:         hasPositionalArg,
 		MaxPositional:            maxPositional,
 		HasVariadicPositional:    hasVariadicPositional,
+		HasVariadicBounds:        hasVariadicBounds(urfaveArgs),
 		HasRequiredPositionalArg: hasRequiredPositionalArg,
 		GoFlags:                  urfaveFlags,
 	}
@@ -464,7 +474,7 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 		// IsValid()).
 		"hoistGlobals": func(flags []urfaveCliFlagEntry) bool {
 			for _, f := range flags {
-				if f.TypeName != "" || len(f.ChoiceLits) > 0 {
+				if f.TypeName != "" || len(f.ChoiceLits) > 0 || hasBounds(f.MinItems, f.MaxItems) {
 					return true
 				}
 			}
@@ -474,6 +484,7 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 		"specAltSources":   formatSpecAltSources,
 		"requiredFlagHint": requiredFlagHint,
 		"anyMustBeGiven":   func(a, b []urfaveCliFlagEntry) bool { return anyUrfaveMustBeGiven(a) || anyUrfaveMustBeGiven(b) },
+		"anyFlagBounds":    func(a, b []urfaveCliFlagEntry) bool { return anyBounds(a, urfaveBounds) || anyBounds(b, urfaveBounds) },
 		"altKind":          goAltKind,
 		"isSliceType":      func(goType string) bool { return strings.HasPrefix(goType, "[]") },
 		"hasChoiceGlobals": func(flags []urfaveCliFlagEntry) bool {
@@ -677,3 +688,5 @@ func anyUrfaveMustBeGiven(flags []urfaveCliFlagEntry) bool {
 	}
 	return false
 }
+
+func urfaveBounds(f urfaveCliFlagEntry) (int, int) { return f.MinItems, f.MaxItems }

@@ -117,7 +117,10 @@ type yargsArgEntry struct {
 	IfaceType  string // type of the field in the command's local argv interface (an array for lists)
 	IsRequired bool
 	IsVariadic bool // collects every remaining positional value into an array
-	IsInteger  bool // the spec type is integer: TSType is number, but a fractional value is invalid
+	// MinItems / MaxItems bound the values of a variadic argument when it is given (0: no bound).
+	MinItems  int
+	MaxItems  int
+	IsInteger bool // the spec type is integer: TSType is number, but a fractional value is invalid
 	// IsPassthrough marks an argument collected after the POSIX `--` terminator. It is not part of
 	// the positional grammar; its values are read from argv["--"] as an array of strings.
 	IsPassthrough bool
@@ -133,6 +136,8 @@ type yargsFlagEntry struct {
 	TSType         string
 	IsRequired     bool
 	IsVariadic     bool
+	MinItems       int // bounds on the values of a variadic flag (0: no bound)
+	MaxItems       int
 	TypeName       string // non-empty when field uses generated enum type
 	Choices        []yargsChoiceEntry
 	Shorthand      string
@@ -208,6 +213,8 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 				TSType:         toTSType(flag.Type, flag.Variadic),
 				IsRequired:     flag.Required,
 				IsVariadic:     flag.Variadic,
+				MinItems:       flagBound(flag, flag.MinItems),
+				MaxItems:       flagBound(flag, flag.MaxItems),
 				VariadicCoerce: yargsVariadicCoerce(flag.Type, flag.Name),
 				NumberCoerce:   yargsNumberCoerce(flag),
 				IsInteger:      flag.Type == "integer",
@@ -464,6 +471,8 @@ func walkYargsCmdTree(
 			IsInteger:     arg.Type == "integer",
 			IsRequired:    arg.Required,
 			IsVariadic:    arg.Variadic && !arg.Passthrough,
+			MinItems:      variadicBound(arg, arg.MinItems),
+			MaxItems:      variadicBound(arg, arg.MaxItems),
 			IsPassthrough: arg.Passthrough,
 			TypeName:      argTypeName,
 			Choices:       choices,
@@ -500,6 +509,8 @@ func walkYargsCmdTree(
 			TSType:         toTSType(flag.Type, flag.Variadic),
 			IsRequired:     flag.Required,
 			IsVariadic:     flag.Variadic,
+			MinItems:       flagBound(flag, flag.MinItems),
+			MaxItems:       flagBound(flag, flag.MaxItems),
 			VariadicCoerce: yargsVariadicCoerce(flag.Type, flag.Name),
 			NumberCoerce:   yargsNumberCoerce(flag),
 			IsInteger:      flag.Type == "integer",
@@ -659,6 +670,16 @@ func yargsTemplateFuncMap() template.FuncMap {
 		// alternative source. Such flags skip demandOption (a CLI-absent value may still
 		// resolve from env/config), so the handler must validate after resolution that at
 		// least one source produced a value before calling the action.
+		// boundedFlags returns the variadic flags with a bounds check to generate.
+		"boundedFlags": func(flags []yargsFlagEntry) []yargsFlagEntry {
+			var result []yargsFlagEntry
+			for _, f := range flags {
+				if f.IsVariadic && hasBounds(f.MinItems, f.MaxItems) {
+					result = append(result, f)
+				}
+			}
+			return result
+		},
 		"requiredAltFlags": func(flags []yargsFlagEntry) []yargsFlagEntry {
 			var result []yargsFlagEntry
 			for _, f := range flags {
@@ -1031,4 +1052,12 @@ func yargsChoiceEntries(choices []spec.Choice, typ string) []yargsChoiceEntry {
 		})
 	}
 	return entries
+}
+
+// variadicBound returns an item bound for a variadic, non-passthrough argument and 0 for any other.
+func variadicBound(arg spec.ArgumentItem, n int) int {
+	if arg.Variadic && !arg.Passthrough {
+		return n
+	}
+	return 0
 }

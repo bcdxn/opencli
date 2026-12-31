@@ -70,6 +70,7 @@ commands:
         type: string
         variadic: true
         minItems: 2
+        maxItems: 4
     passthrough:
       name: raw
   test only -- <arguments>:
@@ -195,8 +196,8 @@ commands:
 
 // Generated Go CLIs enforce the same thing yargs does: a required positional argument must be given (a
 // required variadic one at least once), and a missing one is reported through BadUserInput, which runs
-// the action's UsageFunc. Everything else (minItems, maxItems, a required passthrough argument, extra
-// arguments) is left to the action, which may fire its own usage or error helpers.
+// the action's UsageFunc. A required passthrough argument is left to the action, which may fire its own
+// usage or error helpers. minItems and maxItems are enforced in TestCLI_GoEnforcesVariadicBounds.
 func TestCLI_GoEnforcesRequiredPositionalArguments(t *testing.T) {
 	for _, fw := range []CLIFramework{CobraFramework, UrfaveCliFramework} {
 		t.Run(string(fw), func(t *testing.T) {
@@ -219,9 +220,9 @@ func TestCLI_GoEnforcesRequiredPositionalArguments(t *testing.T) {
 				t.Error("the required argument check must run before the arguments are collected")
 			}
 
-			// not enforced: optional variadic (and its minItems), the passthrough
+			// not enforced as required: the optional variadic and the passthrough
 			mix := files["gencli/cmd_test_mix.gen.go"]
-			requireNotContains(t, "mix", mix, "<extras>", "missing required argument: <raw>", "len(positional) <= 1", "len(passthrough)")
+			requireNotContains(t, "mix", mix, "missing required argument: <extras>", "missing required argument: <raw>", "len(positional) <= 1", "len(passthrough)")
 			requireNotContains(t, "only", files["gencli/cmd_test_only.gen.go"], "missing required argument")
 
 			// no framework-level argument validators (they would bypass BadUserInput and UsageFunc)
@@ -249,5 +250,44 @@ commands:
 			t.Fatalf("%s: %v", fw, err)
 		}
 		requireNotContains(t, string(fw), string(files["gencli/cmd_test_run.gen.go"]), "missing required argument", "A required positional argument must be given")
+	}
+}
+
+// minItems and maxItems of a variadic argument are enforced before the action runs and reported through
+// BadUserInput like a missing required argument. An argument given no values is "not supplied": only
+// `required` demands a value then, as for flags.
+func TestCLI_GoEnforcesVariadicBounds(t *testing.T) {
+	for _, fw := range []CLIFramework{CobraFramework, UrfaveCliFramework} {
+		t.Run(string(fw), func(t *testing.T) {
+			files := generateGoArgs(t, fw)
+
+			mix := files["gencli/cmd_test_mix.gen.go"]
+			requireContains(t, "mix", mix,
+				"if n := len(positional) - 1; n > 0 && n < 2 {",
+				`"argument <extras> needs at least 2 value(s), got "+strconv.Itoa(n)`,
+				"if n := len(positional) - 1; n > 4 {",
+				`"argument <extras> accepts at most 4 value(s), got "+strconv.Itoa(n)`,
+				"a.UsageFunc(getSpecTestMixCmd())",
+			)
+			if strings.Index(mix, "accepts at most") > strings.Index(mix, "cmdArgs := ") {
+				t.Error("the bounds checks must run before the arguments are collected")
+			}
+
+			// unbounded variadics and scalars get no bounds check
+			for _, name := range []string{"gencli/cmd_test_paint.gen.go", "gencli/cmd_test_plain.gen.go"} {
+				requireNotContains(t, name, files[name], "value(s)")
+			}
+		})
+	}
+}
+
+func TestNewGoArgEntry_Bounds(t *testing.T) {
+	got := newGoArgEntry(spec.ArgumentItem{Name: "f", Variadic: true, MinItems: 1, MaxItems: 3}, 0, "Cmd")
+	if got.MinItems != 1 || got.MaxItems != 3 {
+		t.Errorf("variadic bounds = %d, %d; want 1, 3", got.MinItems, got.MaxItems)
+	}
+	got = newGoArgEntry(spec.ArgumentItem{Name: "f", MinItems: 1, MaxItems: 3}, 0, "Cmd")
+	if got.MinItems != 0 || got.MaxItems != 0 {
+		t.Errorf("a non-variadic argument must not carry bounds, got %d, %d", got.MinItems, got.MaxItems)
 	}
 }

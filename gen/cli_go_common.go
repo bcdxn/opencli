@@ -36,6 +36,10 @@ type goArgEntry struct {
 	IsRequired bool
 	TypeName   string // non-empty when the struct field uses a generated enum type (needs cast)
 	IsVariadic bool   // collects every remaining positional value
+	// MinItems / MaxItems bound how many values a variadic argument receives when it is given; zero
+	// means no bound. They are only set for variadic arguments.
+	MinItems int
+	MaxItems int
 	// IsPassthrough marks an argument collected from everything after the `--` terminator.
 	IsPassthrough bool
 	// DefaultLit is the Go literal of the argument's default, used when it is not given on the command
@@ -64,6 +68,9 @@ func newGoArgEntry(arg spec.ArgumentItem, position int, methodName string) goArg
 	}
 	if goArgIsEnum(arg) {
 		entry.TypeName = methodName + toPascalCase(arg.Name)
+	}
+	if entry.IsVariadic {
+		entry.MinItems, entry.MaxItems = arg.MinItems, arg.MaxItems
 	}
 	entry.ParseFn, entry.Expected = goArgParse(arg)
 	return entry
@@ -127,4 +134,35 @@ type goFlagScope struct {
 // goFlagChecks is the template function that builds a goFlagScope for the goFlagValueChecks partial.
 func goFlagChecks(flags any, resolvedVar, specFuncName string) goFlagScope {
 	return goFlagScope{Flags: flags, Var: resolvedVar, SpecFuncName: specFuncName}
+}
+
+// hasVariadicBounds reports whether any argument has a bounds check, whose message uses strconv.
+func hasVariadicBounds(args []goArgEntry) bool {
+	for _, a := range args {
+		if a.IsVariadic && (a.MinItems > 1 || a.MaxItems > 0) {
+			return true
+		}
+	}
+	return false
+}
+
+// flagBound returns an item bound for a variadic flag and 0 for any other.
+func flagBound(flag spec.FlagItem, n int) int {
+	if flag.Variadic {
+		return n
+	}
+	return 0
+}
+
+// hasBounds reports whether a bounds check (min above 1, or any max) is generated for a flag.
+func hasBounds(minItems, maxItems int) bool { return minItems > 1 || maxItems > 0 }
+
+// anyBounds reports whether any flag entry has a generated bounds check.
+func anyBounds[E any](flags []E, bounds func(E) (int, int)) bool {
+	for _, f := range flags {
+		if hasBounds(bounds(f)) {
+			return true
+		}
+	}
+	return false
 }

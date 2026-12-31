@@ -3,7 +3,7 @@ package {{.PackageName}}
 
 import (
 	"context"
-{{- if or .IsGroup (not .HasVariadicPositional)}}
+{{- if or .IsGroup (not .HasVariadicPositional) .HasVariadicBounds (anyFlagBounds .GoFlags .GlobalFlags)}}
 	"strconv"
 {{- end}}
 	"github.com/bcdxn/opencli/spec"

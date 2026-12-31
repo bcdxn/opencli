@@ -87,6 +87,8 @@ type cobraCommandFileTmplData struct {
 	// any number is accepted. Values beyond that are rejected as unknown arguments.
 	MaxPositional         int
 	HasVariadicPositional bool
+	// HasVariadicBounds is true when a minItems/maxItems check is generated (it needs strconv).
+	HasVariadicBounds bool
 	// HasRequiredPositionalArg is true when at least one positional argument is required.
 	HasRequiredPositionalArg bool
 }
@@ -109,6 +111,9 @@ type cobraFlagEntry struct {
 	Summary     string
 	TypeName    string // non-empty when the struct field uses a generated type (needs cast)
 	IsVariadic  bool   // repeatable flag; with TypeName the field is a slice of that type
+	// MinItems / MaxItems bound the values of a variadic flag when it has any (0: no bound).
+	MinItems int
+	MaxItems int
 	// ChoiceLits are the Go literals an integer, number or boolean flag must be one of; empty otherwise.
 	ChoiceLits   []string
 	Choices      []cliChoiceEntry
@@ -182,6 +187,8 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 				TypeName:     flagTypeName,
 				IsVariadic:   flag.Variadic,
 				ChoiceLits:   goFlagChoiceLits(flag),
+				MinItems:     flagBound(flag, flag.MinItems),
+				MaxItems:     flagBound(flag, flag.MaxItems),
 				Choices:      choices,
 				Shorthand:    shorthand,
 				ExtraShorts:  extraShorts,
@@ -379,6 +386,8 @@ func walkCmdTree(
 			TypeName:     flagTypeName,
 			IsVariadic:   flag.Variadic,
 			ChoiceLits:   goFlagChoiceLits(flag),
+			MinItems:     flagBound(flag, flag.MinItems),
+			MaxItems:     flagBound(flag, flag.MaxItems),
 			Shorthand:    shorthand,
 			ExtraShorts:  extraShorts,
 			ExtraAliases: extraAliases,
@@ -405,6 +414,7 @@ func walkCmdTree(
 		HasPositionalArg:         hasPositionalArg,
 		MaxPositional:            maxPositional,
 		HasVariadicPositional:    hasVariadicPositional,
+		HasVariadicBounds:        hasVariadicBounds(cobraArgs),
 		HasRequiredPositionalArg: hasRequiredPositionalArg,
 		GoFlags:                  cobraFlags,
 	}
@@ -499,6 +509,7 @@ func cobraTemplateFuncMap() template.FuncMap {
 		"specAltSources":   formatSpecAltSources,
 		"requiredFlagHint": requiredFlagHint,
 		"anyMustBeGiven":   func(a, b []cobraFlagEntry) bool { return anyMustBeGiven(a) || anyMustBeGiven(b) },
+		"anyFlagBounds":    func(a, b []cobraFlagEntry) bool { return anyBounds(a, cobraBounds) || anyBounds(b, cobraBounds) },
 		"altKind":          goAltKind,
 		"isSliceType":      func(goType string) bool { return strings.HasPrefix(goType, "[]") },
 		// resolveFlagValue returns the Go expression that yields a flag's value inside
@@ -710,3 +721,5 @@ func anyMustBeGiven(flags []cobraFlagEntry) bool {
 	}
 	return false
 }
+
+func cobraBounds(f cobraFlagEntry) (int, int) { return f.MinItems, f.MaxItems }

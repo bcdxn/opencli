@@ -20,8 +20,7 @@ func NewCmdOcliGenDocs(a ActionsInterface) *cobra.Command {
 			actionStarted = true
 			positional := args
 			// A required positional argument must be given (a variadic one at least once), as it must in
-			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
-			// left to the action.
+			// every generated CLI. Whether a passthrough argument is required is left to the action.
 			if len(positional) <= 0 {
 				return BadUserInput("missing required argument: <path-to-spec>", func() error {
 					return a.UsageFunc(getSpecOcliGenDocsCmd())

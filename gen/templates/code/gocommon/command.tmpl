@@ -6,8 +6,7 @@ a list of flags for goFlagValueChecks.
 */}}
 {{define "goArgBinding"}}{{- if .HasRequiredPositionalArg}}
 			// A required positional argument must be given (a variadic one at least once), as it must in
-			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
-			// left to the action.
+			// every generated CLI. Whether a passthrough argument is required is left to the action.
 {{- end}}
 {{- range .GoArgs}}{{if and .IsRequired (not .IsPassthrough)}}
 			if len(positional) <= {{.Position}} {
@@ -15,6 +14,22 @@ a list of flags for goFlagValueChecks.
 					return a.UsageFunc({{$.SpecFuncName}}())
 				})
 			}
+{{- end}}{{end}}
+{{- range .GoArgs}}{{if and .IsVariadic (or .MinItems .MaxItems)}}
+{{- if gt .MinItems 1}}
+			if n := len(positional) - {{.Position}}; n > 0 && n < {{.MinItems}} {
+				return BadUserInput("argument <{{.Name}}> needs at least {{.MinItems}} value(s), got "+strconv.Itoa(n), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
+{{- if .MaxItems}}
+			if n := len(positional) - {{.Position}}; n > {{.MaxItems}} {
+				return BadUserInput("argument <{{.Name}}> accepts at most {{.MaxItems}} value(s), got "+strconv.Itoa(n), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
 {{- end}}{{end}}
 			cmdArgs := {{.ArgsTypeName}}{}
 {{- range .GoArgs}}
@@ -105,6 +120,24 @@ generated enum for a string flag, and the listed numbers or booleans for any oth
 					return a.UsageFunc({{$.SpecFuncName}}())
 				})
 			}
+{{- end}}
+{{- end}}
+{{- range .Flags}}
+{{- if and .IsVariadic (or .MinItems .MaxItems)}}
+{{- if gt .MinItems 1}}
+			if n := len({{$.Var}}.{{.FieldName}}); n > 0 && n < {{.MinItems}} {
+				return BadUserInput("flag --{{.FlagName}} needs at least {{.MinItems}} value(s), got "+strconv.Itoa(n), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
+{{- if .MaxItems}}
+			if n := len({{$.Var}}.{{.FieldName}}); n > {{.MaxItems}} {
+				return BadUserInput("flag --{{.FlagName}} accepts at most {{.MaxItems}} value(s), got "+strconv.Itoa(n), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
 {{- end}}
 {{- end}}
 {{- range .Flags}}
