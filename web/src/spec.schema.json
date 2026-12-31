@@ -611,7 +611,7 @@
     },
     "ExitCodeObject": {
       "type": "object",
-      "description": "An exit code the CLI can return upon termination, with the category of outcome it represents. Codes must be unique, including the defaults (OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2) for any of those categories not declared. Several codes may share a category; use `name` to tell them apart (names must be unique within a list).",
+      "description": "An exit code the CLI can return upon termination, with the category of outcome it represents. Codes must be unique, including the defaults (OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2) for any of those categories not declared. Several codes may share a category; use `name` to tell them apart. A code goes by its `name`, or by its category when it has none, and these names must be unique within a list, so a category has at most one unnamed code. For the categories generated code raises itself (`OK`, `INTERNAL_CLI_ERROR` and `BAD_USER_INPUT_ERROR`), the code that goes by the category's name (unnamed, or with the category as its `name`) is the one generated code exits with; to change the code of one of them, declare it that way. A code with another `name` in those categories is only a named code for your actions to use.",
       "properties": {
         "code": {
           "type": "integer",
@@ -638,7 +638,7 @@
         },
         "name": {
           "type": "string",
-          "description": "An optional identifier for this specific exit code, in SCREAMING_SNAKE_CASE, e.g. `INVALID_CONFIG`. Code generators may use it to name constants and documentation may display it. Names must be unique within the list of exit codes they are declared in. When omitted, tooling falls back to the category.",
+          "description": "An optional identifier for this specific exit code, in SCREAMING_SNAKE_CASE, e.g. `INVALID_CONFIG`. Code generators may use it to name constants and documentation may display it. Names must be unique within the list of exit codes they are declared in. When omitted, the code goes by the name of its category, which only one code in a category may do; for `OK`, `INTERNAL_CLI_ERROR` and `BAD_USER_INPUT_ERROR` that is the code generated code uses.",
           "pattern": "^[A-Z][A-Z0-9_]*$"
         },
         "summary": {

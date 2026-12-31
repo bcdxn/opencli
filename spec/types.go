@@ -336,6 +336,27 @@ type ResolvedExitCodes struct {
 	Named []NamedExitCode
 }
 
+// EffectiveName is the name an exit code goes by: its `name`, or its category when it has none.
+func (c ExitCode) EffectiveName() string {
+	if c.Name != "" {
+		return c.Name
+	}
+	return c.Category
+}
+
+// isBuiltinExitCategory reports whether generated code raises the category itself.
+func isBuiltinExitCategory(category string) bool {
+	return category == ExitCategoryOK || category == ExitCategoryInternal || category == ExitCategoryBadUserInput
+}
+
+// IsCategoryDefault reports whether an exit code is the one generated code uses for its category: the
+// category is one generated code raises itself (OK, INTERNAL_CLI_ERROR or BAD_USER_INPUT_ERROR) and
+// the code goes by the name of the category, because it has no `name` or its `name` is the category.
+// Effective names are unique, so a category has at most one such code and no ordering decides it.
+func (c ExitCode) IsCategoryDefault() bool {
+	return isBuiltinExitCategory(c.Category) && c.EffectiveName() == c.Category
+}
+
 // builtinExitConstNames are the constant identifier suffixes generated code already uses (e.g.
 // ExitCodeOK, ExitCodeInternalErr); a named exit code may not reuse one.
 var builtinExitConstNames = map[string]bool{"OK": true, "InternalErr": true, "BadUserInputErr": true}
@@ -355,9 +376,11 @@ func ExitCodeConstName(name string) string {
 }
 
 // ResolveExitCodes maps the categories generated code can raise (OK, INTERNAL_CLI_ERROR and
-// BAD_USER_INPUT_ERROR) to their codes in the spec. When several codes share a category the first one
-// declared is used. A category the spec does not declare keeps its default of 0, 1 or 2 respectively.
-// Codes that have a name are returned in Named.
+// BAD_USER_INPUT_ERROR) to their codes in the spec. Generated code uses the code that goes by the name of
+// the category (see ExitCode.IsCategoryDefault), whatever else is declared in the category and in
+// whatever order; to change such a code, declare the category without a `name` (or with the category as
+// the name). A category with no such code keeps its default of 0, 1 or 2 respectively. Codes that have a
+// name, other than those category defaults, are returned in Named.
 //
 // It returns an error when a code in the OK category is not 0, or code 0 is in another category (success
 // is always exit code 0), and when any two codes collide. The comparison covers every declared code, whatever
@@ -380,8 +403,11 @@ func ResolveExitCodes(codes []ExitCode) (ResolvedExitCodes, error) {
 	}
 	declared := make(map[string]bool)
 	for _, c := range codes {
+		if !c.IsCategoryDefault() {
+			continue
+		}
 		if declared[c.Category] {
-			continue // the first code declared for a category wins
+			return v, fmt.Errorf("the category %s has two codes named %s; only one code may go by the name of its category (give the others a different `name`)", c.Category, c.Category)
 		}
 		declared[c.Category] = true
 		switch c.Category {
@@ -398,19 +424,13 @@ func ResolveExitCodes(codes []ExitCode) (ResolvedExitCodes, error) {
 	users := make(map[int]string)
 	claim := func(code int, label string) error {
 		if prev, taken := users[code]; taken {
-			return fmt.Errorf("exit code %d is used by both %s and %s; exit codes must be unique (categories missing from global.exitCodes default to OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2)", code, prev, label)
+			return fmt.Errorf("exit code %d is used by both %s and %s; exit codes must be unique (categories missing from global.exitCodes default to OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2; to change one, declare the category without a `name`)", code, prev, label)
 		}
 		users[code] = label
 		return nil
 	}
-	label := func(c ExitCode) string {
-		if c.Name != "" {
-			return c.Name
-		}
-		return c.Category
-	}
 	for _, c := range codes {
-		if err := claim(c.Code, label(c)); err != nil {
+		if err := claim(c.Code, c.EffectiveName()); err != nil {
 			return v, err
 		}
 	}
@@ -428,7 +448,8 @@ func ResolveExitCodes(codes []ExitCode) (ResolvedExitCodes, error) {
 
 	consts := make(map[string]string)
 	for _, c := range codes {
-		if c.Name == "" {
+		// A category default has the built-in constant (ExitCodeOK, ExitCodeInternalErr, ...).
+		if c.Name == "" || c.IsCategoryDefault() {
 			continue
 		}
 		id := ExitCodeConstName(c.Name)

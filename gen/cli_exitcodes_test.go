@@ -131,7 +131,7 @@ func TestCLI_ExitCodeCollisionWithDefault(t *testing.T) {
 }
 
 // A code with a name gets a constant in every framework's generated errors file; the built-in
-// constants still resolve to the first code declared in their category.
+// constants resolve to the code that goes by the category's name, wherever it is declared.
 func TestCLI_NamedExitCodes(t *testing.T) {
 	doc, err := unmarshalExitCodesSpec()
 	if err != nil {
@@ -140,8 +140,9 @@ func TestCLI_NamedExitCodes(t *testing.T) {
 	doc.Global.ExitCodes = []spec.ExitCode{
 		{Code: 0, Category: "OK", Summary: "ok"},
 		{Code: 1, Category: "INTERNAL_CLI_ERROR", Summary: "internal"},
-		{Code: 2, Category: "BAD_USER_INPUT_ERROR", Summary: "input"},
+		// declared before the code that goes by the category's name, which is still the one used
 		{Code: 78, Category: "BAD_USER_INPUT_ERROR", Name: "INVALID_CONFIG", Summary: "bad config"},
+		{Code: 2, Category: "BAD_USER_INPUT_ERROR", Summary: "input"},
 		{Code: 4, Category: "NOT_FOUND_ERROR", Name: "PET_NOT_FOUND", Summary: "no such pet"},
 	}
 	want := map[CLIFramework][]string{

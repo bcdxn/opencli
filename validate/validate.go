@@ -681,20 +681,22 @@ func validateExitCodeNumbers(codes []spec.ExitCode, path string) error {
 	return nil
 }
 
-// validateExitCodeNames checks that no exit code name is declared twice in one list of exit codes.
+// validateExitCodeNames checks that no exit code goes by the same name twice in one list of exit codes. A
+// code without a `name` goes by its category, so a category can have only one such code, and for the
+// categories generated code raises itself that is the code generated code uses.
 func validateExitCodeNames(codes []spec.ExitCode, path string) error {
 	names := make(map[string]int)
 	for i, c := range codes {
-		if c.Name == "" {
-			continue
-		}
-		if prev, exists := names[c.Name]; exists {
-			return &ValidationError{
-				Message: fmt.Sprintf("duplicate exit code name '%s' (also defined at index %d)", c.Name, prev),
-				Path:    fmt.Sprintf("%s[%d]", path, i),
+		name := c.EffectiveName()
+		if prev, exists := names[name]; exists {
+			msg := fmt.Sprintf("duplicate exit code name '%s' (also defined at index %d)", name, prev)
+			if c.Name == "" {
+				// an unnamed code goes by the name of its category
+				msg = fmt.Sprintf("the category %s already has a code at index %d that goes by its name; give one of the two codes a `name`", c.Category, prev)
 			}
+			return &ValidationError{Message: msg, Path: fmt.Sprintf("%s[%d]", path, i)}
 		}
-		names[c.Name] = i
+		names[name] = i
 	}
 	return nil
 }

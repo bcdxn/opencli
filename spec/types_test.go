@@ -64,6 +64,40 @@ func TestResolveExitCodes(t *testing.T) {
 			}},
 		},
 		{
+			name: "the code that goes by the category's name is used, wherever it is declared",
+			codes: []spec.ExitCode{
+				{Code: 78, Category: "BAD_USER_INPUT_ERROR", Name: "INVALID_CONFIG"},
+				{Code: 64, Category: "BAD_USER_INPUT_ERROR"},
+			},
+			want: spec.ResolvedExitCodes{OK: 0, Internal: 1, BadUserInput: 64, Named: []spec.NamedExitCode{{Name: "INVALID_CONFIG", Const: "InvalidConfig", Code: 78}}},
+		},
+		{
+			name: "naming a code after its category is the same as leaving the name out, and makes no constant",
+			codes: []spec.ExitCode{
+				{Code: 64, Category: "BAD_USER_INPUT_ERROR", Name: "BAD_USER_INPUT_ERROR"},
+				{Code: 78, Category: "BAD_USER_INPUT_ERROR", Name: "INVALID_CONFIG"},
+			},
+			want: spec.ResolvedExitCodes{OK: 0, Internal: 1, BadUserInput: 64, Named: []spec.NamedExitCode{{Name: "INVALID_CONFIG", Const: "InvalidConfig", Code: 78}}},
+		},
+		{
+			name:  "a category with only named codes keeps its default",
+			codes: []spec.ExitCode{{Code: 78, Category: "BAD_USER_INPUT_ERROR", Name: "INVALID_CONFIG"}},
+			want:  spec.ResolvedExitCodes{OK: 0, Internal: 1, BadUserInput: 2, Named: []spec.NamedExitCode{{Name: "INVALID_CONFIG", Const: "InvalidConfig", Code: 78}}},
+		},
+		{
+			name:    "a named code cannot take over a built-in code",
+			codes:   []spec.ExitCode{{Code: 2, Category: "BAD_USER_INPUT_ERROR", Name: "INVALID_ARGS"}},
+			wantErr: []string{"exit code 2", "INVALID_ARGS", "BAD_USER_INPUT_ERROR (default)", "without a `name`"},
+		},
+		{
+			name: "two codes that go by the category's name",
+			codes: []spec.ExitCode{
+				{Code: 64, Category: "BAD_USER_INPUT_ERROR"},
+				{Code: 65, Category: "BAD_USER_INPUT_ERROR", Name: "BAD_USER_INPUT_ERROR"},
+			},
+			wantErr: []string{"BAD_USER_INPUT_ERROR has two codes named BAD_USER_INPUT_ERROR"},
+		},
+		{
 			name:    "a name may not reuse a built-in constant",
 			codes:   []spec.ExitCode{{Code: 4, Category: "UNAVAILABLE_ERROR", Name: "BAD_USER_INPUT_ERR"}},
 			wantErr: []string{"BAD_USER_INPUT_ERR", "BadUserInputErr", "already uses"},
@@ -375,6 +409,30 @@ func TestScalarString(t *testing.T) {
 }
 
 type namedChoice string
+
+func TestExitCode_EffectiveNameAndCategoryDefault(t *testing.T) {
+	tests := []struct {
+		code        spec.ExitCode
+		wantName    string
+		wantDefault bool
+	}{
+		{spec.ExitCode{Category: "BAD_USER_INPUT_ERROR"}, "BAD_USER_INPUT_ERROR", true},
+		{spec.ExitCode{Category: "BAD_USER_INPUT_ERROR", Name: "BAD_USER_INPUT_ERROR"}, "BAD_USER_INPUT_ERROR", true},
+		{spec.ExitCode{Category: "BAD_USER_INPUT_ERROR", Name: "INVALID_CONFIG"}, "INVALID_CONFIG", false},
+		{spec.ExitCode{Category: "OK"}, "OK", true},
+		{spec.ExitCode{Category: "INTERNAL_CLI_ERROR"}, "INTERNAL_CLI_ERROR", true},
+		// only the categories generated code raises have a default
+		{spec.ExitCode{Category: "NOT_FOUND_ERROR"}, "NOT_FOUND_ERROR", false},
+	}
+	for _, tt := range tests {
+		if got := tt.code.EffectiveName(); got != tt.wantName {
+			t.Errorf("%+v: EffectiveName = %q, want %q", tt.code, got, tt.wantName)
+		}
+		if got := tt.code.IsCategoryDefault(); got != tt.wantDefault {
+			t.Errorf("%+v: IsCategoryDefault = %v, want %v", tt.code, got, tt.wantDefault)
+		}
+	}
+}
 
 func TestIndexExitCodes(t *testing.T) {
 	idx := spec.IndexExitCodes([]spec.ExitCode{
