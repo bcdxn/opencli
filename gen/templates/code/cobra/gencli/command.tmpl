@@ -306,7 +306,7 @@ func {{.SpecFuncName}}() *spec.CommandItem {
 {{- if .SpecArgs}}
 		Args: []spec.ArgumentItem{
 {{- range .SpecArgs}}
-			{Name: {{goString .Name}}, Summary: {{goString .Summary}}{{if .Default}}, Default: {{.Default}}{{end}}},
+			{Name: {{goString .Name}}, Summary: {{goString .Summary}}{{if hasDefault .Default}}, Default: {{goDefaultLiteral .Default}}{{end}}},
 {{- end}}
 		},
 {{- end}}

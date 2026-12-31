@@ -323,7 +323,7 @@ function {{.SpecFuncName}}(): CommandPrintData {
 {{- if .SpecArgs}}
     args: [
 {{- range .SpecArgs}}
-      { name: {{tsString .Name}}, summary: {{tsString .Summary}}, isRequired: false{{if .DefaultText}}, defaultText: {{tsString .DefaultText}}{{end}} },
+      { name: {{tsString .Name}}, summary: {{tsString .Summary}}, isRequired: false{{if hasDefault .Default}}, defaultText: {{tsString (helpDefaultText .Default)}}{{end}} },
 {{- end}}
     ],
 {{- end}}

@@ -398,3 +398,23 @@ func TestIndexExitCodes(t *testing.T) {
 		t.Errorf("ByCode[1] = %+v, want the INTERNAL_CLI_ERROR default", got)
 	}
 }
+
+func TestAlternativeSource_String(t *testing.T) {
+	tests := []struct {
+		src  spec.AlternativeSource
+		want string
+	}{
+		{spec.AlternativeSource{Type: spec.AltSourceEnv, Property: "PETSTORE_TOKEN"}, "$PETSTORE_TOKEN"},
+		{spec.AlternativeSource{Type: spec.AltSourceFile, Property: "$.cli.output-dir"}, "$.cli.output-dir"},
+	}
+	for _, tt := range tests {
+		if got := tt.src.String(); got != tt.want {
+			t.Errorf("String() = %q, want %q", got, tt.want)
+		}
+		// String is the inverse of ParseAlternativeSource.
+		back, err := spec.ParseAlternativeSource(tt.src.String())
+		if err != nil || back != tt.src {
+			t.Errorf("round trip of %q = %+v, %v", tt.want, back, err)
+		}
+	}
+}

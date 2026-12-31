@@ -444,7 +444,7 @@ func walkYargsCmdTree(
 			}
 			choices = yargsChoiceEntries(arg.Choices)
 		}
-		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, DefaultText: argHelpDefaultText(arg)})
+		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, Default: specArgDefault(arg)})
 		scalarType := toTSType(arg.Type, false)
 		yargsArgs = append(yargsArgs, yargsArgEntry{
 			FieldName:     toCamelCase(arg.Name),
@@ -618,15 +618,6 @@ func yargsArgDefaultLit(arg spec.ArgumentItem) string {
 	return ""
 }
 
-// argHelpDefaultText renders a positional argument's default the way generated help shows it, e.g.:
-// (default "./pet.json"), or an empty string if the argument has no default that applies.
-func argHelpDefaultText(arg spec.ArgumentItem) string {
-	if !argDefaultApplies(arg) {
-		return ""
-	}
-	return helpDefaultText(arg.Default)
-}
-
 // helpFlagType returns the flag's type as the spec names it (string, number, integer, boolean or
 // count), which is what generated help displays in every framework.
 func helpFlagType(t string) string {
@@ -638,6 +629,8 @@ func helpFlagType(t string) string {
 
 func yargsTemplateFuncMap() template.FuncMap {
 	return template.FuncMap{
+		"hasDefault":      hasDefault,
+		"helpDefaultText": helpDefaultText,
 		// tsHelpType is the flag type shown in generated help.
 		"tsHelpType": helpFlagType,
 		"tsString": func(s string) string {

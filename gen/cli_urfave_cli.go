@@ -378,7 +378,7 @@ func walkUrfaveCliCmdTree(
 		if len(arg.Choices) > 0 && !arg.Passthrough {
 			argTypeName = methodName + toPascalCase(arg.Name)
 		}
-		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, Default: specArgDefaultLit(arg)})
+		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, Default: specArgDefault(arg)})
 		urfaveArgs = append(urfaveArgs, urfaveCliArgEntry{
 			Name:          arg.Name,
 			FieldName:     toPascalCase(arg.Name),
@@ -489,6 +489,8 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 		"goString": func(s string) string {
 			return fmt.Sprintf("%q", s)
 		},
+		"hasDefault":       hasDefault,
+		"goDefaultLiteral": goDefaultLiteral,
 		// hasChoiceGlobals reports whether any global flag is choice-constrained, in which case the
 		// handler must hoist the GlobalFlags literal into a local so each entry can be validated
 		// with IsValid() before being injected into context. Specs without such flags keep the

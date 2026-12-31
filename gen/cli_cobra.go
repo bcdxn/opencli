@@ -385,7 +385,7 @@ func walkCmdTree(
 		if len(arg.Choices) > 0 && !arg.Passthrough {
 			argTypeName = methodName + toPascalCase(arg.Name)
 		}
-		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, Default: specArgDefaultLit(arg)})
+		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, Default: specArgDefault(arg)})
 		cobraArgs = append(cobraArgs, cobraArgEntry{
 			Name:          arg.Name,
 			FieldName:     toPascalCase(arg.Name),
@@ -520,7 +520,9 @@ func cobraTemplateFuncMap() template.FuncMap {
 		"goString": func(s string) string {
 			return fmt.Sprintf("%q", s)
 		},
-		"hasExtraShorts": hasExtraShorts,
+		"hasDefault":       hasDefault,
+		"goDefaultLiteral": goDefaultLiteral,
+		"hasExtraShorts":   hasExtraShorts,
 		"hasExtraAliases": func(flags []cobraFlagEntry) bool {
 			for _, f := range flags {
 				if len(f.ExtraAliases) > 0 {

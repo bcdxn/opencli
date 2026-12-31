@@ -134,13 +134,29 @@ func goArgDefaultLit(arg spec.ArgumentItem) string {
 	return strconv.Quote(spec.ScalarString(arg.Default))
 }
 
-// specArgDefaultLit returns the Go literal of an argument's default for the embedded spec that help
-// reads (e.g.: `"./pet.json"`, `3`, `true`), or "" if it has none.
-func specArgDefaultLit(arg spec.ArgumentItem) string {
+// specArgDefault returns the argument's default for the embedded spec that generated help reads, or
+// nil if it has none that applies.
+func specArgDefault(arg spec.ArgumentItem) any {
 	if !argDefaultApplies(arg) {
-		return ""
+		return nil
 	}
-	return fmt.Sprintf("%#v", arg.Default)
+	return arg.Default
+}
+
+// hasDefault reports whether a default value is set. It is a template function because `if` on the
+// value itself would treat a default of 0, false or "" as unset.
+func hasDefault(v any) bool {
+	return v != nil
+}
+
+// goDefaultLiteral renders a default value as the Go literal generated code embeds in a
+// spec.ArgumentItem (whose Default field is an `any`), e.g. `"./pet.json"`, `3` or `true`. Numbers
+// use plain decimal notation (see spec.ScalarString), never an exponent such as 1e+06.
+func goDefaultLiteral(v any) string {
+	if s, ok := v.(string); ok {
+		return strconv.Quote(s)
+	}
+	return spec.ScalarString(v)
 }
 
 // positionalArgIndexes returns, for each argument, its index among the positional arguments (those

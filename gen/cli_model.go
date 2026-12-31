@@ -10,10 +10,10 @@ import (
 type specArgEntry struct {
 	Name    string
 	Summary string
-	// Default is the Go literal of the argument's default as generated help shows it; empty if none.
-	Default string
-	// DefaultText is the default as yargs help shows it, e.g.: (default "rex"); empty if none.
-	DefaultText string
+	// Default is the argument's default value, or nil when it has none that applies. Each framework's
+	// template renders it as it needs: a Go literal for the embedded spec of cobra and urfave/cli,
+	// or help text for yargs.
+	Default any
 }
 
 // specFlagEntry holds the minimal spec data for a flag (used in getSpec*Cmd()).

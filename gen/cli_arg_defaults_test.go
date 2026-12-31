@@ -164,3 +164,35 @@ func TestCLI_ChoicesAndDefaultsOfLargeNumbersAreCanonical(t *testing.T) {
 	}
 	requireNotContains(t, "yargs", string(yargs["gencli/cmd-test-run.ts"]), "e+06")
 }
+
+func TestGoDefaultLiteral(t *testing.T) {
+	tests := []struct {
+		in   any
+		want string
+	}{
+		{"./pet.json", `"./pet.json"`},
+		{`a"b`, `"a\"b"`},
+		{int64(5), "5"},
+		{2.5, "2.5"},
+		{float64(1000000), "1000000"}, // never 1e+06
+		{true, "true"},
+		{false, "false"},
+	}
+	for _, tt := range tests {
+		if got := goDefaultLiteral(tt.in); got != tt.want {
+			t.Errorf("goDefaultLiteral(%#v) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestSpecArgDefault(t *testing.T) {
+	if specArgDefault(spec.ArgumentItem{Name: "a"}) != nil {
+		t.Error("no default must be nil")
+	}
+	if specArgDefault(spec.ArgumentItem{Name: "a", Required: true, Default: "x"}) != nil {
+		t.Error("a default that does not apply must be nil")
+	}
+	if got := specArgDefault(spec.ArgumentItem{Name: "a", Default: false}); got != false || !hasDefault(got) {
+		t.Errorf("a default of false must be kept, got %#v", got)
+	}
+}
