@@ -279,10 +279,12 @@ func runLogicalValidations(doc *spec.Document) error {
 
 	// Validate global flags and record the names/aliases they reserve for every command
 	globalFlagNames := make(map[string]string)
+	// globalSources maps each alternative source a global flag reads to that flag
+	globalSources := make(map[string]string)
 	if doc.Global != nil {
 		err := validateFlagList(doc.Global.Flags, func(i int) string {
 			return fmt.Sprintf("global.flags[%d]", i)
-		}, nil)
+		}, nil, nil)
 		if err != nil {
 			return err
 		}
@@ -292,6 +294,9 @@ func runLogicalValidations(doc *spec.Document) error {
 				return err
 			}
 			globalFlagNames[flag.Name] = flag.Name
+			for _, source := range flag.AltSources {
+				globalSources[source.String()] = flag.Name
+			}
 			for _, alias := range flag.Aliases {
 				globalFlagNames[alias] = flag.Name
 			}
@@ -304,7 +309,7 @@ func runLogicalValidations(doc *spec.Document) error {
 		if doc.Global != nil {
 			globalCodes = doc.Global.ExitCodes
 		}
-		if err := validateCommandTree(doc.Commands, definedConfigFiles, globalFlagNames, spec.IndexExitCodes(globalCodes)); err != nil {
+		if err := validateCommandTree(doc.Commands, definedConfigFiles, globalFlagNames, globalSources, spec.IndexExitCodes(globalCodes)); err != nil {
 			return err
 		}
 	}
@@ -313,9 +318,9 @@ func runLogicalValidations(doc *spec.Document) error {
 }
 
 // validateCommandTree recursively validates a command and its subcommands
-func validateCommandTree(cmd *spec.CommandItem, definedConfigFiles map[string]bool, globalFlagNames map[string]string, globalCodes spec.ExitCodeIndex) error {
+func validateCommandTree(cmd *spec.CommandItem, definedConfigFiles map[string]bool, globalFlagNames, globalSources map[string]string, globalCodes spec.ExitCodeIndex) error {
 	// Validate this command
-	if err := validateCommand(cmd, definedConfigFiles, globalFlagNames, globalCodes); err != nil {
+	if err := validateCommand(cmd, definedConfigFiles, globalFlagNames, globalSources, globalCodes); err != nil {
 		return err
 	}
 
@@ -325,7 +330,7 @@ func validateCommandTree(cmd *spec.CommandItem, definedConfigFiles map[string]bo
 			return err
 		}
 		for _, subcmd := range cmd.Commands {
-			if err := validateCommandTree(subcmd, definedConfigFiles, globalFlagNames, globalCodes); err != nil {
+			if err := validateCommandTree(subcmd, definedConfigFiles, globalFlagNames, globalSources, globalCodes); err != nil {
 				return err
 			}
 		}
@@ -365,7 +370,7 @@ func validateSubcommandNames(children []*spec.CommandItem) error {
 }
 
 // validateCommand performs validations on a single command
-func validateCommand(cmd *spec.CommandItem, definedConfigFiles map[string]bool, globalFlagNames map[string]string, globalCodes spec.ExitCodeIndex) error {
+func validateCommand(cmd *spec.CommandItem, definedConfigFiles map[string]bool, globalFlagNames, globalSources map[string]string, globalCodes spec.ExitCodeIndex) error {
 	// A command's exit codes document what that command can return. Unlike the global list they get no
 	// implicit defaults, so they are only checked for duplicates within the list.
 	exitCodesPath := fmt.Sprintf("command '%s', exitCodes", cmd.CommandLine)
@@ -393,7 +398,7 @@ func validateCommand(cmd *spec.CommandItem, definedConfigFiles map[string]bool, 
 		if err := validateFlagFileReferences(cmd, definedConfigFiles); err != nil {
 			return err
 		}
-		if err := validateFlagConstraints(cmd, globalFlagNames); err != nil {
+		if err := validateFlagConstraints(cmd, globalFlagNames, globalSources); err != nil {
 			return err
 		}
 	}
@@ -573,10 +578,10 @@ func altSourcePath(cmdLine, itemType string, index, source int) string {
 
 // validateFlagConstraints validates the flags of a command, including that none of them reuse a name
 // or alias reserved by a global flag (global flags are inherited by every command).
-func validateFlagConstraints(cmd *spec.CommandItem, globalFlagNames map[string]string) error {
+func validateFlagConstraints(cmd *spec.CommandItem, globalFlagNames, globalSources map[string]string) error {
 	return validateFlagList(cmd.Flags, func(i int) string {
 		return fmt.Sprintf("command '%s', flags[%d]", cmd.CommandLine, i)
-	}, globalFlagNames)
+	}, globalFlagNames, globalSources)
 }
 
 // validateFlagList checks one scope of flags (the global flags, or the flags of one command):
@@ -587,7 +592,9 @@ func validateFlagConstraints(cmd *spec.CommandItem, globalFlagNames map[string]s
 //   - type-specific rules, e.g.: count flags cannot be variadic or define choices
 //
 // location renders the error path prefix for the flag at the given index.
-func validateFlagList(flags []spec.FlagItem, location func(i int) string, globalFlagNames map[string]string) error {
+func validateFlagList(flags []spec.FlagItem, location func(i int) string, globalFlagNames, globalSources map[string]string) error {
+	// sources maps each alternative source in this scope to the flag that reads it
+	sources := make(map[string]string)
 	// seen holds every name and alias in this scope; names and aliases share one namespace
 	seen := make(map[string]int)
 
@@ -632,6 +639,10 @@ func validateFlagList(flags []spec.FlagItem, location func(i int) string, global
 			seen[alias] = i
 		}
 
+		if err := validateAltSourceUniqueness(flag, sources, globalSources); err != nil {
+			return &ValidationError{Message: err.Error(), Path: location(i)}
+		}
+
 		// Check type-specific rules (e.g.: count flags cannot be variadic or define choices)
 		if err := ValidateFlag(flag); err != nil {
 			return &ValidationError{
@@ -669,6 +680,29 @@ func validateFlagList(flags []spec.FlagItem, location func(i int) string, global
 		}
 	}
 
+	return nil
+}
+
+// validateAltSourceUniqueness checks that a flag does not list the same alternative source twice
+// and that no other flag in scope (or a global flag, `globalSources`) already reads it: two flags
+// fed by one environment variable or config property would silently receive the same value.
+// `sources` accumulates the sources of the flags seen so far in this scope.
+func validateAltSourceUniqueness(flag spec.FlagItem, sources, globalSources map[string]string) error {
+	own := make(map[string]bool, len(flag.AltSources))
+	for _, source := range flag.AltSources {
+		key := source.String()
+		if own[key] {
+			return fmt.Errorf("flag '%s' lists the alternative source '%s' more than once", flag.Name, key)
+		}
+		own[key] = true
+		if other, taken := sources[key]; taken {
+			return fmt.Errorf("flag '%s' reads the alternative source '%s', which flag '%s' already reads", flag.Name, key, other)
+		}
+		if other, taken := globalSources[key]; taken {
+			return fmt.Errorf("flag '%s' reads the alternative source '%s', which global flag '%s' already reads", flag.Name, key, other)
+		}
+		sources[key] = flag.Name
+	}
 	return nil
 }
 

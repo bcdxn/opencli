@@ -545,12 +545,13 @@
           ]
         },
         "alternativeSources": {
-          "description": "Environment variables and config-file properties to read the flag value from when it is not provided on the command line. Resolution order is: the command line, then each source in the order it is defined (stopping at the first source that has a value), then `default`. See `AlternativeSource` for the format of each entry.",
+          "description": "Environment variables and config-file properties to read the flag value from when it is not provided on the command line. Resolution order is: the command line, then each source in the order it is defined (stopping at the first source that has a value), then `default`. Each source may be listed once, and a source may not be read by more than one flag of a command (including the global flags). See `AlternativeSource` for the format of each entry.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/AlternativeSource"
           },
-          "minItems": 1
+          "minItems": 1,
+          "uniqueItems": true
         },
         "hidden": {
           "type": "boolean",

@@ -346,3 +346,48 @@ func TestValidateYAML_DuplicateChoices(t *testing.T) {
 		t.Errorf("distinct choices should validate, got: %v", err)
 	}
 }
+
+// An alternative source is read by one flag: it is not listed twice on a flag and not shared by two flags
+// of a command or by a command flag and a global flag. Different commands may reuse a source.
+func TestValidateYAML_DuplicateAlternativeSources(t *testing.T) {
+	doc := func(global, commands string) []byte {
+		g := ""
+		if global != "" {
+			g = "global:\n  config:\n    yaml: ~/.test.yaml\n  flags:\n" + global
+		}
+		return []byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: Test CLI
+  version: "1.0.0"
+  binary: test
+` + g + "commands:\n" + commands)
+	}
+	flag := func(name, sources string) string {
+		return fmt.Sprintf("      - {name: %s, alternativeSources: %s}\n", name, sources)
+	}
+	cmd := func(name string, flags ...string) string {
+		return "  " + name + ":\n    flags:\n" + strings.Join(flags, "")
+	}
+	rejected := map[string][]byte{
+		"twice on one flag (env)":    doc("", cmd("test", flag("aa", `["$X", "$X"]`))),
+		"twice on one flag (config)": doc("", cmd("test", flag("aa", `["$.a.b", "$.a.b"]`))),
+		"two flags in a command":     doc("", cmd("test", flag("aa", `["$X"]`), flag("bb", `["$Y", "$X"]`))),
+		"two flags, config":          doc("", cmd("test", flag("aa", `["$.a.b"]`), flag("bb", `["$.a.b"]`))),
+		"command flag and global":    doc(flag("aa", `["$X"]`), cmd("test", flag("bb", `["$X"]`))),
+		"two global flags":           doc(flag("aa", `["$X"]`)+flag("bb", `["$X"]`), cmd("test")),
+	}
+	for name, d := range rejected {
+		if err := validate.ValidateYAML(d); err == nil {
+			t.Errorf("%s should be rejected", name)
+		}
+	}
+	// the same source on flags of different commands is fine, as is a distinct source on each flag
+	ok := doc("", cmd("test {command}", flag("aa", `["$X"]`))+cmd("test one", flag("bb", `["$X"]`))+cmd("test two", flag("cc", `["$X", "$Y"]`)))
+	if err := validate.ValidateYAML(ok); err != nil {
+		t.Errorf("a source reused across commands should validate, got: %v", err)
+	}
+	err := validate.ValidateYAML(doc(flag("aa", `["$X"]`), cmd("test", flag("bb", `["$X"]`))))
+	if err == nil || !strings.Contains(err.Error(), "which global flag 'aa' already reads") {
+		t.Errorf("unexpected error: %v", err)
+	}
+}

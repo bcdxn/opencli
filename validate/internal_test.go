@@ -128,7 +128,7 @@ func TestValidateFlagList_SkipsEmptyNamesAndAliases(t *testing.T) {
 		{Name: "", Type: spec.TypeString},
 		{Name: "a", Aliases: []string{"", "", "b"}, Type: spec.TypeString},
 	}
-	if err := validateFlagList(flags, func(i int) string { return "flags" }, nil); err != nil {
+	if err := validateFlagList(flags, func(i int) string { return "flags" }, nil, nil); err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}
 }
