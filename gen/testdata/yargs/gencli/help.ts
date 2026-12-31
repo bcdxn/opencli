@@ -12,6 +12,7 @@ export type UsageFn = () => void;
 // every command and are listed in every command's help.
 const globalFlags: CommandHelpDataFlag[] = [
   { name: "verbose", summary: "increase output verbosity", aliases: ["v"], type: "count" },
+  { name: "include", summary: "include related data in command output", aliases: [], type: "string", isVariadic: true, notesText: "[env: PETSTORE_INCLUDE]" },
 ];
 
 export function defaultHelpFn(cmd: CommandPrintData): void {

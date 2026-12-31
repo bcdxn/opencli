@@ -2,6 +2,7 @@
 // GlobalFlags holds the global (root-level) flag values shared by every action.
 export interface GlobalFlags {
   verbose?: number;
+  include: string[] | undefined;
 }
 
 // Module-level holder for the current invocation's global flag values, set by each generated command handler before calling an action.

@@ -14,6 +14,7 @@ const globalFlags: CommandHelpDataFlag[] = [
   { name: "debug", summary: "enable verbose debug output", aliases: ["v"], type: "boolean" },
   { name: "timeout", summary: "request timeout in seconds", aliases: [], type: "integer", defaultText: "(default 30)" },
   { name: "output-format", summary: "preferred output format", aliases: [], type: "string", defaultText: "(default \"text\")", notesText: "[env: GFLAG_OUTPUT_FORMAT, file: $.greeting.outputFormat]" },
+  { name: "include", summary: "extra data to include in the output", aliases: [], type: "string", isVariadic: true, notesText: "[env: GFLAG_INCLUDE]" },
 ];
 
 export function defaultHelpFn(cmd: CommandPrintData): void {

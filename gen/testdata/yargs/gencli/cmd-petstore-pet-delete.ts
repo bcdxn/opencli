@@ -6,6 +6,11 @@ import {
   GlobalFlags,
   setGlobalFlags,
 } from "./params";
+import {
+  checkAltSource,
+  resolveStringSliceFlag
+} from "./config";
+
 import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors";
 // Local argv shape for this command's builder.
@@ -13,6 +18,7 @@ interface petstorePetDeleteArgs {
   "id": number;
   "apiKey"?: string;
   "verbose"?: number;
+  "include": string[] | undefined;
   help: boolean;
 }
 
@@ -87,12 +93,17 @@ export function newPetstorePetDeleteCmd(
       // number instead and it is raised here as a user input error, before the action runs.
       const _numberErr = takeInvalidNumber();
       if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getPetstorePetDeleteCmdHelpData()));
+      {
+        const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstorePetDeleteCmdHelpData()));
+      }
       const cmdFlags: PetstorePetDeleteFlags = {
         id: argv.id as number,
         apiKey: argv.apiKey as string,
       };
       setGlobalFlags({
         verbose: argv.verbose as number,
+        include: resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]),
       });
       return actions.PetstorePetDelete(cmdFlags);
     },

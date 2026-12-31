@@ -364,6 +364,13 @@ func specGlobalFlags() []spec.FlagItem {
 			Default:    "text",
 			AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "GFLAG_OUTPUT_FORMAT"}, {Type: "$FILE", Property: "$.greeting.outputFormat"}},
 		},
+		{
+			Name:       "include",
+			Summary:    "extra data to include in the output",
+			Type:       "string",
+			Variadic:   true,
+			AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "GFLAG_INCLUDE"}},
+		},
 	}
 }
 

@@ -81,6 +81,19 @@ global:
         Repeat the flag for more detail: `-v` prints progress, `-vv` adds request details and
         `-vvv` adds full request and response bodies. Short flags may be combined (`-vvv`).
       type: count
+    - name: "include"
+      summary: "include related data in command output"
+      description: |
+        Repeat the flag to include more than one kind of related data, e.g.
+        `--include tags --include category`. May also be set with the `PETSTORE_INCLUDE`
+        environment variable.
+      type: string
+      variadic: true
+      choices:
+        - value: tags
+        - value: category
+      alternativeSources:
+        - "$PETSTORE_INCLUDE"
 
 commands:
   petstore {command} <arguments> [flags]:

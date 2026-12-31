@@ -4,6 +4,11 @@ import { newPetstoreStoreOrderPlaceCmd } from "./cmd-petstore-store-order-place"
 import { newPetstoreStoreOrderGetCmd } from "./cmd-petstore-store-order-get";
 import { newPetstoreStoreOrderDeleteCmd } from "./cmd-petstore-store-order-delete";
 import { ActionsInterface } from "./actions";
+import {
+  checkAltSource,
+  resolveStringSliceFlag
+} from "./config";
+
 import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 export function newPetstoreStoreOrderCmd(

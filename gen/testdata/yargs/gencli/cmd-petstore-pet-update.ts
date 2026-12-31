@@ -8,6 +8,11 @@ import {
   GlobalFlags,
   setGlobalFlags,
 } from "./params";
+import {
+  checkAltSource,
+  resolveStringSliceFlag
+} from "./config";
+
 import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
@@ -18,6 +23,7 @@ interface petstorePetUpdateArgs {
   "photoUrls"?: string[] | undefined;
   "tags"?: string[] | undefined;
   "verbose"?: number;
+  "include": string[] | undefined;
   help: boolean;
 }
 
@@ -103,6 +109,10 @@ export function newPetstorePetUpdateCmd(
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstorePetUpdateCmdHelpData()));
         }
       }
+      {
+        const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstorePetUpdateCmdHelpData()));
+      }
       const cmdArgs: PetstorePetUpdateArgs = {
         pathToReqBody: _args.pathToReqBody,
       };
@@ -114,6 +124,7 @@ export function newPetstorePetUpdateCmd(
       };
       setGlobalFlags({
         verbose: argv.verbose as number,
+        include: resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]),
       });
       return actions.PetstorePetUpdate(cmdArgs, cmdFlags);
     },

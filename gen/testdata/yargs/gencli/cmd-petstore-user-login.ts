@@ -8,7 +8,8 @@ import {
 } from "./params";
 import {
   checkAltSource,
-  resolveStringFlag
+  resolveStringFlag,
+  resolveStringSliceFlag
 } from "./config";
 
 import { CommandPrintData } from "./types";
@@ -18,6 +19,7 @@ interface petstoreUserLoginArgs {
   "username": string | undefined;
   "password": string | undefined;
   "verbose"?: number;
+  "include": string[] | undefined;
   help: boolean;
 }
 
@@ -94,12 +96,17 @@ export function newPetstoreUserLoginCmd(
         const _altErr = checkAltSource(["password"], "password", "string", false, [{ type: "$ENV", property: "PETSTORE_PASS" }, { type: "$FILE", property: "$.auth.pass" }]);
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstoreUserLoginCmdHelpData()));
       }
+      {
+        const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstoreUserLoginCmdHelpData()));
+      }
       const cmdFlags: PetstoreUserLoginFlags = {
         username: resolveStringFlag(argv, ["username"], [{ type: "$ENV", property: "PETSTORE_USER" }, { type: "$FILE", property: "$.auth.user" }]),
         password: resolveStringFlag(argv, ["password"], [{ type: "$ENV", property: "PETSTORE_PASS" }, { type: "$FILE", property: "$.auth.pass" }]),
       };
       setGlobalFlags({
         verbose: argv.verbose as number,
+        include: resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]),
       });
       return actions.PetstoreUserLogin(cmdFlags);
     },

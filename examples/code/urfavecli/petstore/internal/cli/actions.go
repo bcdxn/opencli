@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/bcdxn/opencli/spec"
 	"petstorecli/internal/gencli"
@@ -48,6 +49,15 @@ func (a Actions) invoked(ctx context.Context, command string) {
 	}
 	if verbosity >= 3 {
 		fmt.Fprintln(out, "request and response bodies enabled")
+	}
+
+	// The global, repeatable `--include` flag has a generated []PetstoreInclude type.
+	if include := gencli.GlobalFlagsFromContext(ctx).Include; len(include) > 0 {
+		values := make([]string, 0, len(include))
+		for _, v := range include {
+			values = append(values, string(v))
+		}
+		fmt.Fprintf(out, "include: %s\n", strings.Join(values, ","))
 	}
 }
 

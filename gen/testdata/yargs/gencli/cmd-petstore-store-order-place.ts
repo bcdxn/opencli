@@ -8,6 +8,11 @@ import {
   GlobalFlags,
   setGlobalFlags,
 } from "./params";
+import {
+  checkAltSource,
+  resolveStringSliceFlag
+} from "./config";
+
 import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors";
 // Local argv shape for this command's builder.
@@ -18,6 +23,7 @@ interface petstoreStoreOrderPlaceArgs {
   "status"?: string;
   "complete"?: boolean;
   "verbose"?: number;
+  "include": string[] | undefined;
   help: boolean;
 }
 
@@ -105,6 +111,10 @@ export function newPetstoreStoreOrderPlaceCmd(
       // number instead and it is raised here as a user input error, before the action runs.
       const _numberErr = takeInvalidNumber();
       if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getPetstoreStoreOrderPlaceCmdHelpData()));
+      {
+        const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstoreStoreOrderPlaceCmdHelpData()));
+      }
       const cmdArgs: PetstoreStoreOrderPlaceArgs = {
         pathToOrderBody: _args.pathToOrderBody,
       };
@@ -116,6 +126,7 @@ export function newPetstoreStoreOrderPlaceCmd(
       };
       setGlobalFlags({
         verbose: argv.verbose as number,
+        include: resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]),
       });
       return actions.PetstoreStoreOrderPlace(cmdArgs, cmdFlags);
     },

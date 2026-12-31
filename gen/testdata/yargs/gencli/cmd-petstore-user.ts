@@ -8,6 +8,11 @@ import { newPetstoreUserGetCmd } from "./cmd-petstore-user-get";
 import { newPetstoreUserUpdateCmd } from "./cmd-petstore-user-update";
 import { newPetstoreUserDeleteCmd } from "./cmd-petstore-user-delete";
 import { ActionsInterface } from "./actions";
+import {
+  checkAltSource,
+  resolveStringSliceFlag
+} from "./config";
+
 import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 export function newPetstoreUserCmd(

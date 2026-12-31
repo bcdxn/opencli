@@ -49,6 +49,11 @@ export async function run(
       choices: ["text", "json"],
       default: "text",
     })
+    .option("include", {
+      describe: "extra data to include in the output",
+      type: "array",
+      string: true,
+    })
     .demandCommand(1)
     .strictOptions()
     .strictCommands()

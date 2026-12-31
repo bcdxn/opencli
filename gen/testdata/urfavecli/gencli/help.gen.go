@@ -356,6 +356,13 @@ func specGlobalFlags() []spec.FlagItem {
 			Variadic: false,
 			Aliases:  []string{"v"},
 		},
+		{
+			Name:       "include",
+			Summary:    "include related data in command output",
+			Type:       "string",
+			Variadic:   true,
+			AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}},
+		},
 	}
 }
 

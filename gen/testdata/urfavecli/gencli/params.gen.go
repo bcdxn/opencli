@@ -236,9 +236,35 @@ type PetstoreUserDeleteFlags struct {
 	Username string
 }
 
+// PetstoreInclude represents the allowed values for the Include global flag.
+type PetstoreInclude string
+
+const (
+	PetstoreIncludeTags     PetstoreInclude = "tags"
+	PetstoreIncludeCategory PetstoreInclude = "category"
+)
+
+func (v PetstoreInclude) IsValid() bool {
+	switch v {
+	case PetstoreIncludeTags, PetstoreIncludeCategory:
+		return true
+	}
+	return false
+}
+
+// parsePetstoreIncludeSlice converts raw flag values to PetstoreInclude; values are checked with IsValid.
+func parsePetstoreIncludeSlice(in []string) []PetstoreInclude {
+	out := make([]PetstoreInclude, 0, len(in))
+	for _, v := range in {
+		out = append(out, PetstoreInclude(v))
+	}
+	return out
+}
+
 // GlobalFlags holds the global (root-level) flag values shared by every action.
 type GlobalFlags struct {
 	Verbose int
+	Include []PetstoreInclude
 }
 
 // globalFlagsKey is an unexported context key so only this package can set or read the value.

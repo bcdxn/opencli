@@ -57,6 +57,17 @@ global:
         - "$GFLAG_OUTPUT_FORMAT"
         - "$.greeting.outputFormat"
       summary: preferred output format
+    # A repeatable flag with choices (and an alternative source) so the goldens exercise the
+    # []Enum field, per-element validation and the parse<Type>Slice helper for global flags.
+    - name: "include"
+      type: string
+      variadic: true
+      choices:
+        - value: tags
+        - value: category
+      alternativeSources:
+        - "$GFLAG_INCLUDE"
+      summary: extra data to include in the output
 
 commands:
   gflag {command} [flags]:

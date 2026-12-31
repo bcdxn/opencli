@@ -8,7 +8,8 @@ import { ActionsInterface } from "./actions";
 import {
   assertChoice,
   checkAltSource,
-  resolveStringFlag
+  resolveStringFlag,
+  resolveStringSliceFlag
 } from "./config";
 
 import { CommandPrintData } from "./types";

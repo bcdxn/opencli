@@ -37,6 +37,11 @@ export async function run(
       alias: ["v"],
       type: "count",
     })
+    .option("include", {
+      describe: "include related data in command output",
+      type: "array",
+      string: true,
+    })
     .demandCommand(1)
     .strictOptions()
     .strictCommands()

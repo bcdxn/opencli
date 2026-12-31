@@ -7,12 +7,18 @@ import {
   GlobalFlags,
   setGlobalFlags,
 } from "./params";
+import {
+  checkAltSource,
+  resolveStringSliceFlag
+} from "./config";
+
 import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstorePetFindByStatusArgs {
   "status": string;
   "verbose"?: number;
+  "include": string[] | undefined;
   help: boolean;
 }
 
@@ -80,11 +86,16 @@ export function newPetstorePetFindByStatusCmd(
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstorePetFindByStatusCmdHelpData()));
         }
       }
+      {
+        const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstorePetFindByStatusCmdHelpData()));
+      }
       const cmdFlags: PetstorePetFindByStatusFlags = {
         status: argv.status as PetstorePetFindByStatusStatus,
       };
       setGlobalFlags({
         verbose: argv.verbose as number,
+        include: resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]),
       });
       return actions.PetstorePetFindByStatus(cmdFlags);
     },

@@ -5,11 +5,17 @@ import {
   GlobalFlags,
   setGlobalFlags,
 } from "./params";
+import {
+  checkAltSource,
+  resolveStringSliceFlag
+} from "./config";
+
 import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreStoreInventoryArgs {
   "verbose"?: number;
+  "include": string[] | undefined;
   help: boolean;
 }
 
@@ -72,8 +78,13 @@ export function newPetstoreStoreInventoryCmd(
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstoreStoreInventoryCmdHelpData()));
         }
       }
+      {
+        const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstoreStoreInventoryCmdHelpData()));
+      }
       setGlobalFlags({
         verbose: argv.verbose as number,
+        include: resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]),
       });
       return actions.PetstoreStoreInventory();
     },

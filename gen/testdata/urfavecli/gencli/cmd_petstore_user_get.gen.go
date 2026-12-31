@@ -39,9 +39,23 @@ func NewCmdPetstoreUserGet(a ActionsInterface) *cli.Command {
 			cmdFlags := PetstoreUserGetFlags{
 				Username: c.String("username"),
 			}
-			ctx = WithGlobalFlags(ctx, GlobalFlags{
+			if err := checkAltSource(c.IsSet("include"), "include", "string", true, []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstoreUserGetCmd())
+				})
+			}
+			globalFlags := GlobalFlags{
 				Verbose: globalFlagVerboseCount,
-			})
+				Include: parsePetstoreIncludeSlice(resolveStringSliceFlag(c.IsSet("include"), c.StringSlice("include"), []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}})),
+			}
+			for _, v := range globalFlags.Include {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --include flag: "+string(v), func() error {
+						return a.UsageFunc(getSpecPetstoreUserGetCmd())
+					})
+				}
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
 			return a.PetstoreUserGet(ctx, cmdFlags)
 		},
 	}

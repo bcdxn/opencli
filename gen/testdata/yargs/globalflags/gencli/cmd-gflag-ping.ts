@@ -10,7 +10,8 @@ import {
 import {
   assertChoice,
   checkAltSource,
-  resolveStringFlag
+  resolveStringFlag,
+  resolveStringSliceFlag
 } from "./config";
 
 import { CommandPrintData } from "./types";
@@ -20,6 +21,7 @@ interface gflagPingArgs {
   "debug"?: boolean;
   "timeout"?: number;
   "outputFormat": string | undefined;
+  "include": string[] | undefined;
   help: boolean;
 }
 
@@ -90,10 +92,15 @@ export function newGflagPingCmd(
         const _altErr = checkAltSource(["outputFormat", "output-format"], "output-format", "string", false, [{ type: "$ENV", property: "GFLAG_OUTPUT_FORMAT" }, { type: "$FILE", property: "$.greeting.outputFormat" }]);
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getGflagPingCmdHelpData()));
       }
+      {
+        const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "GFLAG_INCLUDE" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getGflagPingCmdHelpData()));
+      }
       setGlobalFlags({
         debug: argv.debug as boolean,
         timeout: argv.timeout as number,
         outputFormat: assertChoice("output-format", (resolveStringFlag(argv, ["outputFormat", "output-format"], [{ type: "$ENV", property: "GFLAG_OUTPUT_FORMAT" }, { type: "$FILE", property: "$.greeting.outputFormat" }])) as GflagOutputFormat | undefined, ["text", "json"]),
+        include: resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "GFLAG_INCLUDE" }]),
       });
       return actions.GflagPing();
     },

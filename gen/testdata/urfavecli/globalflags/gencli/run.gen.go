@@ -121,6 +121,12 @@ func RunArgs(ctx context.Context, actions ActionsInterface, args []string) int {
 		Value: "text",
 		Usage: "preferred output format",
 	})
+	// Global Flags
+	rootCmd.Flags = append(rootCmd.Flags, &cli.StringSliceFlag{
+		Name:  "include",
+		Value: []string{},
+		Usage: "extra data to include in the output",
+	})
 
 	// Run the CLI
 	if err := rootCmd.Run(withDash(ctx, args), args); err != nil {

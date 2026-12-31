@@ -6,6 +6,11 @@ import {
   GlobalFlags,
   setGlobalFlags,
 } from "./params";
+import {
+  checkAltSource,
+  resolveStringSliceFlag
+} from "./config";
+
 import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
@@ -14,6 +19,7 @@ interface petstorePetTagArgs {
   "tags": string[];
   "--"?: string[];
   "verbose"?: number;
+  "include": string[] | undefined;
   help: boolean;
 }
 
@@ -90,6 +96,10 @@ export function newPetstorePetTagCmd(
       if ((_args.tags ?? []).length === 0) {
         throw createBadUserInputError("missing required argument: <tags>", () => actions.usage(getPetstorePetTagCmdHelpData()));
       }
+      {
+        const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstorePetTagCmdHelpData()));
+      }
       const cmdArgs: PetstorePetTagArgs = {
         id: _args.id,
         tags: _args.tags ?? [],
@@ -97,6 +107,7 @@ export function newPetstorePetTagCmd(
       };
       setGlobalFlags({
         verbose: argv.verbose as number,
+        include: resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]),
       });
       return actions.PetstorePetTag(cmdArgs);
     },

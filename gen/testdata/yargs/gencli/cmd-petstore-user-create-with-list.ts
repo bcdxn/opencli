@@ -6,12 +6,18 @@ import {
   GlobalFlags,
   setGlobalFlags,
 } from "./params";
+import {
+  checkAltSource,
+  resolveStringSliceFlag
+} from "./config";
+
 import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreUserCreateWithListArgs {
   "path-to-users-body": string;
   "verbose"?: number;
+  "include": string[] | undefined;
   help: boolean;
 }
 
@@ -83,11 +89,16 @@ export function newPetstoreUserCreateWithListCmd(
       if (_args.pathToUsersBody === undefined) {
         throw createBadUserInputError("missing required argument: <path-to-users-body>", () => actions.usage(getPetstoreUserCreateWithListCmdHelpData()));
       }
+      {
+        const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstoreUserCreateWithListCmdHelpData()));
+      }
       const cmdArgs: PetstoreUserCreateWithListArgs = {
         pathToUsersBody: _args.pathToUsersBody,
       };
       setGlobalFlags({
         verbose: argv.verbose as number,
+        include: resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]),
       });
       return actions.PetstoreUserCreateWithList(cmdArgs);
     },

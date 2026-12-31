@@ -112,6 +112,12 @@ func RunArgs(ctx context.Context, actions ActionsInterface, args []string) int {
 		Config:  cli.BoolConfig{Count: &globalFlagVerboseCount},
 		Usage:   "increase output verbosity",
 	})
+	// Global Flags
+	rootCmd.Flags = append(rootCmd.Flags, &cli.StringSliceFlag{
+		Name:  "include",
+		Value: []string{},
+		Usage: "include related data in command output",
+	})
 
 	// Run the CLI
 	if err := rootCmd.Run(withDash(ctx, args), args); err != nil {

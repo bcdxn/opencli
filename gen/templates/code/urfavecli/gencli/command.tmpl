@@ -190,7 +190,15 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- end}}
 			}
 {{- range .GlobalFlags}}
-{{- if .TypeName}}
+{{- if and .TypeName .IsVariadic}}
+			for _, v := range globalFlags.{{.FieldName}} {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(v), func() error {
+						return a.UsageFunc({{$.SpecFuncName}}())
+					})
+				}
+			}
+{{- else if .TypeName}}
 			if globalFlags.{{.FieldName}} != "" && !globalFlags.{{.FieldName}}.IsValid() {
 				return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(globalFlags.{{.FieldName}}), func() error {
 					return a.UsageFunc({{$.SpecFuncName}}())

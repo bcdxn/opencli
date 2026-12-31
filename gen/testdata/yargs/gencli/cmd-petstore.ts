@@ -5,6 +5,11 @@ import { newPetstorePetCmd } from "./cmd-petstore-pet";
 import { newPetstoreStoreCmd } from "./cmd-petstore-store";
 import { newPetstoreUserCmd } from "./cmd-petstore-user";
 import { ActionsInterface } from "./actions";
+import {
+  checkAltSource,
+  resolveStringSliceFlag
+} from "./config";
+
 import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 export function newPetstoreCmd(

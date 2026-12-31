@@ -7,6 +7,11 @@ import {
   GlobalFlags,
   setGlobalFlags,
 } from "./params";
+import {
+  checkAltSource,
+  resolveStringSliceFlag
+} from "./config";
+
 import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors";
 // Local argv shape for this command's builder.
@@ -20,6 +25,7 @@ interface petstoreUserCreateArgs {
   "phone"?: string;
   "status"?: number;
   "verbose"?: number;
+  "include": string[] | undefined;
   help: boolean;
 }
 
@@ -114,6 +120,10 @@ export function newPetstoreUserCreateCmd(
       // number instead and it is raised here as a user input error, before the action runs.
       const _numberErr = takeInvalidNumber();
       if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getPetstoreUserCreateCmdHelpData()));
+      {
+        const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstoreUserCreateCmdHelpData()));
+      }
       const cmdArgs: PetstoreUserCreateArgs = {
         pathToUserBody: _args.pathToUserBody,
       };
@@ -128,6 +138,7 @@ export function newPetstoreUserCreateCmd(
       };
       setGlobalFlags({
         verbose: argv.verbose as number,
+        include: resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]),
       });
       return actions.PetstoreUserCreate(cmdArgs, cmdFlags);
     },

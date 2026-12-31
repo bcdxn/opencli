@@ -10,6 +10,11 @@ import { newPetstorePetDeleteCmd } from "./cmd-petstore-pet-delete";
 import { newPetstorePetTagCmd } from "./cmd-petstore-pet-tag";
 import { newPetstorePetUploadImageCmd } from "./cmd-petstore-pet-upload-image";
 import { ActionsInterface } from "./actions";
+import {
+  checkAltSource,
+  resolveStringSliceFlag
+} from "./config";
+
 import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 export function newPetstorePetCmd(

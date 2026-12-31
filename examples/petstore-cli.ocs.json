@@ -86,6 +86,15 @@
         "summary": "increase output verbosity",
         "description": "Repeat the flag for more detail: `-v` prints progress, `-vv` adds request details and\n`-vvv` adds full request and response bodies. Short flags may be combined (`-vvv`).\n",
         "type": "count"
+      },
+      {
+        "name": "include",
+        "summary": "include related data in command output",
+        "description": "Repeat the flag to include more than one kind of related data, e.g.\n`--include tags --include category`. May also be set with the `PETSTORE_INCLUDE`\nenvironment variable.\n",
+        "type": "string",
+        "variadic": true,
+        "choices": [{ "value": "tags" }, { "value": "category" }],
+        "alternativeSources": ["$PETSTORE_INCLUDE"]
       }
     ]
   },

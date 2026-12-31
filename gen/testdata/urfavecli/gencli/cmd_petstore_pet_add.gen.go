@@ -43,9 +43,23 @@ func NewCmdPetstorePetAdd(a ActionsInterface) *cli.Command {
 					return a.UsageFunc(getSpecPetstorePetAddCmd())
 				})
 			}
-			ctx = WithGlobalFlags(ctx, GlobalFlags{
+			if err := checkAltSource(c.IsSet("include"), "include", "string", true, []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstorePetAddCmd())
+				})
+			}
+			globalFlags := GlobalFlags{
 				Verbose: globalFlagVerboseCount,
-			})
+				Include: parsePetstoreIncludeSlice(resolveStringSliceFlag(c.IsSet("include"), c.StringSlice("include"), []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}})),
+			}
+			for _, v := range globalFlags.Include {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --include flag: "+string(v), func() error {
+						return a.UsageFunc(getSpecPetstorePetAddCmd())
+					})
+				}
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
 			return a.PetstorePetAdd(ctx, cmdArgs, cmdFlags)
 		},
 	}

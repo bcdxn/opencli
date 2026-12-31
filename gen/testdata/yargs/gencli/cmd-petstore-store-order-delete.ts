@@ -6,12 +6,18 @@ import {
   GlobalFlags,
   setGlobalFlags,
 } from "./params";
+import {
+  checkAltSource,
+  resolveStringSliceFlag
+} from "./config";
+
 import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 // Local argv shape for this command's builder.
 interface petstoreStoreOrderDeleteArgs {
   "id": number;
   "verbose"?: number;
+  "include": string[] | undefined;
   help: boolean;
 }
 
@@ -85,11 +91,16 @@ export function newPetstoreStoreOrderDeleteCmd(
       if (_args.id === undefined) {
         throw createBadUserInputError("missing required argument: <id>", () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
       }
+      {
+        const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstoreStoreOrderDeleteCmdHelpData()));
+      }
       const cmdArgs: PetstoreStoreOrderDeleteArgs = {
         id: _args.id,
       };
       setGlobalFlags({
         verbose: argv.verbose as number,
+        include: resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]),
       });
       return actions.PetstoreStoreOrderDelete(cmdArgs);
     },

@@ -12,7 +12,8 @@ import {
 import {
   assertChoice,
   checkAltSource,
-  resolveStringFlag
+  resolveStringFlag,
+  resolveStringSliceFlag
 } from "./config";
 
 import { CommandPrintData } from "./types";
@@ -23,6 +24,7 @@ interface gflagGreetArgs {
   "debug"?: boolean;
   "timeout"?: number;
   "outputFormat": string | undefined;
+  "include": string[] | undefined;
   help: boolean;
 }
 
@@ -101,6 +103,10 @@ export function newGflagGreetCmd(
         const _altErr = checkAltSource(["outputFormat", "output-format"], "output-format", "string", false, [{ type: "$ENV", property: "GFLAG_OUTPUT_FORMAT" }, { type: "$FILE", property: "$.greeting.outputFormat" }]);
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getGflagGreetCmdHelpData()));
       }
+      {
+        const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "GFLAG_INCLUDE" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getGflagGreetCmdHelpData()));
+      }
       const cmdFlags: GflagGreetFlags = {
         name: assertChoice("name", (resolveStringFlag(argv, ["name"], [{ type: "$ENV", property: "GFLAG_NAME" }, { type: "$FILE", property: "$.greeting.name" }])) as GflagGreetName | undefined, ["alice", "bob"]),
       };
@@ -108,6 +114,7 @@ export function newGflagGreetCmd(
         debug: argv.debug as boolean,
         timeout: argv.timeout as number,
         outputFormat: assertChoice("output-format", (resolveStringFlag(argv, ["outputFormat", "output-format"], [{ type: "$ENV", property: "GFLAG_OUTPUT_FORMAT" }, { type: "$FILE", property: "$.greeting.outputFormat" }])) as GflagOutputFormat | undefined, ["text", "json"]),
+        include: resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "GFLAG_INCLUDE" }]),
       });
       return actions.GflagGreet(cmdFlags);
     },

@@ -87,6 +87,25 @@ Repeat the flag for more detail: `-v` prints progress, `-vv` adds request detail
 
 `count`
 
+##### `--include`
+
+include related data in command output
+
+Repeat the flag to include more than one kind of related data, e.g.
+`--include tags --include category`. May also be set with the `PETSTORE_INCLUDE`
+environment variable.
+
+`string` `enum` `variadic`
+
+###### Supported Values of `--include`
+
+- `tags`
+- `category`
+
+###### Alternative Sources
+
+- `env:$PETSTORE_INCLUDE`
+
 ---
 
 ## Commands

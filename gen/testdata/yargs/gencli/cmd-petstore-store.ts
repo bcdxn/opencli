@@ -3,6 +3,11 @@ import yargs from "yargs";
 import { newPetstoreStoreInventoryCmd } from "./cmd-petstore-store-inventory";
 import { newPetstoreStoreOrderCmd } from "./cmd-petstore-store-order";
 import { ActionsInterface } from "./actions";
+import {
+  checkAltSource,
+  resolveStringSliceFlag
+} from "./config";
+
 import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors";
 export function newPetstoreStoreCmd(

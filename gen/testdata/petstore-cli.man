@@ -71,6 +71,35 @@ Type: \fIcount\fP
 .
 .
 .RE
+
+\fB\-\-include\fP
+.RS 4
+include related data in command output
+.br
+Repeat the flag to include more than one kind of related data, e.g.
+`--include tags --include category`. May also be set with the `PETSTORE_INCLUDE`
+environment variable.
+ 
+.PP
+Type: \fIstring\fP, variadic
+.
+.br
+Allowed values:
+.RS 4
+.br
+\fBtags\fP
+.br
+\fBcategory\fP
+.RE
+.
+.br
+Alternative sources:
+.RS 4
+.br
+env:\fI$PETSTORE_INCLUDE\fR
+.RE
+.
+.RE
 .RE
 .
 .SH CONFIG FILES

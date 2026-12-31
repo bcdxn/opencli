@@ -157,10 +157,12 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 			// that generated handlers validate both CLI values and alternative-sourced
 			// resolved values with IsValid(). The GoType stays the base type (not the
 			// enum name): it is used for resolver lookup in resolveFlagValue, which keys
-			// on "string"/"int64".
+			// on the base type ("string", "[]string", "int64", ...). A variadic flag's struct
+			// field is a slice of the enum and its values are converted with parse<Type>Slice,
+			// exactly as for command flags.
 			flagTypeName := ""
 			var choices []cliChoiceEntry
-			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
+			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 				flagTypeName = binaryPascal + toPascalCase(flag.Name)
 				for _, c := range flag.Choices {
 					valStr := spec.ScalarString(c.Value)
@@ -179,6 +181,7 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 				Default:     urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
 				Summary:     flag.Summary,
 				TypeName:    flagTypeName,
+				IsVariadic:  flag.Variadic,
 				Choices:     choices,
 				Aliases:     flag.Aliases,
 				Accessor:    urfaveCliAccessor(flag.Type, flag.Variadic),
