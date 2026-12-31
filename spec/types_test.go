@@ -375,3 +375,26 @@ func TestScalarString(t *testing.T) {
 }
 
 type namedChoice string
+
+func TestIndexExitCodes(t *testing.T) {
+	idx := spec.IndexExitCodes([]spec.ExitCode{
+		{Code: 0, Category: spec.ExitCategoryOK},
+		{Code: 64, Category: spec.ExitCategoryBadUserInput, Name: "FIRST"},
+		{Code: 65, Category: spec.ExitCategoryBadUserInput, Name: "SECOND"},
+		{Code: 66, Category: "OTHER", Name: "FIRST"},
+	})
+	if got := idx.ByCode[64]; got.Name != "FIRST" {
+		t.Errorf("ByCode[64] = %+v", got)
+	}
+	if got := idx.ByName["FIRST"]; got.Code != 64 {
+		t.Errorf("the first code declared with a name wins, got %+v", got)
+	}
+	// BAD_USER_INPUT_ERROR is declared, so its default (2) is not in effect; INTERNAL_CLI_ERROR is not,
+	// so its default (1) is.
+	if _, ok := idx.ByCode[2]; ok {
+		t.Error("the default of a declared category must not be indexed")
+	}
+	if got := idx.ByCode[1]; got.Category != spec.ExitCategoryInternal {
+		t.Errorf("ByCode[1] = %+v, want the INTERNAL_CLI_ERROR default", got)
+	}
+}

@@ -258,7 +258,7 @@ func runLogicalValidations(doc *spec.Document) error {
 		if doc.Global != nil {
 			globalCodes = doc.Global.ExitCodes
 		}
-		if err := validateCommandTree(doc.Commands, definedConfigFiles, globalFlagNames, newGlobalExitCodes(globalCodes)); err != nil {
+		if err := validateCommandTree(doc.Commands, definedConfigFiles, globalFlagNames, spec.IndexExitCodes(globalCodes)); err != nil {
 			return err
 		}
 	}
@@ -267,7 +267,7 @@ func runLogicalValidations(doc *spec.Document) error {
 }
 
 // validateCommandTree recursively validates a command and its subcommands
-func validateCommandTree(cmd *spec.CommandItem, definedConfigFiles map[string]bool, globalFlagNames map[string]string, globalCodes globalExitCodes) error {
+func validateCommandTree(cmd *spec.CommandItem, definedConfigFiles map[string]bool, globalFlagNames map[string]string, globalCodes spec.ExitCodeIndex) error {
 	// Validate this command
 	if err := validateCommand(cmd, definedConfigFiles, globalFlagNames, globalCodes); err != nil {
 		return err
@@ -319,7 +319,7 @@ func validateSubcommandNames(children []*spec.CommandItem) error {
 }
 
 // validateCommand performs validations on a single command
-func validateCommand(cmd *spec.CommandItem, definedConfigFiles map[string]bool, globalFlagNames map[string]string, globalCodes globalExitCodes) error {
+func validateCommand(cmd *spec.CommandItem, definedConfigFiles map[string]bool, globalFlagNames map[string]string, globalCodes spec.ExitCodeIndex) error {
 	// A command's exit codes document what that command can return. Unlike the global list they get no
 	// implicit defaults, so they are only checked for duplicates within the list.
 	exitCodesPath := fmt.Sprintf("command '%s', exitCodes", cmd.CommandLine)
@@ -329,7 +329,7 @@ func validateCommand(cmd *spec.CommandItem, definedConfigFiles map[string]bool, 
 	if err := validateExitCodeNumbers(cmd.ExitCodes, exitCodesPath); err != nil {
 		return err
 	}
-	if err := globalCodes.validateCommandCodes(cmd.ExitCodes, exitCodesPath); err != nil {
+	if err := validateCommandCodes(globalCodes, cmd.ExitCodes, exitCodesPath); err != nil {
 		return err
 	}
 
@@ -631,50 +631,14 @@ func validateExitCodes(codes []spec.ExitCode) error {
 	return nil
 }
 
-// globalExitCodes is what the whole CLI means by each exit code: the codes declared in global.exitCodes
-// plus the defaults generated code still raises for the built-in categories the document leaves out
-// (OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2).
-type globalExitCodes struct {
-	byCode map[int]spec.ExitCode
-	byName map[string]spec.ExitCode
-}
-
-// newGlobalExitCodes builds the meaning of every exit code from global.exitCodes.
-func newGlobalExitCodes(codes []spec.ExitCode) globalExitCodes {
-	g := globalExitCodes{byCode: make(map[int]spec.ExitCode), byName: make(map[string]spec.ExitCode)}
-	declared := make(map[string]bool)
-	for _, c := range codes {
-		declared[c.Category] = true
-		if _, taken := g.byCode[c.Code]; !taken {
-			g.byCode[c.Code] = c
-		}
-		if _, taken := g.byName[c.Name]; c.Name != "" && !taken {
-			g.byName[c.Name] = c
-		}
-	}
-	// ResolveExitCodes with no collisions is a precondition (validateExitCodes ran first); when it
-	// fails, the defaults below are still the documented ones.
-	for _, d := range []struct {
-		category string
-		code     int
-	}{{spec.ExitCategoryOK, 0}, {spec.ExitCategoryInternal, 1}, {spec.ExitCategoryBadUserInput, 2}} {
-		if !declared[d.category] {
-			if _, taken := g.byCode[d.code]; !taken {
-				g.byCode[d.code] = spec.ExitCode{Code: d.code, Category: d.category}
-			}
-		}
-	}
-	return g
-}
-
 // validateCommandCodes checks that a command's exit codes agree with the CLI-wide meaning of the same
 // number and name: a command may restate a global code, but a number has one category (and one name)
 // everywhere, and a name belongs to one number. Otherwise a caller reading the exit status would get a
 // different answer depending on the command.
-func (g globalExitCodes) validateCommandCodes(codes []spec.ExitCode, path string) error {
+func validateCommandCodes(index spec.ExitCodeIndex, codes []spec.ExitCode, path string) error {
 	for i, c := range codes {
 		at := fmt.Sprintf("%s[%d]", path, i)
-		if global, ok := g.byCode[c.Code]; ok {
+		if global, ok := index.ByCode[c.Code]; ok {
 			if c.Category != global.Category {
 				return &ValidationError{
 					Message: fmt.Sprintf("exit code %d is the category %s here but %s in the CLI's global exit codes; a code means the same thing in every command", c.Code, c.Category, global.Category),
@@ -689,9 +653,9 @@ func (g globalExitCodes) validateCommandCodes(codes []spec.ExitCode, path string
 			}
 		}
 		if c.Name != "" {
-			if global, ok := g.byName[c.Name]; ok && global.Code != c.Code {
+			if byName, ok := index.ByName[c.Name]; ok && byName.Code != c.Code {
 				return &ValidationError{
-					Message: fmt.Sprintf("exit code name %s is code %d here but code %d in the CLI's global exit codes; a name belongs to one code", c.Name, c.Code, global.Code),
+					Message: fmt.Sprintf("exit code name %s is code %d here but code %d in the CLI's global exit codes; a name belongs to one code", c.Name, c.Code, byName.Code),
 					Path:    at,
 				}
 			}

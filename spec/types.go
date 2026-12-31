@@ -304,6 +304,21 @@ const (
 	ExitCategoryBadUserInput = "BAD_USER_INPUT_ERROR"
 )
 
+// Default exit codes of the categories generated code raises, used when a spec does not declare the
+// category.
+const (
+	DefaultExitOK           = 0
+	DefaultExitInternal     = 1
+	DefaultExitBadUserInput = 2
+)
+
+// builtinExitDefaults lists the built-in categories with their default codes, in a fixed order.
+var builtinExitDefaults = []ExitCode{
+	{Code: DefaultExitOK, Category: ExitCategoryOK},
+	{Code: DefaultExitInternal, Category: ExitCategoryInternal},
+	{Code: DefaultExitBadUserInput, Category: ExitCategoryBadUserInput},
+}
+
 // NamedExitCode is a declared exit code that has a `name`, for which generated code emits a constant.
 type NamedExitCode struct {
 	Name  string // as declared, e.g. INVALID_CONFIG
@@ -350,7 +365,7 @@ func ExitCodeConstName(name string) string {
 // a declared code that happens to equal such a default is rejected too. It also rejects names that
 // would produce the same constant, or the same constant as one generated code already uses.
 func ResolveExitCodes(codes []ExitCode) (ResolvedExitCodes, error) {
-	v := ResolvedExitCodes{OK: 0, Internal: 1, BadUserInput: 2}
+	v := ResolvedExitCodes{OK: DefaultExitOK, Internal: DefaultExitInternal, BadUserInput: DefaultExitBadUserInput}
 	// Success is exactly code 0: the schema requires the OK category for code 0 and no other. Check
 	// every declared code, including the ones the first-declared-wins rule below skips, so a document
 	// that did not come through the schema cannot make generated code exit with a success status other
@@ -427,4 +442,34 @@ func ResolveExitCodes(codes []ExitCode) (ResolvedExitCodes, error) {
 		v.Named = append(v.Named, NamedExitCode{Name: c.Name, Const: id, Code: c.Code})
 	}
 	return v, nil
+}
+
+// ExitCodeIndex answers what a CLI-wide exit code number or name means: the codes a spec declares plus
+// the defaults generated code still raises for the built-in categories the spec leaves out. When
+// several codes share a number or a name, the first one declared wins, as in ResolveExitCodes.
+type ExitCodeIndex struct {
+	ByCode map[int]ExitCode
+	ByName map[string]ExitCode
+}
+
+// IndexExitCodes builds the ExitCodeIndex of a list of declared exit codes. It does not check the list;
+// ResolveExitCodes does.
+func IndexExitCodes(codes []ExitCode) ExitCodeIndex {
+	idx := ExitCodeIndex{ByCode: make(map[int]ExitCode), ByName: make(map[string]ExitCode)}
+	declared := make(map[string]bool)
+	for _, c := range codes {
+		declared[c.Category] = true
+		if _, taken := idx.ByCode[c.Code]; !taken {
+			idx.ByCode[c.Code] = c
+		}
+		if _, taken := idx.ByName[c.Name]; c.Name != "" && !taken {
+			idx.ByName[c.Name] = c
+		}
+	}
+	for _, d := range builtinExitDefaults {
+		if _, taken := idx.ByCode[d.Code]; !declared[d.Category] && !taken {
+			idx.ByCode[d.Code] = d
+		}
+	}
+	return idx
 }
