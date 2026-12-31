@@ -163,7 +163,7 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
 				flagTypeName = binaryPascal + toPascalCase(flag.Name)
 				for _, c := range flag.Choices {
-					valStr := fmt.Sprintf("%v", c.Value)
+					valStr := spec.ScalarString(c.Value)
 					choices = append(choices, cliChoiceEntry{
 						ConstName: flagTypeName + toPascalCase(valStr),
 						Value:     valStr,
@@ -344,7 +344,7 @@ func walkUrfaveCliCmdTree(
 				fe.TypeName = methodName + toPascalCase(arg.Name)
 				fe.GoType = goArgFieldType(arg, fe.TypeName)
 				for _, c := range arg.Choices {
-					valStr := fmt.Sprintf("%v", c.Value)
+					valStr := spec.ScalarString(c.Value)
 					fe.Choices = append(fe.Choices, cliChoiceEntry{
 						ConstName: fe.TypeName + toPascalCase(valStr),
 						Value:     valStr,
@@ -367,7 +367,7 @@ func walkUrfaveCliCmdTree(
 					fe.IsVariadic = true
 				}
 				for _, c := range flag.Choices {
-					valStr := fmt.Sprintf("%v", c.Value)
+					valStr := spec.ScalarString(c.Value)
 					fe.Choices = append(fe.Choices, cliChoiceEntry{
 						ConstName: fe.TypeName + toPascalCase(valStr),
 						Value:     valStr,

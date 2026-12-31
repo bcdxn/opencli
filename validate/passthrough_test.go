@@ -57,6 +57,10 @@ func TestValidateYAML_CommandPassthrough(t *testing.T) {
     passthrough:
       summary: forwarded
 `, "name"},
+		"empty name": {`  test run -- <arguments>:
+    passthrough:
+      name: ""
+`, "minLength"},
 		"unknown property": {`  test run -- <arguments>:
     passthrough:
       name: extra
@@ -98,5 +102,17 @@ func TestValidateYAML_DuplicateArgumentNames(t *testing.T) {
 `))
 	if err == nil || !strings.Contains(err.Error(), "duplicate argument name 'a'") {
 		t.Fatalf("expected a duplicate argument name error, got: %v", err)
+	}
+}
+
+// An empty name would become an empty field name in the generated code, so the schema rejects it for
+// an argument as well as for a passthrough.
+func TestValidateYAML_EmptyArgumentName(t *testing.T) {
+	err := validate.ValidateYAML(passthroughDoc(`  test run <a>:
+    args:
+      - name: ""
+`))
+	if err == nil || !strings.Contains(err.Error(), "minLength") {
+		t.Fatalf("expected the schema to reject an empty argument name, got: %v", err)
 	}
 }

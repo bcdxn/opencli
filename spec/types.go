@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -214,28 +215,52 @@ func (a ArgumentItem) Validate() error {
 	return nil
 }
 
+// ScalarString returns the canonical text of a decoded scalar: a string as is, a boolean as true or
+// false, and an integer or float in plain decimal notation with no exponent and no trailing zeros.
+// Decoders represent the same literal differently (1000000 arrives as int64, uint64 or float64), and
+// fmt prints a float64 of 1e6 as `1e+06` but an int64 of the same value as `1000000`, so two values
+// are compared, and a value is turned into generated code or text, through this form instead.
+func ScalarString(v any) string {
+	rv := reflect.ValueOf(v)
+	switch rv.Kind() {
+	case reflect.Invalid:
+		return ""
+	case reflect.String:
+		return rv.String()
+	case reflect.Bool:
+		return strconv.FormatBool(rv.Bool())
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return strconv.FormatInt(rv.Int(), 10)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		return strconv.FormatUint(rv.Uint(), 10)
+	case reflect.Float32, reflect.Float64:
+		return strconv.FormatFloat(rv.Float(), 'f', -1, rv.Type().Bits())
+	}
+	return fmt.Sprint(v)
+}
+
 // DefaultMatchesChoices reports whether a default value is one of the given choices. A default that
 // is a list (the default of a variadic flag) matches when every element is a choice. It is always true
-// when there are no choices or no default. Values are compared by their printed form, because decoders
-// represent the same literal differently (e.g. 5 as int64, uint64 or float64).
+// when there are no choices or no default. Values are compared by their canonical text (see
+// ScalarString), so the same number matches whichever Go type a decoder gave it.
 func DefaultMatchesChoices(def any, choices []Choice) bool {
 	if def == nil || len(choices) == 0 {
 		return true
 	}
 	allowed := make(map[string]bool, len(choices))
 	for _, c := range choices {
-		allowed[fmt.Sprint(c.Value)] = true
+		allowed[ScalarString(c.Value)] = true
 	}
 	rv := reflect.ValueOf(def)
 	if rv.Kind() == reflect.Slice {
 		for i := 0; i < rv.Len(); i++ {
-			if !allowed[fmt.Sprint(rv.Index(i).Interface())] {
+			if !allowed[ScalarString(rv.Index(i).Interface())] {
 				return false
 			}
 		}
 		return true
 	}
-	return allowed[fmt.Sprint(def)]
+	return allowed[ScalarString(def)]
 }
 
 type Choice struct {
@@ -386,12 +411,25 @@ func ExitCodeConstName(name string) string {
 // declared is used. A category the spec does not declare keeps its default of 0, 1 or 2 respectively.
 // Codes that have a name are returned in Named.
 //
-// It returns an error when any two codes collide. The comparison covers every declared code, whatever
+// It returns an error when a code in the OK category is not 0, or code 0 is in another category (success
+// is always exit code 0), and when any two codes collide. The comparison covers every declared code, whatever
 // its category, plus the defaults still in effect for the generator categories the spec leaves out, so
 // a declared code that happens to equal such a default is rejected too. It also rejects names that
 // would produce the same constant, or the same constant as one generated code already uses.
 func ResolveExitCodes(codes []ExitCode) (ResolvedExitCodes, error) {
 	v := ResolvedExitCodes{OK: 0, Internal: 1, BadUserInput: 2}
+	// Success is exactly code 0: the schema requires the OK category for code 0 and no other. Check
+	// every declared code, including the ones the first-declared-wins rule below skips, so a document
+	// that did not come through the schema cannot make generated code exit with a success status other
+	// than 0, or report 0 for a failure.
+	for _, c := range codes {
+		if c.Category == ExitCategoryOK && c.Code != 0 {
+			return v, fmt.Errorf("exit code %d has the category OK, but success is always exit code 0", c.Code)
+		}
+		if c.Code == 0 && c.Category != ExitCategoryOK {
+			return v, fmt.Errorf("exit code 0 has the category %s, but exit code 0 is always the category OK", c.Category)
+		}
+	}
 	declared := make(map[string]bool)
 	for _, c := range codes {
 		if declared[c.Category] {

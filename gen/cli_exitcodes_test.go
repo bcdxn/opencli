@@ -53,9 +53,9 @@ func TestCLI_CustomExitCodes(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[CLIFramework][]string{
-		CobraFramework:     {"ExitCodeOK              int = 3", "ExitCodeInternalErr     int = 10", "ExitCodeBadUserInputErr int = 64"},
-		UrfaveCliFramework: {"ExitCodeOK              int = 3", "ExitCodeInternalErr     int = 10", "ExitCodeBadUserInputErr int = 64"},
-		YargsFramework:     {"OK: 3,", "InternalErr: 10,", "BadUserInputErr: 64,"},
+		CobraFramework:     {"ExitCodeOK              int = 0", "ExitCodeInternalErr     int = 10", "ExitCodeBadUserInputErr int = 64"},
+		UrfaveCliFramework: {"ExitCodeOK              int = 0", "ExitCodeInternalErr     int = 10", "ExitCodeBadUserInputErr int = 64"},
+		YargsFramework:     {"OK: 0,", "InternalErr: 10,", "BadUserInputErr: 64,"},
 	}
 	for fw, snippets := range want {
 		t.Run(string(fw), func(t *testing.T) {
@@ -97,7 +97,7 @@ func unmarshalExitCodesSpec() (*spec.Document, error) {
 		return nil, err
 	}
 	doc.Global.ExitCodes = []spec.ExitCode{
-		{Code: 3, Category: "OK", Summary: "ok"},
+		{Code: 0, Category: "OK", Summary: "ok"},
 		{Code: 10, Category: "INTERNAL_CLI_ERROR", Summary: "internal"},
 		{Code: 64, Category: "BAD_USER_INPUT_ERROR", Summary: "input"},
 	}
@@ -163,5 +163,27 @@ func TestCLI_NamedExitCodes(t *testing.T) {
 			}
 			requireContains(t, string(fw)+" errors", errs, snippets...)
 		})
+	}
+}
+
+// Success is always exit code 0: a document that did not come through the schema cannot make the
+// generated CLI exit with another success status, or report 0 for a failure.
+func TestCLI_SuccessIsAlwaysExitCodeZero(t *testing.T) {
+	for name, codes := range map[string][]spec.ExitCode{
+		"OK with a nonzero code": {{Code: 3, Category: "OK", Summary: "ok"}},
+		"a second OK code":       {{Code: 0, Category: "OK", Summary: "ok"}, {Code: 5, Category: "OK", Summary: "also ok"}},
+		"code 0 for a failure":   {{Code: 0, Category: "INTERNAL_CLI_ERROR", Summary: "internal"}},
+	} {
+		doc, err := unmarshalExitCodesSpec()
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc.Global.ExitCodes = codes
+		for _, fw := range []CLIFramework{CobraFramework, UrfaveCliFramework, YargsFramework} {
+			_, err := CLI(doc, GenCLIWithFramework(fw))
+			if err == nil || !strings.Contains(err.Error(), "always") {
+				t.Errorf("%s / %s: expected the generator to reject it, got: %v", name, fw, err)
+			}
+		}
 	}
 }

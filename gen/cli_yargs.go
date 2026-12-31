@@ -5,7 +5,9 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"math"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -192,7 +194,7 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
 				flagTypeName = binaryPascal + toPascalCase(flag.Name)
 				for _, c := range flag.Choices {
-					valStr := fmt.Sprintf("%v", c.Value)
+					valStr := spec.ScalarString(c.Value)
 					choices = append(choices, yargsChoiceEntry{
 						EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
 						Value:   valStr,
@@ -408,7 +410,7 @@ func walkYargsCmdTree(
 					fe.TSType += "[]"
 				}
 				for _, c := range arg.Choices {
-					valStr := fmt.Sprintf("%v", c.Value)
+					valStr := spec.ScalarString(c.Value)
 					fe.Choices = append(fe.Choices, yargsChoiceEntry{
 						EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
 						Value:   valStr,
@@ -430,7 +432,7 @@ func walkYargsCmdTree(
 				fe.TypeName = methodName + toPascalCase(flag.Name)
 				fe.TSType = fe.TypeName
 				for _, c := range flag.Choices {
-					valStr := fmt.Sprintf("%v", c.Value)
+					valStr := spec.ScalarString(c.Value)
 					fe.Choices = append(fe.Choices, yargsChoiceEntry{
 						EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
 						Value:   valStr,
@@ -459,7 +461,7 @@ func walkYargsCmdTree(
 				argTypeName = methodName + toPascalCase(arg.Name)
 			}
 			for _, c := range arg.Choices {
-				valStr := fmt.Sprintf("%v", c.Value)
+				valStr := spec.ScalarString(c.Value)
 				choices = append(choices, yargsChoiceEntry{
 					EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
 					Value:   valStr,
@@ -494,7 +496,7 @@ func walkYargsCmdTree(
 		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
 			flagTypeName = methodName + toPascalCase(flag.Name)
 			for _, c := range flag.Choices {
-				valStr := fmt.Sprintf("%v", c.Value)
+				valStr := spec.ScalarString(c.Value)
 				choices = append(choices, yargsChoiceEntry{
 					EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
 					Value:   valStr,
@@ -613,22 +615,35 @@ func helpDefaultText(def any) string {
 }
 
 // yargsArgDefaultLit returns the TypeScript literal for a positional argument's default, used when it
-// is not given on the command line, or "" if it has none that applies. The codec has already coerced
-// the default to the argument's declared type.
+// is not given on the command line, or "" if it has none that applies. The codec coerces defaults to
+// string, int64, float64 or bool, but a document handed straight to the generator need not have been
+// through the codec, so every Go integer and float kind is accepted.
 func yargsArgDefaultLit(arg spec.ArgumentItem) string {
 	if !argDefaultApplies(arg) {
 		return ""
 	}
-	switch v := arg.Default.(type) {
-	case string:
-		lit, _ := json.Marshal(v)
+	v := reflect.ValueOf(arg.Default)
+	switch v.Kind() {
+	case reflect.String:
+		lit, _ := json.Marshal(v.String())
 		return string(lit)
-	case int64:
-		return strconv.FormatInt(v, 10)
-	case float64:
-		return strconv.FormatFloat(v, 'f', -1, 64)
-	case bool:
-		return strconv.FormatBool(v)
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return strconv.FormatInt(v.Int(), 10)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		return strconv.FormatUint(v.Uint(), 10)
+	case reflect.Float32, reflect.Float64:
+		f := v.Float()
+		switch {
+		case math.IsNaN(f):
+			return "NaN"
+		case math.IsInf(f, 1):
+			return "Infinity"
+		case math.IsInf(f, -1):
+			return "-Infinity"
+		}
+		return strconv.FormatFloat(f, 'f', -1, v.Type().Bits())
+	case reflect.Bool:
+		return strconv.FormatBool(v.Bool())
 	}
 	return ""
 }

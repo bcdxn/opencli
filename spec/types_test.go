@@ -74,11 +74,11 @@ func TestResolveExitCodes(t *testing.T) {
 		{
 			name: "all three declared",
 			codes: []spec.ExitCode{
-				{Code: 3, Category: "OK"},
+				{Code: 0, Category: "OK"},
 				{Code: 10, Category: "INTERNAL_CLI_ERROR"},
 				{Code: 64, Category: "BAD_USER_INPUT_ERROR"},
 			},
-			want: spec.ResolvedExitCodes{OK: 3, Internal: 10, BadUserInput: 64},
+			want: spec.ResolvedExitCodes{OK: 0, Internal: 10, BadUserInput: 64},
 		},
 		{
 			name: "several codes sharing a category: the first declared wins",
@@ -112,8 +112,8 @@ func TestResolveExitCodes(t *testing.T) {
 		},
 		{
 			name:  "only OK declared keeps the other defaults",
-			codes: []spec.ExitCode{{Code: 5, Category: "OK"}},
-			want:  spec.ResolvedExitCodes{OK: 5, Internal: 1, BadUserInput: 2},
+			codes: []spec.ExitCode{{Code: 0, Category: "OK"}},
+			want:  spec.ResolvedExitCodes{OK: 0, Internal: 1, BadUserInput: 2},
 		},
 		{
 			name:  "only INTERNAL_CLI_ERROR declared keeps the other defaults",
@@ -142,9 +142,24 @@ func TestResolveExitCodes(t *testing.T) {
 			want: spec.ResolvedExitCodes{OK: 0, Internal: 2, BadUserInput: 1},
 		},
 		{
-			name:    "declared code collides with the default of OK",
+			name:    "success is always exit code 0: OK with another code",
+			codes:   []spec.ExitCode{{Code: 3, Category: "OK"}},
+			wantErr: []string{"exit code 3", "category OK", "always exit code 0"},
+		},
+		{
+			name:    "success is always exit code 0: code 0 in another category",
 			codes:   []spec.ExitCode{{Code: 0, Category: "INTERNAL_CLI_ERROR"}},
-			wantErr: []string{"exit code 0", "INTERNAL_CLI_ERROR", "OK (default)"},
+			wantErr: []string{"exit code 0", "INTERNAL_CLI_ERROR", "always the category OK"},
+		},
+		{
+			name:    "success is always exit code 0, even for a code the first-declared-wins rule skips",
+			codes:   []spec.ExitCode{{Code: 0, Category: "OK"}, {Code: 7, Category: "OK", Name: "ALSO_FINE"}},
+			wantErr: []string{"exit code 7", "category OK", "always exit code 0"},
+		},
+		{
+			name:    "code 0 in another category is rejected even when OK is declared as well",
+			codes:   []spec.ExitCode{{Code: 0, Category: "OK"}, {Code: 0, Category: "NOT_FOUND_ERROR"}},
+			wantErr: []string{"exit code 0", "NOT_FOUND_ERROR", "always the category OK"},
 		},
 		{
 			name:    "declared code collides with the default of INTERNAL_CLI_ERROR",
@@ -168,13 +183,13 @@ func TestResolveExitCodes(t *testing.T) {
 			wantErr: []string{"exit code 77", "UNAUTHENTICATED_ERROR", "UNAUTHORIZED_ERROR"},
 		},
 		{
-			name: "all three declared and colliding with each other",
+			name: "declared categories colliding with each other",
 			codes: []spec.ExitCode{
-				{Code: 4, Category: "OK"},
+				{Code: 0, Category: "OK"},
 				{Code: 4, Category: "BAD_USER_INPUT_ERROR"},
-				{Code: 9, Category: "INTERNAL_CLI_ERROR"},
+				{Code: 4, Category: "INTERNAL_CLI_ERROR"},
 			},
-			wantErr: []string{"exit code 4", "OK", "BAD_USER_INPUT_ERROR"},
+			wantErr: []string{"exit code 4", "BAD_USER_INPUT_ERROR", "INTERNAL_CLI_ERROR"},
 		},
 		{
 			name:    "an undeclared default does not collide with itself",
@@ -232,11 +247,11 @@ func TestExitCodeConstName(t *testing.T) {
 }
 
 func TestResolveExitCodes_DoesNotMutateInput(t *testing.T) {
-	codes := []spec.ExitCode{{Code: 3, Category: "OK", Summary: "fine"}, {Code: 10, Category: "INTERNAL_CLI_ERROR"}}
+	codes := []spec.ExitCode{{Code: 0, Category: "OK", Summary: "fine"}, {Code: 10, Category: "INTERNAL_CLI_ERROR"}}
 	if _, err := spec.ResolveExitCodes(codes); err != nil {
 		t.Fatal(err)
 	}
-	if len(codes) != 2 || codes[0].Code != 3 || codes[0].Summary != "fine" || codes[1].Code != 10 {
+	if len(codes) != 2 || codes[0].Code != 0 || codes[0].Summary != "fine" || codes[1].Code != 10 {
 		t.Fatalf("input was modified: %+v", codes)
 	}
 }
@@ -415,6 +430,62 @@ func TestAlternativeSource_YAMLErrors(t *testing.T) {
 		var h holder
 		if err := yaml.Unmarshal([]byte(in), &h); err == nil {
 			t.Errorf("%s: expected an error, got %+v", name, h)
+		}
+	}
+}
+
+func TestScalarString(t *testing.T) {
+	tests := []struct {
+		name string
+		in   any
+		want string
+	}{
+		{"nil", nil, ""},
+		{"string", "fast", "fast"},
+		{"bool true", true, "true"},
+		{"bool false", false, "false"},
+		{"int", 5, "5"},
+		{"negative int8", int8(-5), "-5"},
+		{"int64", int64(1000000), "1000000"},
+		{"uint64 beyond int64", uint64(18446744073709551615), "18446744073709551615"},
+		// fmt prints these as 1e+06 and 1.23456789e+08
+		{"float64 million", float64(1000000), "1000000"},
+		{"float64 nine digits", float64(123456789), "123456789"},
+		{"float64 fraction", 1.5, "1.5"},
+		{"float64 tiny", 0.000001, "0.000001"},
+		{"float32", float32(0.1), "0.1"},
+		{"a named string type", namedChoice("fast"), "fast"},
+		{"anything else", []int{1, 2}, "[1 2]"},
+	}
+	for _, tt := range tests {
+		if got := spec.ScalarString(tt.in); got != tt.want {
+			t.Errorf("%s: ScalarString(%#v) = %q, want %q", tt.name, tt.in, got, tt.want)
+		}
+	}
+}
+
+type namedChoice string
+
+// The same number matches whichever Go type a decoder (or the codec's normalization) gave it: a JSON
+// document decodes choices as float64 while the codec normalizes an integer default to int64.
+func TestDefaultMatchesChoices_NumbersAcrossDecoderTypes(t *testing.T) {
+	tests := []struct {
+		name    string
+		def     any
+		choices []spec.Choice
+		want    bool
+	}{
+		{"int64 default, float64 choice", int64(1000000), []spec.Choice{{Value: float64(1000000)}}, true},
+		{"float64 default, uint64 choice", float64(123456789), []spec.Choice{{Value: uint64(123456789)}}, true},
+		{"int64 default, int choice", int64(5), []spec.Choice{{Value: 5}}, true},
+		{"float64 default, float64 choice", 1.5, []spec.Choice{{Value: 1.5}}, true},
+		{"a list of mixed representations", []int64{1000000, 2000000}, []spec.Choice{{Value: float64(1000000)}, {Value: uint64(2000000)}}, true},
+		{"a different number", int64(1000001), []spec.Choice{{Value: float64(1000000)}}, false},
+		{"a list with a different number", []int64{1000000, 3}, []spec.Choice{{Value: float64(1000000)}}, false},
+	}
+	for _, tt := range tests {
+		if got := spec.DefaultMatchesChoices(tt.def, tt.choices); got != tt.want {
+			t.Errorf("%s: DefaultMatchesChoices(%#v) = %v, want %v", tt.name, tt.def, got, tt.want)
 		}
 	}
 }

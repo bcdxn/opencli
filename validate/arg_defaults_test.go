@@ -84,3 +84,36 @@ func TestValidateYAML_FlagTypeOptionalAndDefaultInChoices(t *testing.T) {
 		t.Errorf("a default that is a choice should validate, got: %v", err)
 	}
 }
+
+// JSON decodes numbers as float64 while the codec normalizes an integer default to int64, so the same
+// number reaches the choices check in two representations; a default that is one of the choices must
+// validate whichever way the document was written.
+func TestValidateJSON_NumericDefaultMatchesChoice(t *testing.T) {
+	doc := func(fragment string) []byte {
+		return []byte(`{
+  "opencliVersion": "` + spec.SchemaVersion + `",
+  "info": {"title": "T", "version": "1.0.0", "binary": "t"},
+  "commands": {
+    "t run [flags]": {
+      ` + fragment + `
+    }
+  }
+}`)
+	}
+	valid := map[string]string{
+		"argument":          `"args": [{"name": "limit", "type": "integer", "default": 1000000, "choices": [{"value": 1000000}, {"value": 2000000}]}]`,
+		"argument 9 digits": `"args": [{"name": "limit", "type": "integer", "default": 123456789, "choices": [{"value": 123456789}]}]`,
+		"flag":              `"flags": [{"name": "limit", "type": "integer", "default": 1000000, "choices": [{"value": 1000000}, {"value": 2000000}]}]`,
+		"number flag":       `"flags": [{"name": "ratio", "type": "number", "default": 1000000, "choices": [{"value": 1000000}]}]`,
+		"variadic flag":     `"flags": [{"name": "limits", "type": "integer", "variadic": true, "default": 1000000, "choices": [{"value": 1000000}]}]`,
+	}
+	for name, fragment := range valid {
+		if err := validate.ValidateJSON(doc(fragment)); err != nil {
+			t.Errorf("%s: should validate, got: %v", name, err)
+		}
+	}
+	err := validate.ValidateJSON(doc(`"args": [{"name": "limit", "type": "integer", "default": 1000001, "choices": [{"value": 1000000}]}]`))
+	if err == nil || !strings.Contains(err.Error(), "not one of its choices") {
+		t.Errorf("a default that is not a choice must still be rejected, got: %v", err)
+	}
+}

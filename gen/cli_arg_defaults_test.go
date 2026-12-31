@@ -1,8 +1,10 @@
 package gen
 
 import (
+	"math"
 	"testing"
 
+	"github.com/bcdxn/opencli/codec"
 	"github.com/bcdxn/opencli/spec"
 )
 
@@ -92,9 +94,73 @@ func TestYargsArgDefaultLit(t *testing.T) {
 		"variadic ignores it":    {spec.ArgumentItem{Variadic: true, Default: "x"}, ""},
 		"passthrough ignores it": {spec.ArgumentItem{Passthrough: true, Default: "x"}, ""},
 		"an unexpected Go type":  {spec.ArgumentItem{Default: []string{"a"}}, ""},
+		// A document passed straight to gen.CLI has not been through the codec, so its defaults may
+		// have any Go numeric type.
+		"int":                 {spec.ArgumentItem{Default: 5}, "5"},
+		"negative int":        {spec.ArgumentItem{Default: -5}, "-5"},
+		"int8":                {spec.ArgumentItem{Default: int8(5)}, "5"},
+		"int16":               {spec.ArgumentItem{Default: int16(5)}, "5"},
+		"int32":               {spec.ArgumentItem{Default: int32(5)}, "5"},
+		"uint":                {spec.ArgumentItem{Default: uint(5)}, "5"},
+		"uint8":               {spec.ArgumentItem{Default: uint8(5)}, "5"},
+		"uint64 beyond int64": {spec.ArgumentItem{Default: uint64(18446744073709551615)}, "18446744073709551615"},
+		"float32":             {spec.ArgumentItem{Default: float32(0.1)}, "0.1"},
+		"a named string type": {spec.ArgumentItem{Default: namedString("fast")}, `"fast"`},
+		"NaN":                 {spec.ArgumentItem{Default: math.NaN()}, "NaN"},
+		"positive infinity":   {spec.ArgumentItem{Default: math.Inf(1)}, "Infinity"},
+		"negative infinity":   {spec.ArgumentItem{Default: math.Inf(-1)}, "-Infinity"},
 	} {
 		if got := yargsArgDefaultLit(tt.arg); got != tt.want {
 			t.Errorf("%s: yargsArgDefaultLit() = %q, want %q", name, got, tt.want)
 		}
 	}
+}
+
+type namedString string
+
+// The default reaches the generated yargs handler whatever Go numeric type the document carries it in:
+// before, an `int` default produced no literal and the action received `undefined`.
+func TestCLI_YargsArgumentDefaultFromUnnormalizedDocument(t *testing.T) {
+	doc := cobraAliasesDoc(t, argDefaultsSpec)
+	// Replace the codec-normalized defaults with the types a hand-built document would carry.
+	for i := range doc.Commands.Commands {
+		cmd := doc.Commands.Commands[i]
+		for j := range cmd.Args {
+			if cmd.Args[j].Name == "count" {
+				cmd.Args[j].Default = 5 // int, not the int64 the codec produces
+			}
+		}
+	}
+	files, err := CLI(doc, GenCLIWithFramework(YargsFramework))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	requireContains(t, "yargs command", string(files["gencli/cmd-test-run.ts"]), `_conv_count(_rest.shift() as string) : 5;`)
+}
+
+// A choice or default written as a large number reads the same in the generated code whichever
+// decoder produced it: JSON gives a float64, which fmt would print as 1e+06.
+func TestCLI_ChoicesAndDefaultsOfLargeNumbersAreCanonical(t *testing.T) {
+	doc, err := codec.UnmarshalJSON([]byte(`{
+  "opencliVersion": "` + spec.SchemaVersion + `",
+  "info": {"title": "T", "version": "1.0.0", "binary": "test"},
+  "commands": {
+    "test run": {
+      "args": [{"name": "limit", "type": "integer", "default": 1000000, "choices": [{"value": 1000000}, {"value": 2000000}]}]
+    }
+  }
+}`))
+	if err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	cobra := generateCobra(t, doc)
+	requireContains(t, "cobra command", cobra["gencli/cmd_test_run.gen.go"], `cmdArgs.Limit = TestRunLimit("1000000")`)
+	requireContains(t, "cobra params", cobra["gencli/params.gen.go"], `= "1000000"`, `= "2000000"`)
+	requireNotContains(t, "cobra params", cobra["gencli/params.gen.go"], "e+06")
+
+	yargs, err := CLI(doc, GenCLIWithFramework(YargsFramework))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	requireNotContains(t, "yargs", string(yargs["gencli/cmd-test-run.ts"]), "e+06")
 }

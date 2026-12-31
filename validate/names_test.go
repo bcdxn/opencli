@@ -155,6 +155,40 @@ func TestValidateYAML_NameAndAliasCollisions(t *testing.T) {
 			wantErr: "duplicate flag alias 'q'",
 		},
 		{
+			name: "two command exit codes with the same number",
+			commands: `  test run:
+    exitCodes:
+      - code: 4
+        category: NOT_FOUND_ERROR
+        name: MISSING
+        summary: a
+      - code: 4
+        category: CONFLICT_ERROR
+        name: CLASH
+        summary: b
+`,
+			wantErr: "duplicate exit code 4 (also defined at index 0)",
+		},
+		{
+			name: "a command exit code that contradicts the global list",
+			commands: `  test run:
+    exitCodes:
+      - code: 2
+        category: CONFLICT_ERROR
+        summary: clash
+`,
+			wantErr: "exit code 2 is the category CONFLICT_ERROR here but BAD_USER_INPUT_ERROR in the CLI's global exit codes",
+		},
+		{
+			name: "a command may restate a built-in exit code",
+			commands: `  test run:
+    exitCodes:
+      - code: 2
+        category: BAD_USER_INPUT_ERROR
+        summary: bad input
+`,
+		},
+		{
 			name: "flag names are checked per command, not across commands",
 			commands: `  test {command}:
     kind: group

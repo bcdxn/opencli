@@ -131,7 +131,7 @@ func goArgDefaultLit(arg spec.ArgumentItem) string {
 	if !argDefaultApplies(arg) {
 		return ""
 	}
-	return strconv.Quote(fmt.Sprint(arg.Default))
+	return strconv.Quote(spec.ScalarString(arg.Default))
 }
 
 // specArgDefaultLit returns the Go literal of an argument's default for the embedded spec that help
