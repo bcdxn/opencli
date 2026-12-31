@@ -76,8 +76,8 @@ type cobraCommandFileTmplData struct {
 	commandFileCoreTmplData
 	PackageName  string // always "gencli"
 	ChildImports []subCmdImport
-	CobraArgs    []cobraArgEntry
-	CobraFlags   []cobraFlagEntry
+	GoArgs       []goArgEntry
+	GoFlags      []cobraFlagEntry
 	GlobalFlags  []cobraFlagEntry // non-help/version global flags, shared by all leaf commands
 	// HasPassthroughArg / HasPositionalArg describe the command's arguments so the generated
 	// RunE only declares the variables it uses.
@@ -96,27 +96,6 @@ type subCmdImport struct {
 	FuncName string // NewCmdPet, NewCmdPetAdd, ...
 	Segment  string // original segment name, for getSpec*Cmd
 	Summary  string // for getSpec*Cmd
-}
-
-// cobraArgEntry describes how to bind a positional argument in a cobra command.
-type cobraArgEntry struct {
-	Name       string // the argument's name in the spec, used in error messages
-	FieldName  string
-	Position   int // index among the positional arguments (passthrough arguments are not positional)
-	IsRequired bool
-	TypeName   string // non-empty when the struct field uses a generated type (needs cast)
-	IsVariadic bool   // collects every remaining positional value
-	// IsPassthrough marks an argument collected from everything after the `--` terminator.
-	IsPassthrough bool
-	// DefaultLit is the Go literal of the argument's default, used when it is not given on the command
-	// line; empty when there is none. It has the argument's own type.
-	DefaultLit string
-	// ParseFn is the generated function that parses a typed (integer, number or boolean) argument from
-	// its text, and Expected the hint appended to the error for a bad value; both are empty for a
-	// string argument. ChoiceLits are the Go literals the parsed value must be one of (when it has choices).
-	ParseFn    string
-	Expected   string
-	ChoiceLits []string
 }
 
 // cobraFlagEntry describes how to bind a flag in a cobra command.
@@ -190,12 +169,7 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 			// lookup in resolveFlagValue, which keys on the base type ("string", "[]string",
 			// "int64", ...). A variadic flag's struct field is a slice of the enum and its values
 			// are converted with parse<Type>Slice, exactly as for command flags.
-			flagTypeName := ""
-			var choices []cliChoiceEntry
-			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
-				flagTypeName = binaryPascal + toPascalCase(flag.Name)
-				choices = goChoiceEntries(flag.Choices, flagTypeName)
-			}
+			flagTypeName, choices := goFlagEnum(flag, binaryPascal)
 
 			globalFlags = append(globalFlags, cobraFlagEntry{
 				FieldName:    toPascalCase(flag.Name),
@@ -224,7 +198,7 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 	// additionally requires the generated config code to import a JSONPath library.
 	hasAltSources, hasFileAltSource := scanCobraAltSources(globalFlags)
 	for i := range cmdFiles {
-		cmdHasAlt, cmdHasFile := scanCobraAltSources(cmdFiles[i].CobraFlags)
+		cmdHasAlt, cmdHasFile := scanCobraAltSources(cmdFiles[i].GoFlags)
 		hasAltSources = hasAltSources || cmdHasAlt
 		hasFileAltSource = hasFileAltSource || cmdHasFile
 	}
@@ -248,12 +222,12 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 	allCmdsData.HasRequiredFlags = anyMustBeGiven(globalFlags)
 	allCmdsData.HasValueHelpers = anyChoiceLits(globalFlags, func(f cobraFlagEntry) []string { return f.ChoiceLits })
 	for i := range cmdFiles {
-		allCmdsData.HasRequiredFlags = allCmdsData.HasRequiredFlags || anyMustBeGiven(cmdFiles[i].CobraFlags)
-		allCmdsData.HasShortAliases = allCmdsData.HasShortAliases || hasExtraShorts(cmdFiles[i].CobraFlags)
-		for _, arg := range cmdFiles[i].CobraArgs {
+		allCmdsData.HasRequiredFlags = allCmdsData.HasRequiredFlags || anyMustBeGiven(cmdFiles[i].GoFlags)
+		allCmdsData.HasShortAliases = allCmdsData.HasShortAliases || hasExtraShorts(cmdFiles[i].GoFlags)
+		for _, arg := range cmdFiles[i].GoArgs {
 			allCmdsData.HasValueHelpers = allCmdsData.HasValueHelpers || arg.ParseFn != ""
 		}
-		allCmdsData.HasValueHelpers = allCmdsData.HasValueHelpers || anyChoiceLits(cmdFiles[i].CobraFlags, func(f cobraFlagEntry) []string { return f.ChoiceLits })
+		allCmdsData.HasValueHelpers = allCmdsData.HasValueHelpers || anyChoiceLits(cmdFiles[i].GoFlags, func(f cobraFlagEntry) []string { return f.ChoiceLits })
 	}
 
 	funcMap := cobraTemplateFuncMap()
@@ -361,33 +335,10 @@ func walkCmdTree(
 			FlagsTypeName: methodName + "Flags",
 		}
 		for _, arg := range cmd.Args {
-			fe := cliFieldEntry{
-				FieldName: toPascalCase(arg.Name),
-				GoType:    goArgGoType(arg),
-			}
-			if goArgIsEnum(arg) {
-				fe.TypeName = methodName + toPascalCase(arg.Name)
-				fe.GoType = goArgFieldType(arg, fe.TypeName)
-				fe.Choices = goChoiceEntries(arg.Choices, fe.TypeName)
-			}
-			entry.Args = append(entry.Args, fe)
+			entry.Args = append(entry.Args, newGoArgField(arg, methodName))
 		}
-
 		for _, flag := range cmd.Flags {
-			fe := cliFieldEntry{
-				FieldName: toPascalCase(flag.Name),
-				GoType:    toGoType(flag.Type, flag.Variadic),
-			}
-			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
-				fe.TypeName = methodName + toPascalCase(flag.Name)
-				fe.GoType = fe.TypeName
-				if flag.Variadic {
-					fe.GoType = "[]" + fe.TypeName
-					fe.IsVariadic = true
-				}
-				fe.Choices = goChoiceEntries(flag.Choices, fe.TypeName)
-			}
-			entry.Flags = append(entry.Flags, fe)
+			entry.Flags = append(entry.Flags, newGoFlagField(flag, methodName))
 		}
 
 		*leafCommands = append(*leafCommands, entry)
@@ -395,32 +346,15 @@ func walkCmdTree(
 
 	var specArgs []specArgEntry
 	var specFlags []specFlagEntry
-	var cobraArgs []cobraArgEntry
+	var cobraArgs []goArgEntry
 	var cobraFlags []cobraFlagEntry
 
 	positions := positionalArgIndexes(cmd.Args)
 	hasPassthroughArg, hasPositionalArg, hasRequiredPositionalArg := false, false, false
 	maxPositional, hasVariadicPositional := 0, false
 	for i, arg := range cmd.Args {
-		argTypeName := ""
-		if goArgIsEnum(arg) {
-			argTypeName = methodName + toPascalCase(arg.Name)
-		}
-		parseFn, parseExpected := goArgParse(arg)
 		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, Default: specArgDefault(arg)})
-		cobraArgs = append(cobraArgs, cobraArgEntry{
-			Name:          arg.Name,
-			FieldName:     toPascalCase(arg.Name),
-			Position:      positions[i],
-			IsRequired:    arg.Required,
-			TypeName:      argTypeName,
-			IsVariadic:    arg.Variadic && !arg.Passthrough,
-			IsPassthrough: arg.Passthrough,
-			DefaultLit:    goArgDefaultLit(arg),
-			ParseFn:       parseFn,
-			Expected:      parseExpected,
-			ChoiceLits:    goArgChoiceLits(arg),
-		})
+		cobraArgs = append(cobraArgs, newGoArgEntry(arg, positions[i], methodName))
 		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
 		hasPositionalArg = hasPositionalArg || !arg.Passthrough
 		if !arg.Passthrough {
@@ -431,10 +365,7 @@ func walkCmdTree(
 	}
 
 	for _, flag := range cmd.Flags {
-		flagTypeName := ""
-		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
-			flagTypeName = methodName + toPascalCase(flag.Name)
-		}
+		flagTypeName, _ := goFlagEnum(flag, methodName)
 		shorthand, extraShorts, extraAliases := cobraSplitAliases(flag.Aliases)
 		specFlags = append(specFlags, newSpecFlagEntry(flag))
 		cobraFlags = append(cobraFlags, cobraFlagEntry{
@@ -469,13 +400,13 @@ func walkCmdTree(
 		commandFileCoreTmplData:  cmdCore,
 		PackageName:              "gencli",
 		ChildImports:             childImports,
-		CobraArgs:                cobraArgs,
+		GoArgs:                   cobraArgs,
 		HasPassthroughArg:        hasPassthroughArg,
 		HasPositionalArg:         hasPositionalArg,
 		MaxPositional:            maxPositional,
 		HasVariadicPositional:    hasVariadicPositional,
 		HasRequiredPositionalArg: hasRequiredPositionalArg,
-		CobraFlags:               cobraFlags,
+		GoFlags:                  cobraFlags,
 	}
 	*cmdFiles = append(*cmdFiles, cmdFile)
 
@@ -509,6 +440,9 @@ func renderCobraTemplate(tmplPath string, funcMap template.FuncMap, data any) ([
 	t, err := template.New(filepath.Base(tmplPath)).Funcs(funcMap).Parse(string(content))
 	if err != nil {
 		return nil, fmt.Errorf("parsing template %s: %w", tmplPath, err)
+	}
+	if t, err = parseGoCommonTemplates(t); err != nil {
+		return nil, err
 	}
 
 	var buf bytes.Buffer
@@ -549,7 +483,10 @@ func cobraTemplateFuncMap() template.FuncMap {
 		"hasDefault":       hasDefault,
 		"goDefaultLiteral": goDefaultLiteral,
 		"specFlagDefault":  func(e specFlagEntry) string { return cobraDefaultVal(e.Default, e.Type, e.Variadic) },
-		"hasExtraShorts":   hasExtraShorts,
+		"flagChecks":       goFlagChecks,
+		// flagGiven is how cobra asks whether a flag was given on the command line
+		"flagGiven":      func(name string) string { return fmt.Sprintf("c.Flags().Changed(%q)", name) },
+		"hasExtraShorts": hasExtraShorts,
 		"hasExtraAliases": func(flags []cobraFlagEntry) bool {
 			for _, f := range flags {
 				if len(f.ExtraAliases) > 0 {
