@@ -2,6 +2,7 @@
 import yargs from "yargs";
 import { ActionsInterface } from "./actions.gen";
 import {
+  PetstorePetFindByStatusArgs,
   PetstorePetFindByStatusFlags,
   PetstorePetFindByStatusStatus,
   PetstoreInclude,
@@ -19,6 +20,7 @@ import { CommandPrintData } from "./types.gen";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors.gen";
 // Local argv shape for this command's builder.
 interface petstorePetFindByStatusArgs {
+  "limit"?: number;
   "status": string;
   "verbose"?: number;
   "include": string[] | undefined;
@@ -85,6 +87,14 @@ export function newPetstorePetFindByStatusCmd(
       const _args: Record<string, any> = {};
       {
         const _rest = argv._.slice(2).map(String);
+        // One converter for this argument's values, scalar or variadic: it checks the type and the
+        // choices and reports a bad value as bad user input.
+        const _conv_limit = (v: string): any => {
+          const n = Number(v);
+          if (v.trim() === "" || !Number.isInteger(n)) throw createBadUserInputError(`invalid value for limit argument: ${v} (expected an integer)`, () => actions.usage(getPetstorePetFindByStatusCmdHelpData()));
+          return n;
+        };
+        _args.limit = _rest.length > 0 ? _conv_limit(_rest.shift() as string) : 10;
         if (_rest.length > 0) {
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstorePetFindByStatusCmdHelpData()));
         }
@@ -93,6 +103,9 @@ export function newPetstorePetFindByStatusCmd(
         const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]);
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstorePetFindByStatusCmdHelpData()));
       }
+      const cmdArgs: PetstorePetFindByStatusArgs = {
+        limit: _args.limit,
+      };
       const cmdFlags: PetstorePetFindByStatusFlags = {
         status: argv.status as PetstorePetFindByStatusStatus,
       };
@@ -100,7 +113,7 @@ export function newPetstorePetFindByStatusCmd(
         verbose: argv.verbose as number,
         include: assertChoice("include", (resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }])) as PetstoreInclude[] | undefined, ["tags", "category"]),
       });
-      return actions.PetstorePetFindByStatus(cmdFlags);
+      return actions.PetstorePetFindByStatus(cmdArgs, cmdFlags);
     },
   };
 }
@@ -111,10 +124,16 @@ function getPetstorePetFindByStatusCmdHelpData(): CommandPrintData {
     commandLine: "petstore pet find-by-status",
     summary: "Find pets by status",
     visibleChildren: false,
-    visibleArgs: false,
+    visibleArgs: true,
     visibleFlags: true,
+    argsModifiers: [
+      "<arguments>",
+    ],
     flagsModifiers: [
       "[flags]",
+    ],
+    args: [
+      { name: "limit", summary: "The most pets to return", isRequired: false, defaultText: "(default 10)" },
     ],
     flags: [
       { name: "status", summary: "The status to filter pets by", aliases: [], type: "string", notesText: "(required)" },

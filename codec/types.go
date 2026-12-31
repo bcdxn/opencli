@@ -12,7 +12,7 @@ type rawDocument struct {
 	Info           spec.Info                       `json:"info" yaml:"info"`
 	Install        []spec.InstallMethod            `json:"install,omitempty" yaml:"install,omitempty"`
 	Global         *spec.Global                    `json:"global,omitempty" yaml:"global,omitempty"`
-	Commands       *ds.Map[string, rawCommandItem] `json:"commands" yaml:"commands"`
+	Commands       *ds.Map[string, rawCommandItem] `json:"commands,omitempty" yaml:"commands,omitempty"`
 }
 
 type rawCommandItem struct {

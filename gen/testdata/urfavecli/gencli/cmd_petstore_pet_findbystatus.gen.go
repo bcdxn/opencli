@@ -19,10 +19,22 @@ func NewCmdPetstorePetFindByStatus(a ActionsInterface) *cli.Command {
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
-			// Values beyond the declared positional arguments are not understood by the command.
 			positional := positionalArgs(ctx, c)
+			cmdArgs := PetstorePetFindByStatusArgs{}
 			if len(positional) > 0 {
-				return BadUserInput("unknown argument "+strconv.Quote(positional[0]), func() error {
+				v, ok := parseIntegerArg(positional[0])
+				if !ok {
+					return BadUserInput("invalid value for Limit argument: "+positional[0]+" (expected an integer)", func() error {
+						return a.UsageFunc(getSpecPetstorePetFindByStatusCmd())
+					})
+				}
+				cmdArgs.Limit = v
+			} else {
+				cmdArgs.Limit = 10
+			}
+			// Values beyond the declared positional arguments are not understood by the command.
+			if len(positional) > 1 {
+				return BadUserInput("unknown argument "+strconv.Quote(positional[1]), func() error {
 					return a.UsageFunc(getSpecPetstorePetFindByStatusCmd())
 				})
 			}
@@ -61,7 +73,7 @@ func NewCmdPetstorePetFindByStatus(a ActionsInterface) *cli.Command {
 				}
 			}
 			ctx = WithGlobalFlags(ctx, globalFlags)
-			return a.PetstorePetFindByStatus(ctx, cmdFlags)
+			return a.PetstorePetFindByStatus(ctx, cmdArgs, cmdFlags)
 		},
 	}
 	cmd.Flags = append(cmd.Flags, &cli.StringFlag{
@@ -80,10 +92,16 @@ func getSpecPetstorePetFindByStatusCmd() *spec.CommandItem {
 		Summary:         "Find pets by status",
 		Description:     "",
 		VisibleChildren: false,
-		VisibleArgs:     false,
+		VisibleArgs:     true,
 		VisibleFlags:    true,
+		ArgsModifiers: []string{
+			"<arguments>",
+		},
 		FlagsModifiers: []string{
 			"[flags]",
+		},
+		Args: []spec.ArgumentItem{
+			{Name: "limit", Summary: "The most pets to return", Default: 10},
 		},
 		Flags: []spec.FlagItem{
 			{

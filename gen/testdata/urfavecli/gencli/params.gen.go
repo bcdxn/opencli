@@ -85,6 +85,11 @@ func (v PetstorePetFindByStatusStatus) IsValid() bool {
 	return false
 }
 
+// PetstorePetFindByStatusArgs holds the positional arguments for the PetstorePetFindByStatus action.
+type PetstorePetFindByStatusArgs struct {
+	Limit int64
+}
+
 // PetstorePetFindByStatusFlags holds the flag values for the PetstorePetFindByStatus action.
 type PetstorePetFindByStatusFlags struct {
 	Status PetstorePetFindByStatusStatus
@@ -92,7 +97,8 @@ type PetstorePetFindByStatusFlags struct {
 
 // PetstorePetFindByTagsFlags holds the flag values for the PetstorePetFindByTags action.
 type PetstorePetFindByTagsFlags struct {
-	Tags []string
+	Tags     []string
+	PageSize int64
 }
 
 // PetstorePetGetFlags holds the flag values for the PetstorePetGet action.

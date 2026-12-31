@@ -101,8 +101,11 @@ func buildSpecDoc(rawDoc *rawDocument) (*spec.Document, error) {
 	doc.Install = rawDoc.Install
 	doc.OpenCLIVersion = rawDoc.OpenCLIVersion
 
-	for _, rawCmd := range rawDoc.Commands.Entries() {
-		insertCommand(&doc, rawCmd.Key, rawCmd.Value)
+	// `commands` is optional in the schema: a document without it has no command tree.
+	if rawDoc.Commands != nil {
+		for _, rawCmd := range rawDoc.Commands.Entries() {
+			insertCommand(&doc, rawCmd.Key, rawCmd.Value)
+		}
 	}
 	// run post processing to add/update values after building hierarchical command structure
 	if err := postProcessing(&doc); err != nil {
@@ -667,10 +670,13 @@ func convertToRawDoc(doc *spec.Document) *rawDocument {
 		Info:           doc.Info,
 		Install:        doc.Install,
 		Global:         doc.Global,
-		Commands:       ds.NewMap[string, rawCommandItem](),
 	}
 
-	convertToRawCommands(doc.Commands, rawDoc)
+	// A document without commands is written without a `commands` section.
+	if doc.Commands != nil {
+		rawDoc.Commands = ds.NewMap[string, rawCommandItem]()
+		convertToRawCommands(doc.Commands, rawDoc)
+	}
 
 	return rawDoc
 }

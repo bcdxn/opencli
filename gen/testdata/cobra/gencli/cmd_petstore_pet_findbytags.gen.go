@@ -9,6 +9,7 @@ import (
 
 func NewCmdPetstorePetFindByTags(a ActionsInterface) *cobra.Command {
 	var flagTags []string
+	var flagPageSize int64
 	command := &cobra.Command{
 		Use:   "find-by-tags",
 		Short: "Find pets by tags",
@@ -21,8 +22,21 @@ func NewCmdPetstorePetFindByTags(a ActionsInterface) *cobra.Command {
 					return a.UsageFunc(getSpecPetstorePetFindByTagsCmd())
 				})
 			}
+			if err := checkAltSource(c.Flags().Changed("page-size"), "page-size", "integer", false, []AltSource{{Type: "$ENV", Property: "PETSTORE_PAGE_SIZE"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstorePetFindByTagsCmd())
+				})
+			}
 			cmdFlags := PetstorePetFindByTagsFlags{
-				Tags: flagTags,
+				Tags:     flagTags,
+				PageSize: resolveInt64Flag(c.Flags(), "page-size", []AltSource{{Type: "$ENV", Property: "PETSTORE_PAGE_SIZE"}}),
+			}
+			if c.Flags().Changed("page-size") || altSourceGiven([]AltSource{{Type: "$ENV", Property: "PETSTORE_PAGE_SIZE"}}) {
+				if !argIn(cmdFlags.PageSize, 10, 25, 50) {
+					return BadUserInput("invalid value for --page-size flag: "+valueText(cmdFlags.PageSize), func() error {
+						return a.UsageFunc(getSpecPetstorePetFindByTagsCmd())
+					})
+				}
 			}
 			ctx := c.Context()
 			if err := checkAltSource(c.Flags().Changed("include"), "include", "string", true, []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}}); err != nil {
@@ -48,6 +62,7 @@ func NewCmdPetstorePetFindByTags(a ActionsInterface) *cobra.Command {
 	command.SilenceErrors = true
 	command.SilenceUsage = true
 	command.Flags().StringArrayVarP(&flagTags, "tags", "", []string{}, "The tags to filter pets by")
+	command.Flags().Int64VarP(&flagPageSize, "page-size", "", 0, "The number of pets per page")
 	command.SetHelpFunc(func(_ *cobra.Command, _ []string) {
 		a.HelpFunc(getSpecPetstorePetFindByTagsCmd())
 	})
@@ -76,6 +91,13 @@ func getSpecPetstorePetFindByTagsCmd() *spec.CommandItem {
 				Summary:  "The tags to filter pets by",
 				Type:     "string",
 				Variadic: true,
+			},
+			{
+				Name:       "page-size",
+				Summary:    "The number of pets per page",
+				Type:       "integer",
+				Variadic:   false,
+				AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "PETSTORE_PAGE_SIZE"}},
 			},
 		},
 	}

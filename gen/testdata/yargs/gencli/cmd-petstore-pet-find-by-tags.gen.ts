@@ -11,14 +11,16 @@ import {
 import {
   assertChoice,
   checkAltSource,
+  resolveNumberFlag,
   resolveStringSliceFlag
 } from "./config.gen";
 
 import { CommandPrintData } from "./types.gen";
-import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError } from "./errors.gen";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors.gen";
 // Local argv shape for this command's builder.
 interface petstorePetFindByTagsArgs {
   "tags"?: string[] | undefined;
+  "pageSize": number | undefined;
   "verbose"?: number;
   "include": string[] | undefined;
   help: boolean;
@@ -41,6 +43,11 @@ export function newPetstorePetFindByTagsCmd(
         .option("tags", {
           type: "array",
           string: true,
+        })
+        .option("page-size", {
+          type: "number",
+          coerce: numberCoerce("page-size", true),
+          choices: [10, 25, 50],
         })
         .help(false)
         .option("help", {
@@ -87,12 +94,21 @@ export function newPetstorePetFindByTagsCmd(
           throw createBadUserInputError(`unknown argument ${JSON.stringify(_rest[0])}`, () => actions.usage(getPetstorePetFindByTagsCmdHelpData()));
         }
       }
+      // yargs wraps errors thrown while coercing option values, so numberCoerce records a bad
+      // number instead and it is raised here as a user input error, before the action runs.
+      const _numberErr = takeInvalidNumber();
+      if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getPetstorePetFindByTagsCmdHelpData()));
+      {
+        const _altErr = checkAltSource(["pageSize", "page-size"], "page-size", "integer", false, [{ type: "$ENV", property: "PETSTORE_PAGE_SIZE" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstorePetFindByTagsCmdHelpData()));
+      }
       {
         const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]);
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstorePetFindByTagsCmdHelpData()));
       }
       const cmdFlags: PetstorePetFindByTagsFlags = {
         tags: argv.tags as string[],
+        pageSize: assertChoice("page-size", (resolveNumberFlag(argv, ["pageSize", "page-size"], [{ type: "$ENV", property: "PETSTORE_PAGE_SIZE" }])) as number | undefined, ["10", "25", "50"]),
       };
       setGlobalFlags({
         verbose: argv.verbose as number,
@@ -116,6 +132,7 @@ function getPetstorePetFindByTagsCmdHelpData(): CommandPrintData {
     ],
     flags: [
       { name: "tags", summary: "The tags to filter pets by", aliases: [], type: "string", isVariadic: true },
+      { name: "page-size", summary: "The number of pets per page", aliases: [], type: "integer", notesText: "[env: PETSTORE_PAGE_SIZE]" },
     ],
   };
 }

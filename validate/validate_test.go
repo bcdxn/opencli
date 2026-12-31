@@ -553,3 +553,16 @@ func TestValidate_MalformedDocuments(t *testing.T) {
 		t.Error("expected a schema error from ValidateYAML")
 	}
 }
+
+// `commands` is optional in the schema: a document with only `info` is valid, and checking it must not
+// crash on the missing command tree.
+func TestValidate_DocumentWithoutCommands(t *testing.T) {
+	yamlDoc := "opencliVersion: " + spec.SchemaVersion + "\ninfo:\n  title: T\n  version: 1.0.0\n  binary: t\n"
+	if err := validate.ValidateYAML([]byte(yamlDoc)); err != nil {
+		t.Errorf("YAML: expected a valid document, got: %v", err)
+	}
+	jsonDoc := `{"opencliVersion":"` + spec.SchemaVersion + `","info":{"title":"T","version":"1.0.0","binary":"t"}}`
+	if err := validate.ValidateJSON([]byte(jsonDoc)); err != nil {
+		t.Errorf("JSON: expected a valid document, got: %v", err)
+	}
+}

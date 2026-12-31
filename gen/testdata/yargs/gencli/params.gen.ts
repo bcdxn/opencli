@@ -75,6 +75,11 @@ export enum PetstorePetFindByStatusStatus {
   SOLD = "sold",
 }
 
+// PetstorePetFindByStatusArgs holds the positional arguments for the PetstorePetFindByStatus action.
+export interface PetstorePetFindByStatusArgs {
+  limit: number | undefined;
+}
+
 // PetstorePetFindByStatusFlags holds the flag values for the PetstorePetFindByStatus action.
 export interface PetstorePetFindByStatusFlags {
   status: PetstorePetFindByStatusStatus;
@@ -83,6 +88,7 @@ export interface PetstorePetFindByStatusFlags {
 // PetstorePetFindByTagsFlags holds the flag values for the PetstorePetFindByTags action.
 export interface PetstorePetFindByTagsFlags {
   tags?: string[] | undefined;
+  pageSize?: number | undefined;
 }
 
 // PetstorePetGetFlags holds the flag values for the PetstorePetGet action.

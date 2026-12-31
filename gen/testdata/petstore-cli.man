@@ -314,11 +314,25 @@ Type: \fIstring\fP, variadic
 .
 .
 .
-.SS petstore pet find-by-status [flags]
+.SS petstore pet find-by-status <arguments> [flags]
 Find pets by status
 .
 .
 .
+.PP
+\fBArguments:\fR
+.
+.RS 4
+\fI<limit>\fR
+.RS 4
+The most pets to return
+.PP
+Type: \fIinteger\fP
+.
+.br
+Default: \fB10\fR
+.RE
+.RE
 .
 .
 .
@@ -371,6 +385,36 @@ Provide this flag multiple times to filter by multiple tags.
 Type: \fIstring\fP, variadic
 .
 .
+.
+.RE
+
+\fB\-\-page-size\fP
+.RS 4
+The number of pets per page
+.br
+Only the listed sizes are accepted. May also be set with the `PETSTORE_PAGE_SIZE`
+environment variable.
+ 
+.PP
+Type: \fIinteger\fP
+.
+.br
+Allowed values:
+.RS 4
+.br
+\fB10\fP
+.br
+\fB25\fP
+.br
+\fB50\fP
+.RE
+.
+.br
+Alternative sources:
+.RS 4
+.br
+env:\fI$PETSTORE_PAGE_SIZE\fR
+.RE
 .
 .RE
 .RE
@@ -1117,6 +1161,17 @@ $ petstore pet find-by-status --status available
 # [
 #   { "id": 101, "name": "Rex", "status": "available" },
 #   { "id": 102, "name": "Whiskers", "status": "available" }
+# ]
+
+.fi
+.
+.PP
+.nf
+# Find at most one available pet
+.
+$ petstore pet find-by-status 1 --status available
+# [
+#   { "id": 101, "name": "Rex", "status": "available" }
 # ]
 .fi
 .
