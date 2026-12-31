@@ -74,7 +74,7 @@ func TestValidateYAML_CommandKeyPattern(t *testing.T) {
 		"test {command} <arguments> [flags]",
 		"test greet --name <string> [flags]",
 		"test tag <id> <tags...> [flags] -- <arguments>",
-		"test_cli sub_command",
+		"test sub_command",
 	}
 	for _, key := range valid {
 		if err := validate.ValidateYAML(namesDoc(fmt.Sprintf("  %q:\n    summary: s\n", key))); err != nil {
@@ -263,5 +263,27 @@ func TestValidateYAML_NameAndAliasCollisions(t *testing.T) {
 				t.Fatalf("expected error containing %q, got: %v", tt.wantErr, err)
 			}
 		})
+	}
+}
+
+// Every command key starts with `info.binary`: the binary is the root command and the rest nest under it.
+func TestValidateYAML_CommandsStartWithBinary(t *testing.T) {
+	for _, key := range []string{"other", "other list", "testx", "tes", "Test"} {
+		err := validate.ValidateYAML(namesDoc(fmt.Sprintf("  %q:\n    summary: s\n", key)))
+		if err == nil || !strings.Contains(err.Error(), "must start with the CLI binary name 'test'") {
+			t.Errorf("command key %q should be rejected for not starting with the binary, got: %v", key, err)
+		}
+	}
+	// a second root alongside a valid one is rejected too
+	err := validate.ValidateYAML(namesDoc("  test:\n    summary: s\n  other run:\n    summary: s\n"))
+	if err == nil || !strings.Contains(err.Error(), "'other run'") {
+		t.Errorf("a second root command should be rejected, got: %v", err)
+	}
+	// the binary is a single command name
+	for _, binary := range []string{`"foo bar"`, `"1foo"`, `"-foo"`, `""`} {
+		doc := "opencliVersion: " + spec.SchemaVersion + "\ninfo:\n  title: T\n  version: \"1\"\n  binary: " + binary + "\n"
+		if err := validate.ValidateYAML([]byte(doc)); err == nil {
+			t.Errorf("binary %s should be rejected", binary)
+		}
 	}
 }

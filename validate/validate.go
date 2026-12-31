@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 
@@ -173,6 +174,10 @@ func ValidateJSON(data []byte) error {
 		return wrapSchemaError(err)
 	}
 
+	if err := validateCommandRoots(doc); err != nil {
+		return err
+	}
+
 	// Unmarshal into typed spec.Document and run logical validations
 	specDoc, err := codec.UnmarshalJSON(data)
 	if err != nil {
@@ -204,6 +209,10 @@ func ValidateYAML(data []byte) error {
 		return wrapSchemaError(err)
 	}
 
+	if err := validateCommandRoots(doc); err != nil {
+		return err
+	}
+
 	// Unmarshal into typed spec.Document and run logical validations
 	specDoc, err := codec.UnmarshalYAML(data)
 	if err != nil {
@@ -211,6 +220,39 @@ func ValidateYAML(data []byte) error {
 	}
 
 	return runLogicalValidations(specDoc)
+}
+
+// validateCommandRoots checks that every key of `commands` starts with the CLI binary name
+// (`info.binary`): the binary is the root command, and every other command is nested under it. The
+// schema cannot relate a property name to another property's value, so this runs on the decoded
+// document. A key's binary name is its first whitespace-separated token; what follows is the nested
+// command names and the informational usage suffix.
+func validateCommandRoots(doc any) error {
+	root, ok := doc.(map[string]any)
+	if !ok {
+		return nil
+	}
+	info, _ := root["info"].(map[string]any)
+	binary, _ := info["binary"].(string)
+	commands, _ := root["commands"].(map[string]any)
+	if binary == "" || len(commands) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(commands))
+	for key := range commands {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		fields := strings.Fields(key)
+		if len(fields) == 0 || fields[0] != binary {
+			return &ValidationError{
+				Message: fmt.Sprintf("command '%s' must start with the CLI binary name '%s' (info.binary)", key, binary),
+				Path:    "commands",
+			}
+		}
+	}
+	return nil
 }
 
 // runLogicalValidations performs logical validations beyond schema compliance

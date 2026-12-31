@@ -66,7 +66,8 @@
         },
         "binary": {
           "type": "string",
-          "description": "The name of the CLI binary. This is the name that will be used to invoke the CLI from the command line."
+          "description": "The name of the CLI binary. This is the name that will be used to invoke the CLI from the command line. It is the root command: every key in `commands` must start with it. It is a single command name, following the same rules as a command name: it starts with an ASCII letter and may contain ASCII letters, digits, hyphens and underscores.",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
         },
         "version": {
           "type": "string",
@@ -345,8 +346,8 @@
         },
         "maxItems": {
           "type": "integer",
-          "description": "The maximum number of items the variadic argument may receive. Only applicable when variadic is true.",
-          "minimum": 0
+          "description": "The maximum number of items the variadic argument may receive. Must be at least 1. Only applicable when variadic is true.",
+          "minimum": 1
         },
         "choices": {
           "type": "array",
@@ -485,8 +486,8 @@
         },
         "maxItems": {
           "type": "integer",
-          "description": "The maximum number of items the variadic flag may receive. Only applicable when variadic is true.",
-          "minimum": 0
+          "description": "The maximum number of items the variadic flag may receive. Must be at least 1. Only applicable when variadic is true.",
+          "minimum": 1
         },
         "choices": {
           "type": "array",
