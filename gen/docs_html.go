@@ -35,6 +35,7 @@ func htmlTemplateFuncs() htmltemplate.FuncMap {
 		"slugify":      slugify,
 		"mdToHTML":     mdToHTML,
 		"isShortAlias": isShortAlias,
+		"docDefault":   docDefault,
 		"flagParam":    newHTMLFlagParam,
 	}
 }

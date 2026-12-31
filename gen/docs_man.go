@@ -21,6 +21,7 @@ func manTemplateFuncs() template.FuncMap {
 		"roffEscape":      roffEscape,
 		"collectExamples": collectExamples,
 		"isShortAlias":    isShortAlias,
+		"docDefault":      docDefault,
 	}
 }
 

@@ -279,6 +279,26 @@ func formatSpecAltSources(sources []spec.AlternativeSource) string {
 	return "[]spec.AlternativeSource{" + strings.Join(parts, ", ") + "}"
 }
 
+// newSpecFlagEntry is the spec data of a flag as emitted into the generated help. It carries the raw
+// default; each framework's template renders it.
+func newSpecFlagEntry(flag spec.FlagItem) specFlagEntry {
+	return specFlagEntry{
+		Name:       flag.Name,
+		Summary:    flag.Summary,
+		Aliases:    flag.Aliases,
+		Type:       flag.Type,
+		Variadic:   flag.Variadic,
+		Default:    flag.Default,
+		Required:   flag.Required,
+		AltSources: flag.AltSources,
+	}
+}
+
+// specFlagNotes is helpFlagNotes for a flag's spec entry, as a template function for yargs help.
+func specFlagNotes(e specFlagEntry) string {
+	return helpFlagNotes(spec.FlagItem{Required: e.Required, Default: e.Default, AltSources: e.AltSources})
+}
+
 // helpFlagNotes is the text help appends to a flag: whether it must be given and where else its
 // value can come from, e.g.: `(required) [env: REPRO_TOKEN, file: $.auth.token]`. A flag with a
 // default is never reported as required, since the default satisfies it. Generated Go help builds

@@ -215,7 +215,7 @@ func genCLIUrfaveCli(doc *spec.Document, opts *genCLIOptions) (map[string][]byte
 		ExitCodes:          exitCodes,
 		ExitCodeVals:       exitCodeVals,
 		GlobalFlags:        globalFlags,
-		SpecGlobalFlags:    specGlobalFlagEntries(doc, urfaveSpecFlagEntry),
+		SpecGlobalFlags:    specGlobalFlagEntries(doc, newSpecFlagEntry),
 		ConfigJSON:         configJSON,
 		ConfigTOML:         configTOML,
 		ConfigYAML:         configYAML,
@@ -403,7 +403,7 @@ func walkUrfaveCliCmdTree(
 		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 			flagTypeName = methodName + toPascalCase(flag.Name)
 		}
-		specFlags = append(specFlags, urfaveSpecFlagEntry(flag))
+		specFlags = append(specFlags, newSpecFlagEntry(flag))
 		urfaveFlags = append(urfaveFlags, urfaveCliFlagEntry{
 			FieldName:   toPascalCase(flag.Name),
 			FlagName:    flag.Name,
@@ -491,6 +491,7 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 		},
 		"hasDefault":       hasDefault,
 		"goDefaultLiteral": goDefaultLiteral,
+		"specFlagDefault":  func(e specFlagEntry) string { return urfaveCliDefaultVal(e.Default, e.Type, e.Variadic) },
 		// hasChoiceGlobals reports whether any global flag is choice-constrained, in which case the
 		// handler must hoist the GlobalFlags literal into a local so each entry can be validated
 		// with IsValid() before being injected into context. Specs without such flags keep the
@@ -688,21 +689,6 @@ func urfaveCliDefaultVal(val any, t string, variadic bool) string {
 	default:
 		// should never panic because the codec normalizes defaults before generation is run
 		panic(fmt.Sprintf("unsupported type: must be a slice of string, int64, float64, or bool - %T", val))
-	}
-}
-
-// urfaveSpecFlagEntry is the spec data of a flag as emitted into the generated help.
-func urfaveSpecFlagEntry(flag spec.FlagItem) specFlagEntry {
-	return specFlagEntry{
-		Name:       flag.Name,
-		Summary:    flag.Summary,
-		Aliases:    flag.Aliases,
-		Type:       flag.Type,
-		Variadic:   flag.Variadic,
-		Default:    urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
-		HasDefault: flag.Default != nil,
-		Required:   flag.Required,
-		AltSources: flag.AltSources,
 	}
 }
 

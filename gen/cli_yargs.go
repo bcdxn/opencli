@@ -252,7 +252,7 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		ExitCodes:        exitCodes,
 		ExitCodeVals:     exitCodeVals,
 		GlobalFlags:      globalFlags,
-		SpecGlobalFlags:  specGlobalFlagEntries(doc, yargsSpecFlagEntry),
+		SpecGlobalFlags:  specGlobalFlagEntries(doc, newSpecFlagEntry),
 		ConfigJSON:       configJSON,
 		ConfigTOML:       configTOML,
 		ConfigYAML:       configYAML,
@@ -481,7 +481,7 @@ func walkYargsCmdTree(
 			}
 			extraAliases = append(extraAliases, a)
 		}
-		specFlags = append(specFlags, yargsSpecFlagEntry(flag))
+		specFlags = append(specFlags, newSpecFlagEntry(flag))
 		yargsFlags = append(yargsFlags, yargsFlagEntry{
 			FieldName:      toCamelCase(flag.Name),
 			RawName:        flag.Name,
@@ -541,19 +541,6 @@ func yargsBuildChildImports(cmds []*spec.CommandItem, parentSegments []string) [
 		})
 	}
 	return imports
-}
-
-// yargsSpecFlagEntry is the spec data of a flag as emitted into the generated help.
-func yargsSpecFlagEntry(flag spec.FlagItem) specFlagEntry {
-	return specFlagEntry{
-		Name:        flag.Name,
-		Summary:     flag.Summary,
-		Aliases:     flag.Aliases,
-		Type:        flag.Type,
-		Variadic:    flag.Variadic,
-		DefaultText: helpDefaultText(flag.Default),
-		NotesText:   helpFlagNotes(flag),
-	}
 }
 
 func renderYargsTemplate(tmplPath string, funcMap template.FuncMap, data any) ([]byte, error) {
@@ -631,6 +618,7 @@ func yargsTemplateFuncMap() template.FuncMap {
 	return template.FuncMap{
 		"hasDefault":      hasDefault,
 		"helpDefaultText": helpDefaultText,
+		"specFlagNotes":   specFlagNotes,
 		// tsHelpType is the flag type shown in generated help.
 		"tsHelpType": helpFlagType,
 		"tsString": func(s string) string {

@@ -359,8 +359,8 @@ func specGlobalFlags() []spec.FlagItem {
 {{- if .Aliases}}
 			Aliases: []string{ {{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{goString $a}}{{end}} },
 {{- end}}
-{{- if .HasDefault}}
-			Default: {{.Default}},
+{{- if hasDefault .Default}}
+			Default: {{specFlagDefault .}},
 {{- end}}
 {{- if .Required}}
 			Required: true,

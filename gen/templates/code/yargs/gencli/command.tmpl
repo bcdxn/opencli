@@ -330,7 +330,7 @@ function {{.SpecFuncName}}(): CommandPrintData {
 {{- if .SpecFlags}}
     flags: [
 {{- range .SpecFlags}}
-      { name: {{tsString .Name}}, summary: {{tsString .Summary}}, aliases: [{{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{tsString $a}}{{end}}], type: {{tsString (tsHelpType .Type)}}{{if .Variadic}}, isVariadic: true{{end}}{{if .DefaultText}}, defaultText: {{tsString .DefaultText}}{{end}}{{if .NotesText}}, notesText: {{tsString .NotesText}}{{end}} },
+      { name: {{tsString .Name}}, summary: {{tsString .Summary}}, aliases: [{{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{tsString $a}}{{end}}], type: {{tsString (tsHelpType .Type)}}{{if .Variadic}}, isVariadic: true{{end}}{{if hasDefault .Default}}, defaultText: {{tsString (helpDefaultText .Default)}}{{end}}{{with specFlagNotes .}}, notesText: {{tsString .}}{{end}} },
 {{- end}}
     ],
 {{- end}}

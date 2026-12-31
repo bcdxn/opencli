@@ -225,7 +225,7 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		ExitCodes:        exitCodes,
 		ExitCodeVals:     exitCodeVals,
 		GlobalFlags:      globalFlags,
-		SpecGlobalFlags:  specGlobalFlagEntries(doc, cobraSpecFlagEntry),
+		SpecGlobalFlags:  specGlobalFlagEntries(doc, newSpecFlagEntry),
 		ConfigJSON:       configJSON,
 		ConfigTOML:       configTOML,
 		ConfigYAML:       configYAML,
@@ -411,7 +411,7 @@ func walkCmdTree(
 			flagTypeName = methodName + toPascalCase(flag.Name)
 		}
 		shorthand, extraShorts, extraAliases := cobraSplitAliases(flag.Aliases)
-		specFlags = append(specFlags, cobraSpecFlagEntry(flag))
+		specFlags = append(specFlags, newSpecFlagEntry(flag))
 		cobraFlags = append(cobraFlags, cobraFlagEntry{
 			FieldName:    toPascalCase(flag.Name),
 			VarName:      "flag" + toPascalCase(flag.Name),
@@ -522,6 +522,7 @@ func cobraTemplateFuncMap() template.FuncMap {
 		},
 		"hasDefault":       hasDefault,
 		"goDefaultLiteral": goDefaultLiteral,
+		"specFlagDefault":  func(e specFlagEntry) string { return cobraDefaultVal(e.Default, e.Type, e.Variadic) },
 		"hasExtraShorts":   hasExtraShorts,
 		"hasExtraAliases": func(flags []cobraFlagEntry) bool {
 			for _, f := range flags {
@@ -631,21 +632,6 @@ func cobraBindFn(t string, variadic bool) string {
 		return "Float64VarP"
 	default:
 		return "StringVarP"
-	}
-}
-
-// cobraSpecFlagEntry is the spec data of a flag as emitted into the generated help.
-func cobraSpecFlagEntry(flag spec.FlagItem) specFlagEntry {
-	return specFlagEntry{
-		Name:       flag.Name,
-		Summary:    flag.Summary,
-		Aliases:    flag.Aliases,
-		Type:       flag.Type,
-		Variadic:   flag.Variadic,
-		Default:    cobraDefaultVal(flag.Default, flag.Type, flag.Variadic),
-		HasDefault: flag.Default != nil,
-		Required:   flag.Required,
-		AltSources: flag.AltSources,
 	}
 }
 

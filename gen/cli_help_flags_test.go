@@ -74,34 +74,33 @@ func TestSpecGlobalFlagEntries(t *testing.T) {
 	})
 }
 
-// Every framework carries `required` and the alternative sources into the spec data of its flags.
-func TestSpecFlagEntriesCarryRequiredAndAltSources(t *testing.T) {
+// The spec data of a flag carries `required`, the alternative sources and the raw default into the
+// generated help, and the notes yargs help shows are derived from it.
+func TestSpecFlagEntryCarriesRequiredAndAltSources(t *testing.T) {
 	flag := spec.FlagItem{
 		Name:       "token",
 		Type:       "string",
 		Required:   true,
 		AltSources: []spec.AlternativeSource{envSource},
 	}
-	for name, newEntry := range map[string]func(spec.FlagItem) specFlagEntry{
-		"urfavecli": urfaveSpecFlagEntry,
-		"cobra":     cobraSpecFlagEntry,
-		"yargs":     yargsSpecFlagEntry,
-	} {
-		t.Run(name, func(t *testing.T) {
-			entry := newEntry(flag)
-			if entry.Name != "token" || entry.Type != "string" {
-				t.Errorf("unexpected entry %+v", entry)
-			}
-			if name == "yargs" {
-				if want := "(required) [env: REPRO_TOKEN]"; entry.NotesText != want {
-					t.Errorf("NotesText = %q, want %q", entry.NotesText, want)
-				}
-				return
-			}
-			if !entry.Required || !reflect.DeepEqual(entry.AltSources, flag.AltSources) {
-				t.Errorf("expected Required and AltSources to be carried, got %+v", entry)
-			}
-		})
+	entry := newSpecFlagEntry(flag)
+	if entry.Name != "token" || entry.Type != "string" || entry.Default != nil {
+		t.Errorf("unexpected entry %+v", entry)
+	}
+	if !entry.Required || !reflect.DeepEqual(entry.AltSources, flag.AltSources) {
+		t.Errorf("expected Required and AltSources to be carried, got %+v", entry)
+	}
+	if want := "(required) [env: REPRO_TOKEN]"; specFlagNotes(entry) != want {
+		t.Errorf("specFlagNotes() = %q, want %q", specFlagNotes(entry), want)
+	}
+
+	flag.Default = "x"
+	entry = newSpecFlagEntry(flag)
+	if entry.Default != "x" {
+		t.Errorf("the default must be carried raw, got %#v", entry.Default)
+	}
+	if want := "[env: REPRO_TOKEN]"; specFlagNotes(entry) != want {
+		t.Errorf("a flag with a default is never required, got %q, want %q", specFlagNotes(entry), want)
 	}
 }
 
