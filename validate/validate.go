@@ -286,7 +286,11 @@ func runLogicalValidations(doc *spec.Document) error {
 		if err != nil {
 			return err
 		}
-		for _, flag := range doc.Global.Flags {
+		for i, flag := range doc.Global.Flags {
+			// global flags can read config-file sources like any other flag
+			if err := validateFileReferences("", flag.Name, "global flag", i, flag.AltSources, definedConfigFiles); err != nil {
+				return err
+			}
 			globalFlagNames[flag.Name] = flag.Name
 			for _, alias := range flag.Aliases {
 				globalFlagNames[alias] = flag.Name
@@ -550,12 +554,21 @@ func validateFileReferences(cmdLine, itemName, itemType string, index int, altSo
 			if len(definedConfigFiles) == 0 {
 				return &ValidationError{
 					Message: fmt.Sprintf("%s '%s' references a config path source but no config files are defined in global.config", itemType, itemName),
-					Path:    fmt.Sprintf("command '%s', %s[%d].alternativeSources[%d]", cmdLine, itemType, index, j),
+					Path:    altSourcePath(cmdLine, itemType, index, j),
 				}
 			}
 		}
 	}
 	return nil
+}
+
+// altSourcePath locates an alternative source. Global flags have no command, so their path is
+// `global.flags[i]`, matching the other errors about them.
+func altSourcePath(cmdLine, itemType string, index, source int) string {
+	if cmdLine == "" {
+		return fmt.Sprintf("global.flags[%d].alternativeSources[%d]", index, source)
+	}
+	return fmt.Sprintf("command '%s', %s[%d].alternativeSources[%d]", cmdLine, itemType, index, source)
 }
 
 // validateFlagConstraints validates the flags of a command, including that none of them reuse a name

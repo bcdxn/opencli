@@ -287,3 +287,32 @@ func TestValidateYAML_CommandsStartWithBinary(t *testing.T) {
 		}
 	}
 }
+
+// A global flag may read a config-file source only when `global.config` declares a config file.
+func TestValidateYAML_GlobalFlagConfigSource(t *testing.T) {
+	doc := func(config string) []byte {
+		return []byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: Test CLI
+  version: "1.0.0"
+  binary: test
+global:
+` + config + `  flags:
+    - name: color
+      alternativeSources:
+        - "$.ui.color"
+        - "$TEST_COLOR"
+commands:
+  test:
+    summary: s
+`)
+	}
+	err := validate.ValidateYAML(doc(""))
+	if err == nil || !strings.Contains(err.Error(), "global flag 'color' references a config path source but no config files are defined in global.config") ||
+		!strings.Contains(err.Error(), "global.flags[0].alternativeSources[0]") {
+		t.Errorf("a global flag config source without global.config should be rejected, got: %v", err)
+	}
+	if err := validate.ValidateYAML(doc("  config:\n    yaml: ~/.test.yaml\n")); err != nil {
+		t.Errorf("a global flag config source with global.config should validate, got: %v", err)
+	}
+}
