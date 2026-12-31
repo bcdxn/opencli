@@ -2,6 +2,9 @@
 gen/testdata/** linguist-generated=true
 codec/testdata/expected.* linguist-generated=true
 
+# Any generated Go file, wherever it lives
+*.gen.go linguist-generated=true
+
 # ocli's own generated CLI and docs
 internal/cli/gencli/** linguist-generated=true
 docs/ocli.ocs.md linguist-generated=true

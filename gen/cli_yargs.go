@@ -193,13 +193,7 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 			var choices []yargsChoiceEntry
 			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
 				flagTypeName = binaryPascal + toPascalCase(flag.Name)
-				for _, c := range flag.Choices {
-					valStr := spec.ScalarString(c.Value)
-					choices = append(choices, yargsChoiceEntry{
-						EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
-						Value:   valStr,
-					})
-				}
+				choices = yargsChoiceEntries(flag.Choices)
 			}
 
 			globalFlags = append(globalFlags, yargsFlagEntry{
@@ -409,13 +403,7 @@ func walkYargsCmdTree(
 				if arg.Variadic {
 					fe.TSType += "[]"
 				}
-				for _, c := range arg.Choices {
-					valStr := spec.ScalarString(c.Value)
-					fe.Choices = append(fe.Choices, yargsChoiceEntry{
-						EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
-						Value:   valStr,
-					})
-				}
+				fe.Choices = yargsChoiceEntries(arg.Choices)
 			}
 			entry.Args = append(entry.Args, fe)
 		}
@@ -431,13 +419,7 @@ func walkYargsCmdTree(
 			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
 				fe.TypeName = methodName + toPascalCase(flag.Name)
 				fe.TSType = fe.TypeName
-				for _, c := range flag.Choices {
-					valStr := spec.ScalarString(c.Value)
-					fe.Choices = append(fe.Choices, yargsChoiceEntry{
-						EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
-						Value:   valStr,
-					})
-				}
+				fe.Choices = yargsChoiceEntries(flag.Choices)
 			}
 			entry.Flags = append(entry.Flags, fe)
 		}
@@ -460,13 +442,7 @@ func walkYargsCmdTree(
 			if yargsArgIsEnum(arg) {
 				argTypeName = methodName + toPascalCase(arg.Name)
 			}
-			for _, c := range arg.Choices {
-				valStr := spec.ScalarString(c.Value)
-				choices = append(choices, yargsChoiceEntry{
-					EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
-					Value:   valStr,
-				})
-			}
+			choices = yargsChoiceEntries(arg.Choices)
 		}
 		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, DefaultText: argHelpDefaultText(arg)})
 		scalarType := toTSType(arg.Type, false)
@@ -495,13 +471,7 @@ func walkYargsCmdTree(
 		var choices []yargsChoiceEntry
 		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
 			flagTypeName = methodName + toPascalCase(flag.Name)
-			for _, c := range flag.Choices {
-				valStr := spec.ScalarString(c.Value)
-				choices = append(choices, yargsChoiceEntry{
-					EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
-					Value:   valStr,
-				})
-			}
+			choices = yargsChoiceEntries(flag.Choices)
 		}
 		shorthand := ""
 		extraAliases := []string{}
@@ -1028,4 +998,18 @@ func yargsDefaultVal(val any) string {
 	default:
 		return ""
 	}
+}
+
+// yargsChoiceEntries returns the TypeScript enum members of a choice list: one per choice, keyed by
+// its canonical text in SCREAMING_SNAKE_CASE.
+func yargsChoiceEntries(choices []spec.Choice) []yargsChoiceEntry {
+	var entries []yargsChoiceEntry
+	for _, c := range choices {
+		valStr := spec.ScalarString(c.Value)
+		entries = append(entries, yargsChoiceEntry{
+			EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
+			Value:   valStr,
+		})
+	}
+	return entries
 }

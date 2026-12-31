@@ -183,13 +183,7 @@ func genCLICobra(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 			var choices []cliChoiceEntry
 			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 				flagTypeName = binaryPascal + toPascalCase(flag.Name)
-				for _, c := range flag.Choices {
-					valStr := spec.ScalarString(c.Value)
-					choices = append(choices, cliChoiceEntry{
-						ConstName: flagTypeName + toPascalCase(valStr),
-						Value:     valStr,
-					})
-				}
+				choices = goChoiceEntries(flag.Choices, flagTypeName)
 			}
 
 			globalFlags = append(globalFlags, cobraFlagEntry{
@@ -353,13 +347,7 @@ func walkCmdTree(
 			if len(arg.Choices) > 0 && !arg.Passthrough {
 				fe.TypeName = methodName + toPascalCase(arg.Name)
 				fe.GoType = goArgFieldType(arg, fe.TypeName)
-				for _, c := range arg.Choices {
-					valStr := spec.ScalarString(c.Value)
-					fe.Choices = append(fe.Choices, cliChoiceEntry{
-						ConstName: fe.TypeName + toPascalCase(valStr),
-						Value:     valStr,
-					})
-				}
+				fe.Choices = goChoiceEntries(arg.Choices, fe.TypeName)
 			}
 			entry.Args = append(entry.Args, fe)
 		}
@@ -376,13 +364,7 @@ func walkCmdTree(
 					fe.GoType = "[]" + fe.TypeName
 					fe.IsVariadic = true
 				}
-				for _, c := range flag.Choices {
-					valStr := spec.ScalarString(c.Value)
-					fe.Choices = append(fe.Choices, cliChoiceEntry{
-						ConstName: fe.TypeName + toPascalCase(valStr),
-						Value:     valStr,
-					})
-				}
+				fe.Choices = goChoiceEntries(flag.Choices, fe.TypeName)
 			}
 			entry.Flags = append(entry.Flags, fe)
 		}

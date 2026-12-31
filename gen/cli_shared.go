@@ -325,3 +325,17 @@ func resolveExitCodes(doc *spec.Document) ([]spec.ExitCode, exitCodeValues, erro
 	}
 	return codes, vals, nil
 }
+
+// goChoiceEntries returns the enum constants of a choice list for the Go frameworks (cobra and
+// urfave/cli): one per choice, named after typeName plus the choice's canonical text.
+func goChoiceEntries(choices []spec.Choice, typeName string) []cliChoiceEntry {
+	var entries []cliChoiceEntry
+	for _, c := range choices {
+		valStr := spec.ScalarString(c.Value)
+		entries = append(entries, cliChoiceEntry{
+			ConstName: typeName + toPascalCase(valStr),
+			Value:     valStr,
+		})
+	}
+	return entries
+}
