@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { run } from "./gencli/run";
+import { run } from "./gencli/run.gen";
 import { Actions } from "./actions";
 
 // Parse arguments using yargs

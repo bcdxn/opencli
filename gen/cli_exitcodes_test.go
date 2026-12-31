@@ -65,7 +65,7 @@ func TestCLI_CustomExitCodes(t *testing.T) {
 			}
 			var errs string
 			for path, c := range files {
-				if strings.HasSuffix(path, "errors.gen.go") || strings.HasSuffix(path, "errors.ts") {
+				if strings.HasSuffix(path, "errors.gen.go") || strings.HasSuffix(path, "errors.gen.ts") {
 					errs = string(c)
 				}
 				if fw != YargsFramework {
@@ -78,7 +78,7 @@ func TestCLI_CustomExitCodes(t *testing.T) {
 					}
 				}
 				// A successful run falls off the end of run(), so it must set the success code itself.
-				if strings.HasSuffix(path, "gencli/run.ts") && !strings.Contains(string(c), "process.exitCode = ExitCode.OK;") {
+				if strings.HasSuffix(path, "gencli/run.gen.ts") && !strings.Contains(string(c), "process.exitCode = ExitCode.OK;") {
 					t.Errorf("%s never applies the OK exit code on success", path)
 				}
 			}
@@ -157,7 +157,7 @@ func TestCLI_NamedExitCodes(t *testing.T) {
 			}
 			var errs string
 			for path, c := range files {
-				if strings.HasSuffix(path, "errors.gen.go") || strings.HasSuffix(path, "errors.ts") {
+				if strings.HasSuffix(path, "errors.gen.go") || strings.HasSuffix(path, "errors.gen.ts") {
 					errs = string(c)
 				}
 			}

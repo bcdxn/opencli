@@ -53,7 +53,7 @@ func TestCLI_ArgumentDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	requireContains(t, "yargs command", string(yargs["gencli/cmd-test-run.ts"]),
+	requireContains(t, "yargs command", string(yargs["gencli/cmd-test-run.gen.ts"]),
 		`: "./x.json";`,
 		`_conv_count(_rest.shift() as string) : 5;`,
 		`_conv_mode(_rest.shift() as string) : "fast";`,
@@ -73,7 +73,7 @@ func TestCLI_ArgumentDefaultsInHelp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	requireContains(t, "yargs command", string(yargs["gencli/cmd-test-run.ts"]),
+	requireContains(t, "yargs command", string(yargs["gencli/cmd-test-run.gen.ts"]),
 		`defaultText: "(default \"./x.json\")"`, `defaultText: "(default 5)"`)
 }
 
@@ -135,7 +135,7 @@ func TestCLI_YargsArgumentDefaultFromUnnormalizedDocument(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	requireContains(t, "yargs command", string(files["gencli/cmd-test-run.ts"]), `_conv_count(_rest.shift() as string) : 5;`)
+	requireContains(t, "yargs command", string(files["gencli/cmd-test-run.gen.ts"]), `_conv_count(_rest.shift() as string) : 5;`)
 }
 
 // A choice or default written as a large number reads the same in the generated code whichever
@@ -162,7 +162,7 @@ func TestCLI_ChoicesAndDefaultsOfLargeNumbersAreCanonical(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	requireNotContains(t, "yargs", string(yargs["gencli/cmd-test-run.ts"]), "e+06")
+	requireNotContains(t, "yargs", string(yargs["gencli/cmd-test-run.gen.ts"]), "e+06")
 }
 
 func TestGoDefaultLiteral(t *testing.T) {

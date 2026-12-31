@@ -98,9 +98,9 @@ func TestCLI_YargsGlobalVariadicNonString(t *testing.T) {
 		t.Fatalf("unexpected error generating yargs output: %v", err)
 	}
 
-	runTS, ok := files["gencli/run.ts"]
+	runTS, ok := files["gencli/run.gen.ts"]
 	if !ok {
-		t.Fatal("expected gencli/run.ts in generated files")
+		t.Fatal("expected gencli/run.gen.ts in generated files")
 	}
 	got := string(runTS)
 
@@ -119,9 +119,9 @@ func TestCLI_YargsGlobalVariadicNonString(t *testing.T) {
 		t.Errorf("unexpected boolean coerce function %q for non-boolean global flags", boolCoerce)
 	}
 
-	paramsTS, ok := files["gencli/params.ts"]
+	paramsTS, ok := files["gencli/params.gen.ts"]
 	if !ok {
-		t.Fatal("expected gencli/params.ts in generated files")
+		t.Fatal("expected gencli/params.gen.ts in generated files")
 	}
 	gotParams := string(paramsTS)
 	for _, want := range []string{`ids?: number[] | undefined;`, `ratios?: number[] | undefined;`, `names?: string[] | undefined;`} {
@@ -153,9 +153,9 @@ func TestCLI_YargsGlobalVariadicBoolean(t *testing.T) {
 		t.Fatalf("unexpected error generating yargs output: %v", err)
 	}
 
-	runTS, ok := files["gencli/run.ts"]
+	runTS, ok := files["gencli/run.gen.ts"]
 	if !ok {
-		t.Fatal("expected gencli/run.ts in generated files")
+		t.Fatal("expected gencli/run.gen.ts in generated files")
 	}
 	got := string(runTS)
 
@@ -167,7 +167,7 @@ func TestCLI_YargsGlobalVariadicBoolean(t *testing.T) {
 		t.Error("global boolean variadic flag must NOT emit 'string: true,' in run.ts")
 	}
 
-	paramsTS := string(files["gencli/params.ts"])
+	paramsTS := string(files["gencli/params.gen.ts"])
 	if !strings.Contains(paramsTS, `verbose?: boolean[] | undefined;`) {
 		t.Error(`expected "verbose?: boolean[] | undefined;" in GlobalFlags interface`)
 	}
@@ -206,7 +206,7 @@ func TestCLI_YargsRequiredVariadicFlag(t *testing.T) {
 	if !strings.Contains(got, "demandOption: true,") {
 		t.Error("expected required variadic flag to emit demandOption: true")
 	}
-	if !strings.Contains(string(files["gencli/params.ts"]), "  items: string[];\n") {
+	if !strings.Contains(string(files["gencli/params.gen.ts"]), "  items: string[];\n") {
 		t.Error("expected required variadic flag to be a non-optional string[] field in the action flags interface")
 	}
 }

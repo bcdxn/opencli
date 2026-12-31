@@ -5,13 +5,13 @@ import { hideBin } from "yargs/helpers";
 import { {{.FuncName}} } from "./{{.FileName}}";
 {{- end}}
 {{- if .HasAltSources}}
-import { loadConfig, setCliArgv } from "./config";
+import { loadConfig, setCliArgv } from "./config.gen";
 
 {{- end}}
-import { ActionsInterface } from "./actions";
-import { CommandPrintData } from "./types";
-import { CliError, describeYargsFailure, ExitCode, helpRequested, setRunArgv{{if usesNumberCoerce .GlobalFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, resetInvalidNumbers{{end}} } from "./errors";
-import { defaultHelpFn, defaultUsageFn } from "./help";
+import { ActionsInterface } from "./actions.gen";
+import { CommandPrintData } from "./types.gen";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, setRunArgv{{if usesNumberCoerce .GlobalFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, resetInvalidNumbers{{end}} } from "./errors.gen";
+import { defaultHelpFn, defaultUsageFn } from "./help.gen";
 
 export async function run(
   argv: string[],

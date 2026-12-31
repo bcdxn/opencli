@@ -80,7 +80,7 @@ func TestCLI_YargsAltSourceValuesAreValidated(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	cmd := string(files["gencli/cmd-test-run.ts"])
+	cmd := string(files["gencli/cmd-test-run.gen.ts"])
 	requireContains(t, "yargs command", cmd,
 		`checkAltSource(["ratio"], "ratio", "number", false, [{ type: "$ENV", property: "TEST_RATIO" }])`,
 		`checkAltSource(["tags"], "tags", "string", true, [{ type: "$ENV", property: "TEST_TAGS" }])`,
@@ -90,7 +90,7 @@ func TestCLI_YargsAltSourceValuesAreValidated(t *testing.T) {
 		"checkAltSource,",
 	)
 	requireNotContains(t, "yargs command", cmd, `checkAltSource(["plain"]`, `checkAltSource(["verbose"]`)
-	requireContains(t, "yargs config", string(files["gencli/config.ts"]),
+	requireContains(t, "yargs config", string(files["gencli/config.gen.ts"]),
 		"export function checkAltSource(",
 		`kind: "string" | "number" | "integer" | "boolean"`,
 		"function toInteger(v: unknown)",
@@ -123,10 +123,10 @@ func TestCLI_AltSourceErrorOmitsValue(t *testing.T) {
 		)
 		requireNotContains(t, name, config, "invalid value %v", "invalid := func(src AltSource, v any)")
 	}
-	requireContains(t, "yargs", string(yargs["gencli/config.ts"]),
+	requireContains(t, "yargs", string(yargs["gencli/config.gen.ts"]),
 		"`invalid value for --${flag} from ${",
 		`"$" + src.property`,
 		"(expected ${kind})`",
 	)
-	requireNotContains(t, "yargs", string(yargs["gencli/config.ts"]), "invalid value ${String(")
+	requireNotContains(t, "yargs", string(yargs["gencli/config.gen.ts"]), "invalid value ${String(")
 }

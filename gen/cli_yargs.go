@@ -103,7 +103,7 @@ type yargsCommandFileTmplData struct {
 // yargsChildImport holds data for importing and registering a child command module.
 type yargsChildImport struct {
 	FuncName string // e.g. newPetstorePetCmd
-	FileName string // e.g. cmd-petstore-pet  (no extension, for import path)
+	FileName string // e.g. cmd-petstore-pet.gen  (no `.ts` extension, for import path)
 	Segment  string
 	Summary  string
 }
@@ -192,7 +192,7 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 			// used for resolver lookup in resolveFlagValue, which keys on "string"/"number".
 			flagTypeName := ""
 			var choices []yargsChoiceEntry
-			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
+			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 				flagTypeName = binaryPascal + toPascalCase(flag.Name)
 				choices = yargsChoiceEntries(flag.Choices)
 			}
@@ -274,19 +274,19 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		tmplPath string
 	}
 	supportFiles := []gencliFile{
-		{"gencli/actions.ts", "templates/code/yargs/gencli/actions.tmpl"},
+		{"gencli/actions.gen.ts", "templates/code/yargs/gencli/actions.tmpl"},
 		// Only emitted when at least one flag declares alternative sources, so that
 		// specs without this feature produce no extra files or imports.
 	}
 	if hasAltSources {
-		supportFiles = append(supportFiles, gencliFile{"gencli/config.ts", "templates/code/yargs/gencli/config.tmpl"})
+		supportFiles = append(supportFiles, gencliFile{"gencli/config.gen.ts", "templates/code/yargs/gencli/config.tmpl"})
 	}
 	supportFiles = append(supportFiles,
-		gencliFile{"gencli/params.ts", "templates/code/yargs/gencli/params.tmpl"},
-		gencliFile{"gencli/errors.ts", "templates/code/yargs/gencli/errors.tmpl"},
-		gencliFile{"gencli/help.ts", "templates/code/yargs/gencli/help.tmpl"},
-		gencliFile{"gencli/types.ts", "templates/code/yargs/gencli/types.tmpl"},
-		gencliFile{"gencli/run.ts", "templates/code/yargs/gencli/run.tmpl"},
+		gencliFile{"gencli/params.gen.ts", "templates/code/yargs/gencli/params.tmpl"},
+		gencliFile{"gencli/errors.gen.ts", "templates/code/yargs/gencli/errors.tmpl"},
+		gencliFile{"gencli/help.gen.ts", "templates/code/yargs/gencli/help.tmpl"},
+		gencliFile{"gencli/types.gen.ts", "templates/code/yargs/gencli/types.tmpl"},
+		gencliFile{"gencli/run.gen.ts", "templates/code/yargs/gencli/run.tmpl"},
 	)
 	for _, f := range supportFiles {
 		content, err := renderYargsTemplate(f.tmplPath, funcMap, allCmdsData)
@@ -418,9 +418,12 @@ func walkYargsCmdTree(
 				Default:    flag.Default,
 				AltSources: flag.AltSources,
 			}
-			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
+			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 				fe.TypeName = methodName + toPascalCase(flag.Name)
 				fe.TSType = fe.TypeName
+				if flag.Variadic {
+					fe.TSType += "[]"
+				}
 				fe.Choices = yargsChoiceEntries(flag.Choices)
 			}
 			entry.Flags = append(entry.Flags, fe)
@@ -471,7 +474,7 @@ func walkYargsCmdTree(
 	for _, flag := range cmd.Flags {
 		flagTypeName := ""
 		var choices []yargsChoiceEntry
-		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
+		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 			flagTypeName = methodName + toPascalCase(flag.Name)
 			choices = yargsChoiceEntries(flag.Choices)
 		}
@@ -690,7 +693,7 @@ func yargsTemplateFuncMap() template.FuncMap {
 			names := formatTSAltNames(yargsAltSourceNames(f))
 			expr := fmt.Sprintf("%s(argv, %s, %s)", resolver, names, formatTSAltSources(f.AltSources))
 			if f.TypeName != "" {
-				expr = fmt.Sprintf("assertChoice(%q, (%s) as %s | undefined, [%s])", f.RawName, expr, f.TypeName, yargsChoicesLiteral(f.Choices))
+				expr = fmt.Sprintf("assertChoice(%q, (%s) as %s | undefined, [%s])", f.RawName, expr, yargsFlagEnumType(f), yargsChoicesLiteral(f.Choices))
 			}
 			return expr
 		},
@@ -703,9 +706,18 @@ func yargsTemplateFuncMap() template.FuncMap {
 // without alternative sources produce byte-identical output.
 func plainYargsFlagExpr(f yargsFlagEntry) string {
 	if f.TypeName != "" {
-		return fmt.Sprintf("argv.%s as %s", f.FieldName, f.TypeName)
+		return fmt.Sprintf("argv.%s as %s", f.FieldName, yargsFlagEnumType(f))
 	}
 	return fmt.Sprintf("argv.%s as %s", f.FieldName, f.TSType)
+}
+
+// yargsFlagEnumType is the TypeScript type of a choice-constrained flag's value: its generated enum, or
+// an array of it for a variadic flag.
+func yargsFlagEnumType(f yargsFlagEntry) string {
+	if f.IsVariadic {
+		return f.TypeName + "[]"
+	}
+	return f.TypeName
 }
 
 // yargsChoicesLiteral renders a flag's allowed choices as a TypeScript string array
@@ -812,18 +824,20 @@ func yargsCommandFuncName(segments []string) string {
 	return "new" + strings.Join(parts, "") + "Cmd"
 }
 
-// yargsCommandFileName returns the stem of the output file (no extension).
-// ["petstore","pet","add"] -> "cmd-petstore-pet-add"
+// yargsCommandFileName returns the module name of a command's generated file: the output file without
+// its `.ts` extension, which is also its import path. Like every generated Go file ends in `.gen.go`,
+// every generated TypeScript file ends in `.gen.ts`.
+// ["petstore","pet","add"] -> "cmd-petstore-pet-add.gen"
 func yargsCommandFileName(segments []string) string {
 	lower := make([]string, len(segments))
 	for i, s := range segments {
 		lower[i] = strings.ToLower(s)
 	}
-	return "cmd-" + strings.Join(lower, "-")
+	return "cmd-" + strings.Join(lower, "-") + ".gen"
 }
 
 // yargsCommandOutPath returns the relative output path for a command module.
-// ["petstore","pet","add"] -> "gencli/cmd-petstore-pet-add.ts"
+// ["petstore","pet","add"] -> "gencli/cmd-petstore-pet-add.gen.ts"
 func yargsCommandOutPath(segments []string) string {
 	return "gencli/" + yargsCommandFileName(segments) + ".ts"
 }

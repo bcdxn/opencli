@@ -118,3 +118,43 @@ func TestCLI_GoGlobalVariadicChoices(t *testing.T) {
 func containsNormalized(s, want string) bool {
 	return strings.Contains(strings.Join(strings.Fields(s), " "), strings.Join(strings.Fields(want), " "))
 }
+
+// yargs gives a repeatable global flag with string choices the same checks as the Go frameworks: the
+// option registers its choices (yargs validates every command-line element), a generated enum exists,
+// and a value resolved from an alternative source is checked per element with assertChoice before the
+// action runs. An integer flag with choices stays untyped.
+func TestCLI_YargsGlobalVariadicChoices(t *testing.T) {
+	files, err := CLI(globalVariadicChoicesDoc(), GenCLIWithFramework(YargsFramework))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	params := string(files["gencli/params.gen.ts"])
+	ping := string(files["gencli/cmd-ping.gen.ts"])
+	run := string(files["gencli/run.gen.ts"])
+	config := string(files["gencli/config.gen.ts"])
+	if params == "" || ping == "" || run == "" || config == "" {
+		t.Fatalf("unexpected generated files: %v", fileNames(files))
+	}
+
+	requireContains(t, "params.ts", params,
+		"export enum GvchoiceInclude {",
+		"export enum GvchoiceTopic {",
+	)
+	requireNotContains(t, "params.ts", params, "GvchoiceLevel")
+
+	// Alt-sourced flag: resolved list is validated element by element; the CLI-only flag is cast.
+	requireContains(t, "cmd-ping.ts", ping,
+		`assertChoice("include", (resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "GVCHOICE_INCLUDE" }])) as GvchoiceInclude[] | undefined, [`,
+		`argv.topic as GvchoiceTopic[]`,
+	)
+	requireNotContains(t, "cmd-ping.ts", ping, "GvchoiceLevel")
+
+	// Both choice-constrained options register their choices with yargs, so command-line values are
+	// validated; the integer one does not.
+	if got := strings.Count(run, "choices: ["); got != 2 {
+		t.Errorf("expected 2 global options with choices in run.ts, got %d\n%s", got, run)
+	}
+
+	// assertChoice checks every element of a list value.
+	requireContains(t, "config.ts", config, "Array.isArray(value)")
+}

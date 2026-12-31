@@ -180,9 +180,9 @@ func TestCLI_YargsHelpDataCarriesFlagNotesAndGlobalFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 	// a required flag with a default is not reported as required, only its source
-	requireContains(t, "yargs command", string(files["gencli/cmd-test-run.ts"]),
+	requireContains(t, "yargs command", string(files["gencli/cmd-test-run.gen.ts"]),
 		`defaultText: "(default 8080)", notesText: "[env: REPRO_PORT]"`)
-	help := string(files["gencli/help.ts"])
+	help := string(files["gencli/help.gen.ts"])
 	requireContains(t, "yargs help", help,
 		`const globalFlags: CommandHelpDataFlag[] = [`,
 		`{ name: "token", summary: "API token", aliases: ["t"], type: "string", notesText: "(required) [env: REPRO_TOKEN, file: $.auth.token]" },`,

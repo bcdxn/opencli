@@ -546,7 +546,7 @@ func TestOcliGenCliYargs(t *testing.T) {
 	for _, e := range entries {
 		fileNames[e.Name()] = true
 	}
-	for _, expected := range []string{"run.ts", "actions.ts", "params.ts", "errors.ts", "help.ts", "types.ts"} {
+	for _, expected := range []string{"run.gen.ts", "actions.gen.ts", "params.gen.ts", "errors.gen.ts", "help.gen.ts", "types.gen.ts"} {
 		if !fileNames[expected] {
 			t.Errorf("expected generated file %s to exist in output directory", expected)
 		}
@@ -915,7 +915,7 @@ func TestOcliGenCliStrictFlag(t *testing.T) {
 				t.Fatalf("unexpected error: %v", err)
 			}
 
-			run, err := os.ReadFile(filepath.Join(outDir, "gencli", "run.ts"))
+			run, err := os.ReadFile(filepath.Join(outDir, "gencli", "run.gen.ts"))
 			if err != nil {
 				t.Fatalf("expected gencli/run.ts to be generated: %v", err)
 			}

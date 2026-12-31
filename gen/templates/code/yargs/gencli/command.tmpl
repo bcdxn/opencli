@@ -3,7 +3,7 @@ import yargs from "yargs";
 {{- range .ChildImports}}
 import { {{.FuncName}} } from "./{{.FileName}}";
 {{- end}}
-import { ActionsInterface } from "./actions";
+import { ActionsInterface } from "./actions.gen";
 {{- if not .IsGroup}}
 import {
 {{- if .YargsArgs}}
@@ -25,16 +25,16 @@ import {
   GlobalFlags,
   setGlobalFlags,
 {{- end}}
-} from "./params";
+} from "./params.gen";
 {{- end}}{{if .ConfigImports}}
 import {
   {{joinStrings .ConfigImports ",\n  "}}
-} from "./config";
+} from "./config.gen";
 
 {{else}}
 {{end -}}
-import { CommandPrintData } from "./types";
-import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError{{if usesNumberCoerce .YargsFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, takeInvalidNumber{{end}} } from "./errors";
+import { CommandPrintData } from "./types.gen";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError{{if usesNumberCoerce .YargsFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, takeInvalidNumber{{end}} } from "./errors.gen";
 
 {{- if not .IsGroup}}
 // Local argv shape for this command's builder.

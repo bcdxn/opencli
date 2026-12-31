@@ -298,7 +298,7 @@ test("a positional argument cannot be given as a flag", () => {
 // Help is detected in the tokens given to run(), not in the host process's own arguments: an embedded
 // invocation with bad input must fail even when the process was started with --help.
 test("the host process's --help does not hide an embedded run's error", () => {
-  const dist = path.join(path.dirname(cli), "gencli", "run.js");
+  const dist = path.join(path.dirname(cli), "gencli", "run.gen.js");
   const actions = path.join(path.dirname(cli), "actions.js");
   const code = `
     import { run } from ${JSON.stringify(dist)};

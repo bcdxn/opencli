@@ -97,13 +97,13 @@ Notes:
 Yargs has no context object, so codegen uses an exported pair of accessor functions instead. The generated handler calls `setGlobalFlags(...)` immediately before invoking your action; inside the action you read them with `getGlobalFlags()`:
 
 ```ts
-// actions.ts and params.ts are generated side by side; import both.
-import type { ActionsInterface } from "./actions";
+// actions.gen.ts and params.gen.ts are generated side by side; import both.
+import type { ActionsInterface } from "./actions.gen";
 import {
   getGlobalFlags,
   type ExampleCmdArgs,
   type ExampleCmdFlags,
-} from "./params";
+} from "./params.gen";
 
 export class App implements ActionsInterface {
   async ExampleCmd(

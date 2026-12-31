@@ -697,7 +697,7 @@ commands:
 }
 
 // TestYargsScanAltSources verifies the has-alt / has-file scan that gates emission of
-// gencli/config.ts and its JSONPath import for the yargs framework.
+// gencli/config.gen.ts and its JSONPath import for the yargs framework.
 func TestYargsScanAltSources(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -838,7 +838,7 @@ func TestYargsResolveFlagValue(t *testing.T) {
 	}
 }
 
-// TestCLI_Yargs_ConfigEmissionConditional verifies that gencli/config.ts is only emitted when
+// TestCLI_Yargs_ConfigEmissionConditional verifies that gencli/config.gen.ts is only emitted when
 // at least one flag declares an alternative source. Specs without this feature must produce no
 // extra config file (and therefore no unused imports), matching the cobra/urfave behavior.
 func TestCLI_Yargs_ConfigEmissionConditional(t *testing.T) {
@@ -876,13 +876,13 @@ commands:
     summary: say hello
 `)
 
-		if _, hasConfig := files["gencli/config.ts"]; hasConfig {
+		if _, hasConfig := files["gencli/config.gen.ts"]; hasConfig {
 			t.Errorf("config.ts should not be emitted without alternative sources; generated files: %v", fileNames(files))
 		}
 
-		runContent, ok := files["gencli/run.ts"]
+		runContent, ok := files["gencli/run.gen.ts"]
 		if !ok {
-			t.Fatal("expected gencli/run.ts in output")
+			t.Fatal("expected gencli/run.gen.ts in output")
 		}
 		if bytes.Contains(runContent, []byte("loadConfig()")) {
 			t.Error("run.ts should not call loadConfig without alternative sources")
@@ -904,13 +904,13 @@ commands:
           - "$MINI_USER"
 `)
 
-		if _, hasConfig := files["gencli/config.ts"]; !hasConfig {
+		if _, hasConfig := files["gencli/config.gen.ts"]; !hasConfig {
 			t.Errorf("expected config.ts when alt sources present; generated files: %v", fileNames(files))
 		}
 
-		runContent, ok := files["gencli/run.ts"]
+		runContent, ok := files["gencli/run.gen.ts"]
 		if !ok {
-			t.Fatal("expected gencli/run.ts in output")
+			t.Fatal("expected gencli/run.gen.ts in output")
 		}
 		if !bytes.Contains(runContent, []byte("loadConfig()")) {
 			t.Error("expected run.ts to call loadConfig when alt sources present")

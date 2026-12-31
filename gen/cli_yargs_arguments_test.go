@@ -89,7 +89,7 @@ commands:
 // type (a number is not NaN, a boolean is `true` or `false`) and the choices.
 func TestCLI_YargsRebindsValuesAfterDashWithOneConverter(t *testing.T) {
 	files := generateFramework2(t, yargsArgKindsSpec)
-	sum := files["gencli/cmd-test-sum.ts"] // variadic number argument
+	sum := files["gencli/cmd-test-sum.gen.ts"] // variadic number argument
 	requireContains(t, "sum", sum,
 		"const _conv_nums = (v: string): any =>",
 		"Number.isNaN(n)",
@@ -101,11 +101,11 @@ func TestCLI_YargsRebindsValuesAfterDashWithOneConverter(t *testing.T) {
 func TestCLI_YargsArgumentKinds(t *testing.T) {
 	files := generateFramework2(t, yargsArgKindsSpec)
 
-	rm := files["gencli/cmd-test-rm.ts"]
-	sum := files["gencli/cmd-test-sum.ts"]
-	run := files["gencli/cmd-test-run.ts"]
-	plain := files["gencli/cmd-test-plain.ts"]
-	params := files["gencli/params.ts"]
+	rm := files["gencli/cmd-test-rm.gen.ts"]
+	sum := files["gencli/cmd-test-sum.gen.ts"]
+	run := files["gencli/cmd-test-run.gen.ts"]
+	plain := files["gencli/cmd-test-plain.gen.ts"]
+	params := files["gencli/params.gen.ts"]
 
 	// positionals are not registered with yargs (it would register them as options too, so `--id=7`
 	// would populate one): the command string has no placeholders and the handler binds the values
@@ -153,7 +153,7 @@ var requiredArgumentCheck = regexp.MustCompile(`\n?      if \([^\n]*\) \{\n     
 
 func TestCLI_YargsDoesNotEnforceListConstraints(t *testing.T) {
 	files := generateFramework2(t, yargsArgKindsSpec)
-	for _, name := range []string{"gencli/cmd-test-rm.ts", "gencli/cmd-test-run.ts"} {
+	for _, name := range []string{"gencli/cmd-test-rm.gen.ts", "gencli/cmd-test-run.gen.ts"} {
 		// The unknown-argument check on values no positional took is not a list constraint.
 		content := requiredArgumentCheck.ReplaceAllString(unknownArgumentCheck.ReplaceAllString(files[name], ""), "")
 		for _, banned := range []string{".length <", ".length >", "createBadUserInputError(", "minItems", "maxItems"} {
@@ -202,13 +202,13 @@ commands:
           - value: light
           - value: dark
 `)
-	cmd := files["gencli/cmd-test-paint.ts"]
+	cmd := files["gencli/cmd-test-paint.gen.ts"]
 	requireContains(t, "command", cmd,
 		"TestPaintColor,", "TestPaintShades,", // the enum types are imported
 		`color: _args.color as TestPaintColor,`,
 		`shades: (_args.shades ?? []) as TestPaintShades[],`,
 	)
-	requireContains(t, "params", files["gencli/params.ts"], "color: TestPaintColor", "shades: TestPaintShades[]")
+	requireContains(t, "params", files["gencli/params.gen.ts"], "color: TestPaintColor", "shades: TestPaintShades[]")
 }
 
 func TestYargsFlagDefault_ScalarOnVariadicIsWrapped(t *testing.T) {
@@ -252,10 +252,10 @@ commands:
         choices:
           - value: false
 `)
-	params := files["gencli/params.ts"]
+	params := files["gencli/params.gen.ts"]
 	requireContains(t, "params", params, "yes: boolean;", "level: number | undefined;", "flags: boolean[];")
 	requireNotContains(t, "params", params, "enum TestFlagged", "enum TestFlaggedYes")
-	cmd := files["gencli/cmd-test-flagged.ts"]
+	cmd := files["gencli/cmd-test-flagged.gen.ts"]
 	requireContains(t, "flagged", cmd,
 		`["true"].includes(v)`,                    // a boolean choice is checked
 		`["1", "2"].some((c) => Number(c) === n)`, // a number choice is compared as a number

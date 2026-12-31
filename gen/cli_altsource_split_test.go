@@ -48,7 +48,7 @@ func TestCLI_AltSourceCommaSplitAndPathHelpers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("yargs: unexpected error: %v", err)
 	}
-	requireContains(t, "yargs config", string(files["gencli/config.ts"]),
+	requireContains(t, "yargs config", string(files["gencli/config.gen.ts"]),
 		"function splitEscapedCommas(value: string): string[]",
 		"function bracketPath(expr: string): string",
 		"splitEscapedCommas(variable)",

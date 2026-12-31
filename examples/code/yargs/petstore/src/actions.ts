@@ -1,6 +1,6 @@
-import { ActionsInterface } from "./gencli/actions";
-import { CliError, ExitCode } from "./gencli/errors";
-import { getGlobalFlags } from "./gencli/params";
+import { ActionsInterface } from "./gencli/actions.gen";
+import { CliError, ExitCode } from "./gencli/errors.gen";
+import { getGlobalFlags } from "./gencli/params.gen";
 import {
   PetstoreListArgs,
   PetstorePetAddArgs,
@@ -26,9 +26,9 @@ import {
   PetstoreUserGetFlags,
   PetstoreUserUpdateFlags,
   PetstoreUserDeleteFlags,
-} from "./gencli/params";
-import { defaultHelpFn, defaultUsageFn } from "./gencli/help";
-import { CommandPrintData } from "./gencli/types";
+} from "./gencli/params.gen";
+import { defaultHelpFn, defaultUsageFn } from "./gencli/help.gen";
+import { CommandPrintData } from "./gencli/types.gen";
 
 export class Actions implements ActionsInterface {
   // printList prints a list of values as JSON on one line, e.g. `tags: ["a","b"]`. Nothing is printed
@@ -46,6 +46,10 @@ export class Actions implements ActionsInterface {
     if (verbosity >= 1) console.log(`verbosity: ${verbosity}`);
     if (verbosity >= 2) console.log("request details enabled");
     if (verbosity >= 3) console.log("request and response bodies enabled");
+
+    // The global, repeatable `--include` flag is a list of the generated PetstoreInclude enum.
+    const include = getGlobalFlags().include;
+    if (include && include.length > 0) console.log(`include: ${include.join(",")}`);
   }
 
   async PetstoreList(args: PetstoreListArgs): Promise<void> {

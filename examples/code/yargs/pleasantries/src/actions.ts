@@ -1,12 +1,12 @@
-import { ActionsInterface } from "./gencli/actions";
-import { CommandPrintData } from "./gencli/types";
+import { ActionsInterface } from "./gencli/actions.gen";
+import { CommandPrintData } from "./gencli/types.gen";
 import {
   PleasantriesFarewellArgs,
   PleasantriesFarewellFlags,
   PleasantriesGreetArgs,
   PleasantriesGreetFlags,
-} from "./gencli/params";
-import { defaultHelpFn, defaultUsageFn } from "./gencli/help";
+} from "./gencli/params.gen";
+import { defaultHelpFn, defaultUsageFn } from "./gencli/help.gen";
 import { help, usage } from "yargs";
 
 export class Actions implements ActionsInterface {
