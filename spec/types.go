@@ -172,49 +172,6 @@ func (f FlagItem) IsCount() bool {
 	return f.Type == TypeCount
 }
 
-// Validate enforces the flag-level rules of the schema that are not captured by the Go types alone.
-// A `count` flag MUST NOT be variadic or define `choices`, `minItems`, `maxItems`, `default` or
-// `alternativeSources`.
-func (f FlagItem) Validate() error {
-	if !f.IsCount() {
-		return nil
-	}
-	if f.Variadic {
-		return fmt.Errorf("flag %q: a count flag cannot be variadic", f.Name)
-	}
-	if len(f.Choices) > 0 {
-		return fmt.Errorf("flag %q: a count flag cannot define choices", f.Name)
-	}
-	if f.MinItems != 0 || f.MaxItems != 0 {
-		return fmt.Errorf("flag %q: a count flag cannot define minItems or maxItems", f.Name)
-	}
-	if f.Default != nil {
-		return fmt.Errorf("flag %q: a count flag cannot define a default (an absent count flag is always 0)", f.Name)
-	}
-	if len(f.AltSources) > 0 {
-		return fmt.Errorf("flag %q: a count flag cannot define alternativeSources", f.Name)
-	}
-	return nil
-}
-
-// Validate enforces the argument-level rules of the schema that are not captured by the Go types
-// alone. An argument's `default` is only available for optional, non-variadic, non-passthrough
-// arguments.
-func (a ArgumentItem) Validate() error {
-	if a.Default == nil {
-		return nil
-	}
-	switch {
-	case a.Required:
-		return fmt.Errorf("argument %q: a required argument cannot define a default", a.Name)
-	case a.Variadic:
-		return fmt.Errorf("argument %q: a variadic argument cannot define a default", a.Name)
-	case a.Passthrough:
-		return fmt.Errorf("argument %q: a passthrough argument cannot define a default", a.Name)
-	}
-	return nil
-}
-
 // ScalarString returns the canonical text of a decoded scalar: a string as is, a boolean as true or
 // false, and an integer or float in plain decimal notation with no exponent and no trailing zeros.
 // Decoders represent the same literal differently (1000000 arrives as int64, uint64 or float64), and
@@ -237,30 +194,6 @@ func ScalarString(v any) string {
 		return strconv.FormatFloat(rv.Float(), 'f', -1, rv.Type().Bits())
 	}
 	return fmt.Sprint(v)
-}
-
-// DefaultMatchesChoices reports whether a default value is one of the given choices. A default that
-// is a list (the default of a variadic flag) matches when every element is a choice. It is always true
-// when there are no choices or no default. Values are compared by their canonical text (see
-// ScalarString), so the same number matches whichever Go type a decoder gave it.
-func DefaultMatchesChoices(def any, choices []Choice) bool {
-	if def == nil || len(choices) == 0 {
-		return true
-	}
-	allowed := make(map[string]bool, len(choices))
-	for _, c := range choices {
-		allowed[ScalarString(c.Value)] = true
-	}
-	rv := reflect.ValueOf(def)
-	if rv.Kind() == reflect.Slice {
-		for i := 0; i < rv.Len(); i++ {
-			if !allowed[ScalarString(rv.Index(i).Interface())] {
-				return false
-			}
-		}
-		return true
-	}
-	return allowed[ScalarString(def)]
 }
 
 type Choice struct {

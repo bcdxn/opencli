@@ -452,13 +452,13 @@ func validateArgumentConstraints(cmd *spec.CommandItem) error {
 
 	for i, arg := range cmd.Args {
 		// Check the argument-level rules (a default needs an optional, non-variadic, non-passthrough argument)
-		if err := arg.Validate(); err != nil {
+		if err := validateArgumentRules(arg); err != nil {
 			return &ValidationError{
 				Message: err.Error(),
 				Path:    fmt.Sprintf("command '%s', args[%d]", cmd.CommandLine, i),
 			}
 		}
-		if !spec.DefaultMatchesChoices(arg.Default, arg.Choices) {
+		if !defaultMatchesChoices(arg.Default, arg.Choices) {
 			return &ValidationError{
 				Message: fmt.Sprintf("argument '%s' has default %v, which is not one of its choices", arg.Name, arg.Default),
 				Path:    fmt.Sprintf("command '%s', args[%d]", cmd.CommandLine, i),
@@ -578,13 +578,13 @@ func validateFlagList(flags []spec.FlagItem, location func(i int) string, global
 		}
 
 		// Check type-specific rules (e.g.: count flags cannot be variadic or define choices)
-		if err := flag.Validate(); err != nil {
+		if err := ValidateFlag(flag); err != nil {
 			return &ValidationError{
 				Message: err.Error(),
 				Path:    location(i),
 			}
 		}
-		if !spec.DefaultMatchesChoices(flag.Default, flag.Choices) {
+		if !defaultMatchesChoices(flag.Default, flag.Choices) {
 			return &ValidationError{
 				Message: fmt.Sprintf("flag '%s' has default %v, which is not one of its choices", flagName, flag.Default),
 				Path:    location(i),
