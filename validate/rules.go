@@ -83,7 +83,15 @@ func defaultMatchesChoices(def any, choices []spec.Choice) bool {
 // boolean for a boolean. Generated code compares the parsed value with the choices as typed values,
 // so a choice of another type could never match (or would not compile).
 func validateChoiceTypes(kind, name, typ string, choices []spec.Choice) error {
+	seen := make(map[string]bool, len(choices))
 	for _, c := range choices {
+		// JSON Schema's uniqueItems only catches choices identical in every property; two choices with
+		// the same value but different descriptions are still a duplicate.
+		key := spec.ScalarString(c.Value)
+		if seen[key] {
+			return fmt.Errorf("%s %q: duplicate choice %v; choice values must be unique", kind, name, c.Value)
+		}
+		seen[key] = true
 		if choiceHasType(c.Value, typ) {
 			continue
 		}

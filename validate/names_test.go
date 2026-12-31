@@ -316,3 +316,33 @@ commands:
 		t.Errorf("a global flag config source with global.config should validate, got: %v", err)
 	}
 }
+
+// Choices are unique: the schema rejects identical entries and the validator rejects entries that share
+// a value but differ in description.
+func TestValidateYAML_DuplicateChoices(t *testing.T) {
+	for name, choices := range map[string]string{
+		"identical":  "[{value: a}, {value: a}]",
+		"same value": "[{value: a, description: x}, {value: a, description: y}]",
+		"integer":    "[{value: 1}, {value: 2}, {value: 1, description: x}]",
+	} {
+		typ := "string"
+		if name == "integer" {
+			typ = "integer"
+		}
+		for _, kind := range []string{"flag", "arg"} {
+			var doc string
+			if kind == "flag" {
+				doc = fmt.Sprintf("  test [flags]:\n    flags:\n      - {name: mode, type: %s, choices: %s}\n", typ, choices)
+			} else {
+				doc = fmt.Sprintf("  test <mode>:\n    args:\n      - {name: mode, type: %s, choices: %s}\n", typ, choices)
+			}
+			if err := validate.ValidateYAML(namesDoc(doc)); err == nil {
+				t.Errorf("%s %s choices should be rejected", name, kind)
+			}
+		}
+	}
+	ok := namesDoc("  test [flags]:\n    flags:\n      - {name: mode, choices: [{value: a}, {value: b}]}\n")
+	if err := validate.ValidateYAML(ok); err != nil {
+		t.Errorf("distinct choices should validate, got: %v", err)
+	}
+}
