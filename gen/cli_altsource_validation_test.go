@@ -84,13 +84,17 @@ func TestCLI_YargsAltSourceValuesAreValidated(t *testing.T) {
 	requireContains(t, "yargs command", cmd,
 		`checkAltSource(["ratio"], "ratio", "number", false, [{ type: "$ENV", property: "TEST_RATIO" }])`,
 		`checkAltSource(["tags"], "tags", "string", true, [{ type: "$ENV", property: "TEST_TAGS" }])`,
-		`checkAltSource(["retries"], "retries", "number", false, [{ type: "$ENV", property: "TEST_RETRIES" }])`,
+		// An integer flag is checked as an integer (a fractional value is rejected), a number flag as a number.
+		`checkAltSource(["retries"], "retries", "integer", false, [{ type: "$ENV", property: "TEST_RETRIES" }])`,
 		"if (_altErr) throw createBadUserInputError(_altErr",
 		"checkAltSource,",
 	)
 	requireNotContains(t, "yargs command", cmd, `checkAltSource(["plain"]`, `checkAltSource(["verbose"]`)
 	requireContains(t, "yargs config", string(files["gencli/config.ts"]),
 		"export function checkAltSource(",
+		`kind: "string" | "number" | "integer" | "boolean"`,
+		"function toInteger(v: unknown)",
+		`kind === "integer" ? toInteger(v)`,
 	)
 }
 

@@ -49,15 +49,16 @@ test("an unset variable is not given", () => {
 test("a value that does not parse is an error: abc", () => {
   const r = petstore({ PETSTORE_PET_ID: "abc" }, "pet", "get");
   assert.equal(r.code, 2, r.all);
-  assert.ok(r.all.includes("$PETSTORE_PET_ID"), r.all);
+  assert.ok(r.all.includes("invalid value for --id from $PETSTORE_PET_ID (expected integer)"), r.all);
   assert.ok(!r.out.includes("invoked"), r.all);
 });
 
-// Known gap: the Go examples reject a fractional value for an integer flag, but yargs accepts it
-// (see the TODO about integer flags and alternative sources). Reported as a todo, not a failure.
-test("a fractional value for an integer flag is an error: 1.5", { todo: "yargs accepts it" }, () => {
+// An integer flag rejects a fractional value from the environment, as it does on the command line,
+// and the error says "integer" (not "number") like the Go examples.
+test("a fractional value for an integer flag is an error: 1.5", () => {
   const r = petstore({ PETSTORE_PET_ID: "1.5" }, "pet", "get");
   assert.equal(r.code, 2, r.all);
+  assert.ok(r.all.includes("invalid value for --id from $PETSTORE_PET_ID (expected integer)"), r.all);
   assert.ok(!r.out.includes("invoked"), r.all);
 });
 

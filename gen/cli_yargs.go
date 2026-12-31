@@ -140,6 +140,7 @@ type yargsFlagEntry struct {
 	Summary        string // flag summary (used for global option registration)
 	VariadicCoerce string // pre-rendered JS arrow coercing array elements for non-string variadics ("" otherwise)
 	NumberCoerce   string // pre-rendered numberCoerce(...) call rejecting non-numeric values of a scalar number/integer flag
+	IsInteger      bool   // the spec type is integer: TSType is number, but a fractional value is invalid
 	AltSources     []spec.AlternativeSource
 	IsCount        bool // `count` flag: registered with yargs' native counting (`-vvv` => 3)
 }
@@ -204,6 +205,7 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 				IsVariadic:     flag.Variadic,
 				VariadicCoerce: yargsVariadicCoerce(flag.Type, flag.Name),
 				NumberCoerce:   yargsNumberCoerce(flag),
+				IsInteger:      flag.Type == "integer",
 				TypeName:       flagTypeName,
 				Choices:        choices,
 				Shorthand:      shorthand,
@@ -490,6 +492,7 @@ func walkYargsCmdTree(
 			IsVariadic:     flag.Variadic,
 			VariadicCoerce: yargsVariadicCoerce(flag.Type, flag.Name),
 			NumberCoerce:   yargsNumberCoerce(flag),
+			IsInteger:      flag.Type == "integer",
 			TypeName:       flagTypeName,
 			Choices:        choices,
 			Shorthand:      shorthand,
@@ -667,9 +670,14 @@ func yargsTemplateFuncMap() template.FuncMap {
 		"usesNumberCoerce": usesNumberCoerce,
 		"altNames":         func(f yargsFlagEntry) string { return formatTSAltNames(yargsAltSourceNames(f)) },
 		"altSources":       formatTSAltSources,
-		// altKind returns the quoted checkAltSource kind for a flag's TypeScript type.
-		"altKind": func(tsType string) string {
-			return fmt.Sprintf("%q", strings.TrimSuffix(tsType, "[]"))
+		// altKind returns the quoted checkAltSource kind for a flag: its TypeScript element type, or
+		// "integer" for an integer flag, whose values must be whole numbers.
+		"altKind": func(f yargsFlagEntry) string {
+			kind := strings.TrimSuffix(f.TSType, "[]")
+			if f.IsInteger {
+				kind = "integer"
+			}
+			return fmt.Sprintf("%q", kind)
 		},
 		"resolveFlagValue": func(f yargsFlagEntry) string {
 			if len(f.AltSources) == 0 {

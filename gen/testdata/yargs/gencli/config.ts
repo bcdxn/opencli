@@ -162,6 +162,12 @@ function toNumber(v: unknown): [number, boolean] {
   return [0, false];
 }
 
+// toInteger is toNumber for an integer flag: a fractional value is not usable.
+function toInteger(v: unknown): [number, boolean] {
+  const n = toNumber(v);
+  return n[1] && Number.isInteger(n[0]) ? n : [0, false];
+}
+
 function toBool(v: unknown): [boolean, boolean] {
   if (typeof v === "boolean") return [v, true];
   if (typeof v === "string") {
@@ -256,13 +262,13 @@ function wasSetOnCli(names: string[]): boolean {
 export function checkAltSource(
   names: string[],
   flag: string,
-  kind: "string" | "number" | "boolean",
+  kind: "string" | "number" | "integer" | "boolean",
   variadic: boolean,
   sources: AltSource[],
 ): string | undefined {
   if (wasSetOnCli(names)) return undefined;
   const usable = (v: unknown): boolean =>
-    (kind === "number" ? toNumber(v) : kind === "boolean" ? toBool(v) : toString(v))[1];
+    (kind === "integer" ? toInteger(v) : kind === "number" ? toNumber(v) : kind === "boolean" ? toBool(v) : toString(v))[1];
   // The error names the flag and the source but never the value: it may be a secret.
   const invalid = (src: AltSource): string =>
     `invalid value for --${flag} from ${src.type === "$ENV" ? "$" + src.property : "config property " + src.property} (expected ${kind})`;

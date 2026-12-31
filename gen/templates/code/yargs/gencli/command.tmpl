@@ -216,13 +216,13 @@ export function {{.FuncName}}(
 {{- $reqAltGlobal := requiredAltFlags .GlobalFlags}}
 {{- range .YargsFlags}}{{if and .AltSources (not .IsCount)}}
       {
-        const _altErr = checkAltSource({{altNames .}}, {{tsString .RawName}}, {{altKind .TSType}}, {{.IsVariadic}}, {{altSources .AltSources}});
+        const _altErr = checkAltSource({{altNames .}}, {{tsString .RawName}}, {{altKind .}}, {{.IsVariadic}}, {{altSources .AltSources}});
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage({{$.SpecFuncName}}()));
       }
 {{- end}}{{end}}
 {{- range .GlobalFlags}}{{if and .AltSources (not .IsCount)}}
       {
-        const _altErr = checkAltSource({{altNames .}}, {{tsString .RawName}}, {{altKind .TSType}}, {{.IsVariadic}}, {{altSources .AltSources}});
+        const _altErr = checkAltSource({{altNames .}}, {{tsString .RawName}}, {{altKind .}}, {{.IsVariadic}}, {{altSources .AltSources}});
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage({{$.SpecFuncName}}()));
       }
 {{- end}}{{end}}

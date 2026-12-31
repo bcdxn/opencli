@@ -90,7 +90,7 @@ export function newPetstorePetGetCmd(
       const _numberErr = takeInvalidNumber();
       if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getPetstorePetGetCmdHelpData()));
       {
-        const _altErr = checkAltSource(["id"], "id", "number", false, [{ type: "$ENV", property: "PETSTORE_PET_ID" }]);
+        const _altErr = checkAltSource(["id"], "id", "integer", false, [{ type: "$ENV", property: "PETSTORE_PET_ID" }]);
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstorePetGetCmdHelpData()));
       }
       {
