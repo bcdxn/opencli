@@ -184,6 +184,21 @@ func (a Actions) OcliCheck(_ context.Context, args gencli.OcliCheckArgs, flags g
 		}
 	} else {
 		fmt.Fprintf(stdout, "✓ Document is valid\n\n")
+		// Warnings are advisory: they never fail the check, whatever --fail-on-err says. They are only
+		// computed for a document that passed validation.
+		var warnings []string
+		if ext == ".json" {
+			warnings = validate.WarningsJSON(data)
+		} else {
+			warnings = validate.WarningsYAML(data)
+		}
+		if len(warnings) > 0 {
+			fmt.Fprintf(stdout, "⚠ %d warning(s):\n", len(warnings))
+			for _, w := range warnings {
+				fmt.Fprintf(stdout, "  %s\n", w)
+			}
+			fmt.Fprintln(stdout)
+		}
 	}
 
 	return nil

@@ -211,6 +211,8 @@ commands:
       type: integer
       summary: The ID of the pet to retrieve
       required: true
+      alternativeSources:
+      - $PETSTORE_PET_ID
     kind: action
   petstore pet update-form [flags]:
     summary: Update a pet using form data

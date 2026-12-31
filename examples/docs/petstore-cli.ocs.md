@@ -336,12 +336,23 @@ The ID of the pet to retrieve
 
 `integer` `required`
 
+###### Alternative Sources
+
+- `env:$PETSTORE_PET_ID`
+
 #### Examples
 
 ```sh
 # Find a pet by ID
 
 $ petstore pet get --id 101
+# { "id": 101, "name": "Rex", "status": "available" }
+
+```
+```sh
+# Find a pet by ID given in the environment
+
+$ PETSTORE_PET_ID=101 petstore pet get
 # { "id": 101, "name": "Rex", "status": "available" }
 ```
 

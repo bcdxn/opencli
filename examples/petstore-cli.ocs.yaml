@@ -251,10 +251,16 @@ commands:
       type: integer
       summary: The ID of the pet to retrieve
       required: true
+      alternativeSources:
+      - "$PETSTORE_PET_ID"
     examples:
     - title: Find a pet by ID
       content: |
         $ petstore pet get --id 101
+        # { "id": 101, "name": "Rex", "status": "available" }
+    - title: Find a pet by ID given in the environment
+      content: |
+        $ PETSTORE_PET_ID=101 petstore pet get
         # { "id": 101, "name": "Rex", "status": "available" }
 
   petstore pet update-form [flags]:

@@ -132,15 +132,22 @@ test("a missing required variadic argument is enforced by yargs", () => {
   }
 });
 
-// A required flag is enforced by yargs' demandOption. yargs words that error "Missing required
-// argument: id" for one flag and "Missing required arguments: ..." for several, and both are user
-// input errors.
+// A required flag is enforced by yargs' demandOption, or by the generated handler when the flag has an
+// alternative source (`pet get --id` can come from $PETSTORE_PET_ID). yargs words that error "Missing
+// required argument: id" for one flag and "Missing required arguments: ..." for several, and both are
+// user input errors. The handler checks for unknown arguments first, so an unknown flag is reported
+// ahead of a missing one.
 test("missing required flags exit with the BadUserInput code", () => {
-  for (const args of [["pet", "get"], ["-v", "pet", "get"], ["pet", "get", "--help-me"]]) {
+  const cases = [
+    [["pet", "get"], /Missing required argument/],
+    [["-v", "pet", "get"], /Missing required argument/],
+    [["pet", "get", "--help-me"], /Unknown arguments?: help-me/],
+  ];
+  for (const [args, message] of cases) {
     const { code, out } = petstore(...args);
     assert.equal(code, BAD_USER_INPUT, `petstore ${args.join(" ")} should exit ${BAD_USER_INPUT}, got ${code}`);
     assert.ok(!out.includes("invoked"), `the action must not run when a required flag is missing: ${JSON.stringify(out)}`);
-    assert.ok(/Missing required argument/.test(out), `expected the missing argument message in ${JSON.stringify(out)}`);
+    assert.ok(message.test(out), `expected ${message} in ${JSON.stringify(out)}`);
   }
   const ok = petstore("pet", "get", "--id", "7");
   assert.equal(ok.code, 0);

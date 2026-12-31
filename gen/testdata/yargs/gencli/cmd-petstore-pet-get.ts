@@ -8,6 +8,7 @@ import {
 } from "./params";
 import {
   checkAltSource,
+  resolveNumberFlag,
   resolveStringSliceFlag
 } from "./config";
 
@@ -15,7 +16,7 @@ import { CommandPrintData } from "./types";
 import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError, numberCoerce, takeInvalidNumber } from "./errors";
 // Local argv shape for this command's builder.
 interface petstorePetGetArgs {
-  "id": number;
+  "id": number | undefined;
   "verbose"?: number;
   "include": string[] | undefined;
   help: boolean;
@@ -38,7 +39,6 @@ export function newPetstorePetGetCmd(
         .option("id", {
           type: "number",
           coerce: numberCoerce("id", true),
-          demandOption: true,
         })
         .help(false)
         .option("help", {
@@ -90,12 +90,25 @@ export function newPetstorePetGetCmd(
       const _numberErr = takeInvalidNumber();
       if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getPetstorePetGetCmdHelpData()));
       {
+        const _altErr = checkAltSource(["id"], "id", "number", false, [{ type: "$ENV", property: "PETSTORE_PET_ID" }]);
+        if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstorePetGetCmdHelpData()));
+      }
+      {
         const _altErr = checkAltSource(["include"], "include", "string", true, [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]);
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstorePetGetCmdHelpData()));
       }
       const cmdFlags: PetstorePetGetFlags = {
-        id: argv.id as number,
+        id: resolveNumberFlag(argv, ["id"], [{ type: "$ENV", property: "PETSTORE_PET_ID" }]),
       };
+      // demandOption can't cover alt-sourced flags; reject if no source resolved a value.
+      const _missing: string[] = [];
+      if (cmdFlags.id === undefined) _missing.push("--id");
+      if (_missing.length > 0) {
+        throw createBadUserInputError(
+          `Missing required arguments: ${_missing.join(", ")}`,
+          () => actions.usage(getPetstorePetGetCmdHelpData()),
+        );
+      }
       setGlobalFlags({
         verbose: argv.verbose as number,
         include: resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }]),
@@ -117,7 +130,7 @@ function getPetstorePetGetCmdHelpData(): CommandPrintData {
       "[flags]",
     ],
     flags: [
-      { name: "id", summary: "The ID of the pet to retrieve", aliases: [], type: "integer", notesText: "(required)" },
+      { name: "id", summary: "The ID of the pet to retrieve", aliases: [], type: "integer", notesText: "(required) [env: PETSTORE_PET_ID]" },
     ],
   };
 }

@@ -81,6 +81,19 @@ global:
         Repeat the flag for more detail: `-v` prints progress, `-vv` adds request details and
         `-vvv` adds full request and response bodies. Short flags may be combined (`-vvv`).
       type: count
+    - name: "include"
+      summary: "include related data in command output"
+      description: |
+        Repeat the flag to include more than one kind of related data, e.g.
+        `--include tags --include category`. May also be set with the `PETSTORE_INCLUDE`
+        environment variable.
+      type: string
+      variadic: true
+      choices:
+        - value: tags
+        - value: category
+      alternativeSources:
+        - "$PETSTORE_INCLUDE"
 
 commands:
   petstore {command} <arguments> [flags]:
@@ -238,10 +251,16 @@ commands:
       type: integer
       summary: The ID of the pet to retrieve
       required: true
+      alternativeSources:
+      - "$PETSTORE_PET_ID"
     examples:
     - title: Find a pet by ID
       content: |
         $ petstore pet get --id 101
+        # { "id": 101, "name": "Rex", "status": "available" }
+    - title: Find a pet by ID given in the environment
+      content: |
+        $ PETSTORE_PET_ID=101 petstore pet get
         # { "id": 101, "name": "Rex", "status": "available" }
 
   petstore pet update-form [flags]:

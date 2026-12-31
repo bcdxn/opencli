@@ -396,6 +396,12 @@ The ID of the pet to retrieve
 Type: \fIinteger\fP, required
 .
 .
+.br
+Alternative sources:
+.RS 4
+.br
+env:\fI$PETSTORE_PET_ID\fR
+.RE
 .
 .RE
 .RE
@@ -1119,6 +1125,15 @@ $ petstore pet find-by-status --status available
 # Find a pet by ID
 .
 $ petstore pet get --id 101
+# { "id": 101, "name": "Rex", "status": "available" }
+
+.fi
+.
+.PP
+.nf
+# Find a pet by ID given in the environment
+.
+$ PETSTORE_PET_ID=101 petstore pet get
 # { "id": 101, "name": "Rex", "status": "available" }
 .fi
 .

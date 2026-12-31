@@ -80,7 +80,7 @@ export interface PetstorePetFindByTagsFlags {
 
 // PetstorePetGetFlags holds the flag values for the PetstorePetGet action.
 export interface PetstorePetGetFlags {
-  id: number;
+  id: number | undefined;
 }
 
 // PetstorePetUpdateFormStatus represents the allowed values for the status flag.

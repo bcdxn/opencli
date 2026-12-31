@@ -95,13 +95,16 @@ export class Actions implements ActionsInterface {
     // The example has no real API behind it, so a few IDs stand in for the failures a real call could
     // hit. Each throws one of the exit codes the spec names under `global.exitCodes`.
     const noUsage = () => {};
-    if (flags.id <= 0) {
+    // --id is required, but it can also come from $PETSTORE_PET_ID, so its type includes `undefined`;
+    // the generated handler has already rejected a missing value by the time this runs.
+    const id = flags.id as number;
+    if (id <= 0) {
       throw new CliError("the pet ID must be a positive integer", ExitCode.InvalidPetId, noUsage);
     }
-    if (flags.id === 404) {
+    if (id === 404) {
       throw new CliError("no pet exists with ID 404", ExitCode.PetNotFound, noUsage);
     }
-    if (flags.id === 429) {
+    if (id === 429) {
       throw new CliError("rate limit exceeded; retry later", ExitCode.RateLimited, noUsage);
     }
   }
