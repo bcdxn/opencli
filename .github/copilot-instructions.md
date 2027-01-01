@@ -27,15 +27,14 @@ OpenCLI Specification is a declarative, language-agnostic document specification
 
 **`gen/`** - Code & documentation generation from an OpenCLI spec
 
-- `cli.go` - Main CLI generation entry point
-- `cli_cobra.go` - Cobra framework code generation
-- `cli_urfave_cli.go` - urfave/cli v3 code generation
-- `cli_yargs.go` - Yargs (Node.js) code generation
-- `docs.go` - Documentation generation
-- `docs_md.go` - Markdown docs
-- `docs_man.go` - Man page generation
-- `docs_html.go` - HTML docs
-- `templates/` - Go templates for code generation
+- `cli.go` - CLI generation entry point (`gen.CLI`)
+- `docs.go` - Documentation generation entry point (`gen.Docs`)
+- `internal/docs/` - Markdown, HTML and man page generators, with `templates/`
+- `internal/cli/codegen/` - Code shared by all CLI generators
+- `internal/cli/gocommon/` - Code and templates shared by the Go generators
+- `internal/cli/cobra/`, `internal/cli/urfavecli/`, `internal/cli/yargs/` - One generator per framework, each with `templates/`
+- `internal/naming/` - Identifier and alias helpers
+- `clitest/` - Tests of behaviour across frameworks
 
 ### CLI Application
 

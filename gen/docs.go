@@ -1,45 +1,22 @@
-// Package gen contains functions to generate documentation and framework-specific boilerplate code
-// from a valid OpenCLI specification document.
-//
-// Given a [spec.Document], gen can produce:
-//
-//  1. Documentation — Call [Docs] to generate Markdown (or other formats) suitable
-//     for publishing CLI reference documentation.
-//
-//  2. CLI code — Call [CLI] with a target [CLIFramework] to generate boilerplate
-//     code for one of the supported frameworks:
-//
-//     • [CobraFramework] — github.com/spf13/cobra (Go)
-//     • [UrfaveCliFramework] — github.com/urfave/cli/v3 (Go)
-//     • [YargsFramework] — yargs (Node.js)
-//
-// Generated code is returned as a map of relative file paths to their contents,
-// ready to be written to disk. All files belong to a single gencli package so no
-// cross-package import paths are required.
-//
-// Both [CLI] and [Docs] support functional options for configuring output format,
-// framework, badges, footers, and other generation parameters.
 package gen
 
 import (
 	"errors"
 	"fmt"
-	"reflect"
-	"strings"
 
+	"github.com/bcdxn/opencli/gen/internal/docs"
 	"github.com/bcdxn/opencli/spec"
 )
 
 // Docs generates documentation based on the given OpenCLI document.
 // It delegates to format-specific generators:
 //
-// - [Markdown] → genDocsMarkdown (docs_md.go)
-// - [HTML_PAGE], [HTML_EMBED] → genDocsHTML (docs_html.go)
+// - [Markdown] → Markdown (internal/docs/markdown.go)
+// - [HTML_PAGE], [HTML_EMBED] → HTML (internal/docs/html.go)
 func Docs(doc *spec.Document, options ...GenDocsOption) ([]byte, error) {
 	opts := &genDocsOptions{
-		Format:        Markdown,
-		IncludeBadge:  true,
-		IncludeFooter: true,
+		Format:  Markdown,
+		Options: docs.Options{IncludeBadge: true, IncludeFooter: true},
 	}
 
 	for _, option := range options {
@@ -50,7 +27,9 @@ func Docs(doc *spec.Document, options ...GenDocsOption) ([]byte, error) {
 		return []byte{}, errors.New("invalid documentation format")
 	}
 
-	return genDocs(docsTmplData{*opts, doc})
+	opts.Embed = opts.Format == HTML_EMBED
+
+	return genDocs(opts.Format, docs.Data{Opts: opts.Options, Doc: doc})
 }
 
 /* Functional Options
@@ -109,42 +88,20 @@ func (f DocFormat) IsValid() bool {
 // genDocsOptions represents the configurable options when generating documentation.
 // The options are meant to be configured using the functional options pattern.
 type genDocsOptions struct {
-	Format        DocFormat
-	IncludeBadge  bool
-	IncludeFooter bool
-}
-
-// docsTmplData represents the data used to render the documentation template.
-type docsTmplData struct {
-	Opts genDocsOptions
-	Doc  *spec.Document
+	Format DocFormat
+	docs.Options
 }
 
 // genDocs is a helper/orchestrator function that dispatches to the format-appropriate generator.
-func genDocs(data docsTmplData) ([]byte, error) {
-	switch data.Opts.Format {
+func genDocs(format DocFormat, data docs.Data) ([]byte, error) {
+	switch format {
 	case Markdown:
-		return genDocsMarkdown(data)
+		return docs.Markdown(data)
 	case HTML_PAGE, HTML_EMBED:
-		return genDocsHTML(data)
+		return docs.HTML(data)
 	case MAN:
-		return genDocsMan(data)
+		return docs.Man(data)
 	}
 
-	return []byte{}, fmt.Errorf("unsupported documentation format: %s", data.Opts.Format)
-}
-
-// docDefault renders a flag or argument default for the generated docs: a scalar in the canonical
-// text of spec.ScalarString (so 1000000 is never shown as 1e+06) and a list as its elements in
-// square brackets separated by spaces, e.g. [a b].
-func docDefault(def any) string {
-	rv := reflect.ValueOf(def)
-	if rv.Kind() != reflect.Slice {
-		return spec.ScalarString(def)
-	}
-	parts := make([]string, rv.Len())
-	for i := range parts {
-		parts[i] = spec.ScalarString(rv.Index(i).Interface())
-	}
-	return "[" + strings.Join(parts, " ") + "]"
+	return []byte{}, fmt.Errorf("unsupported documentation format: %s", format)
 }

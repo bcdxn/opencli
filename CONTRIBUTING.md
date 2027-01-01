@@ -44,6 +44,14 @@ make generate
 make test
 ```
 
+#### Update Golden Files
+
+When a change to the generated output is intended, regenerate the golden files and review the diff:
+
+```sh
+go test ./gen/clitest ./gen/internal/docs ./gen/internal/cli/{cobra,urfavecli,yargs} -update
+```
+
 #### Build
 
 ```sh
@@ -82,7 +90,10 @@ The code, examples, schema, and web editor are all implemented within this same 
 - `internal/`: Internal CLI implementation details and supporting utilities.
 - `codec/`: Spec encode/decode logic and fixtures.
 - `validate/`: Spec validation package and tests.
-- `gen/`: Documentation generators and templates (Markdown/HTML).
+- `gen/`: Public API for code and documentation generation.
+  - `gen/internal/docs/`: Markdown, HTML and man page generators and their templates.
+  - `gen/internal/cli/`: CLI generators, one package per framework (`cobra/`, `urfavecli/`, `yargs/`), each with its templates. `codegen/` holds what all of them share and `gocommon/` what the Go ones share.
+  - `gen/clitest/`: Tests of behaviour across frameworks.
 - `docs/`: Generated or curated documentation artifacts.
 - `examples/`: Example spec files for local testing and demos.
 - `web/`: Vite/React web app for editing/previewing specs.
