@@ -2,6 +2,7 @@ package urfavecli
 
 import (
 	_ "embed"
+	"github.com/bcdxn/opencli/gen/internal/cli/gocommon"
 	"strings"
 	"testing"
 
@@ -127,46 +128,6 @@ func TestUrfaveCliDefaultVal(t *testing.T) {
 	}
 }
 
-// TestUrfaveCliScanAltSources verifies the has-alt / has-file scan that gates emission of
-// gencli/config.gen.go and its JSONPath import for the urfave/cli framework.
-func TestUrfaveCliScanAltSources(t *testing.T) {
-	tests := []struct {
-		name     string
-		flags    []urfaveCliFlagEntry
-		wantHas  bool
-		wantFile bool
-	}{
-		{"none", nil, false, false},
-		{
-			"env_only",
-			[]urfaveCliFlagEntry{{AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "X"}}}},
-			true, false,
-		},
-		{
-			"file_only",
-			[]urfaveCliFlagEntry{{AltSources: []spec.AlternativeSource{{Type: "$FILE", Property: "$.x"}}}},
-			true, true,
-		},
-		{
-			"mixed_across_flags",
-			[]urfaveCliFlagEntry{
-				{}, // no alt sources
-				{AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "X"}, {Type: "$FILE", Property: "$.y"}}},
-			},
-			true, true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			hasAlt, hasFile := scanUrfaveCliAltSources(tt.flags)
-			if hasAlt != tt.wantHas || hasFile != tt.wantFile {
-				t.Errorf("scanUrfaveCliAltSources(%+v) = (%v, %v), want (%v, %v)", tt.flags, hasAlt, hasFile, tt.wantHas, tt.wantFile)
-			}
-		})
-	}
-}
-
 // A default the codec would never produce is a bug in the caller, and is reported loudly rather than
 // generating code with a wrong default.
 func TestUrfaveCliDefaultVal_PanicsOnUnsupportedType(t *testing.T) {
@@ -192,8 +153,8 @@ func TestUrfaveCliDefaultVal_Float32AndBool(t *testing.T) {
 func TestUrfaveResolveFlagValue_NoResolverForType(t *testing.T) {
 	resolve := urfaveCliTemplateFuncMap()["resolveFlagValue"].(func(urfaveCliFlagEntry) string)
 	f := urfaveCliFlagEntry{
-		FlagName: "x", Accessor: "String", GoType: "time.Duration",
-		AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "X"}},
+		Accessor:  "String",
+		FlagEntry: gocommon.FlagEntry{FlagName: "x", GoType: "time.Duration", AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "X"}}},
 	}
 	if got, want := resolve(f), `c.String("x")`; got != want {
 		t.Errorf("got %q, want %q", got, want)

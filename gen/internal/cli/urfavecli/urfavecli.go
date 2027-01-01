@@ -17,36 +17,13 @@ import (
 	"github.com/bcdxn/opencli/spec"
 )
 
-// urfaveCliAllCommandsTmplData is the template data passed to urfave gencli/* templates.
+// urfaveCliAllCommandsTmplData is the template data passed to gencli/* templates.
 type urfaveCliAllCommandsTmplData struct {
-	ModuleVersion string
-	Binary        string
-	BinaryPascal  string
-	LeafCommands  []gocommon.CmdEntry
-	ExitCodes     []spec.ExitCode
-	ExitCodeVals  codegen.ExitCodeValues
-	GlobalFlags   []urfaveCliFlagEntry
-	// SpecGlobalFlags are the global flags that help documents.
-	SpecGlobalFlags []codegen.SpecFlagEntry
-	// Config file paths from global.config (only formats that are declared)
-	ConfigJSON string
-	ConfigTOML string
-	ConfigYAML string
-	// HasAltSources is true if any flag declares an alternative source, which
-	// requires emitting gencli/config.gen.go and calling loadConfig at startup.
-	HasAltSources bool
-	// HasRequiredFlags is true if any flag is required with no default, in which case errors.gen.go
-	// includes the helper that reports every missing required flag at once.
-	HasRequiredFlags bool
-	// HasFileAltSource is true if any flag declares a $FILE alternative source,
-	// which requires the generated config code to import a JSONPath library.
-	HasFileAltSource bool
+	gocommon.ProgramData
+	GlobalFlags []urfaveCliFlagEntry
 	// HasPassthroughArgs is true if any command declares a passthrough argument. urfave/cli drops the
 	// `--` terminator from its arguments, so run.gen.go then records where it was.
 	HasPassthroughArgs bool
-	// HasValueHelpers is true if any positional argument is an integer, number or boolean, or such a
-	// flag has choices: the helpers in gencli/values.gen.go parse and check them.
-	HasValueHelpers bool
 }
 
 // hasCountFlag reports whether any of the flags is a count flag.
@@ -60,79 +37,58 @@ func hasCountFlag(flags []urfaveCliFlagEntry) bool {
 }
 
 // urfaveCliCommandFileTmplData is the template data passed to command.tmpl.
-// All generated urfave files belong to package gencli, so no cross-package imports are needed.
+// All generated files belong to package gencli, so no cross-package imports are needed.
 type urfaveCliCommandFileTmplData struct {
-	codegen.CommandFileCoreTmplData
-	PackageName  string // always "gencli"
-	ChildImports []gocommon.SubCmdImport
-	GoArgs       []gocommon.GoArgEntry
-	GoFlags      []urfaveCliFlagEntry
-	GlobalFlags  []urfaveCliFlagEntry // non-help/version global flags, shared by all leaf commands
-	// HasPassthroughArg / HasPositionalArg describe the command's arguments so the generated
-	// action only declares the variables it uses.
-	HasPassthroughArg bool
-	HasPositionalArg  bool
-	// MaxPositional is how many positional values the command accepts; with HasVariadicPositional
-	// any number is accepted. Values beyond that are rejected as unknown arguments.
-	MaxPositional         int
-	HasVariadicPositional bool
-	// HasVariadicBounds is true when a minItems/maxItems check is generated (it needs strconv).
-	HasVariadicBounds bool
-	// HasRequiredPositionalArg is true when at least one positional argument is required.
-	HasRequiredPositionalArg bool
+	gocommon.CommandData
+	GoFlags     []urfaveCliFlagEntry
+	GlobalFlags []urfaveCliFlagEntry // non-help/version global flags, shared by all leaf commands
 	// UseShortOptionHandling is set on the root command when any flag is a count flag. urfave/cli only
 	// splits clustered short flags such as `-vvv` when the root command opts in.
 	UseShortOptionHandling bool
 }
 
-// urfaveCliFlagEntry describes how to bind a flag in an urfave command.
-// AltSources reuses spec.AlternativeSource directly (no need for a parallel type).
+// urfaveCliFlagEntry describes how to bind a flag in a urfave command.
 type urfaveCliFlagEntry struct {
-	FieldName  string
-	FlagName   string
-	GoType     string
-	UrfaveFlag string // e.g. "cli.StringFlag", "cli.Int64Flag"
-	Default    string // Go literal for the default value
-	Summary    string
-	TypeName   string // non-empty when the struct field uses a generated type (needs cast)
-	IsVariadic bool   // repeatable flag; with TypeName the field is a slice of that type
-	// ChoiceLits are the Go literals an integer, number or boolean flag must be one of; empty otherwise.
-	ChoiceLits []string
-	// MinItems / MaxItems bound the values of a variadic flag when it has any (0: no bound).
-	MinItems   int
-	MaxItems   int
-	Choices    []gocommon.ChoiceEntry
+	gocommon.FlagEntry
+	UrfaveFlag string   // e.g. "cli.StringFlag", "cli.Int64Flag"
 	Aliases    []string // all aliases (urfave uses Aliases []string, not separate shorthand)
 	Accessor   string   // e.g. "String", "Int64", "Bool", "Float64", "StringSlice", etc.
-	AltSources []spec.AlternativeSource
-	// IsCount is true for `count` flags. urfave/cli has no count flag type; a BoolFlag with
-	// Config.Count increments the variable named by CountVar on every occurrence (`-vvv`).
-	IsCount  bool
-	CountVar string // Go variable the count is written to; package-level for global flags
-	// MustBeGiven is true for a required flag with no default: the command line (or, when it has
-	// alternative sources, one of them) has to supply a value.
-	MustBeGiven bool
+	// CountVar is the Go variable a count flag is written to; package-level for global flags.
+	// urfave/cli has no count flag type; a BoolFlag with Config.Count increments the variable on every
+	// occurrence (`-vvv`).
+	CountVar string
+}
+
+// newUrfaveCliFlagEntry builds the binding of a flag; typeName is its generated enum type, if any,
+// and countVarPrefix starts the name of the variable a count flag is written to.
+func newUrfaveCliFlagEntry(flag spec.FlagItem, typeName, countVarPrefix string) urfaveCliFlagEntry {
+	entry := urfaveCliFlagEntry{
+		FlagEntry:  gocommon.NewFlagEntry(flag, typeName),
+		UrfaveFlag: urfaveCliFlagStruct(flag.Type, flag.Variadic),
+		Aliases:    flag.Aliases,
+		Accessor:   urfaveCliAccessor(flag.Type, flag.Variadic),
+		CountVar:   countVarPrefix + naming.ToPascalCase(flag.Name) + "Count",
+	}
+	entry.Default = urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic)
+	return entry
 }
 
 //go:embed templates
 var urfaveCliTemplateFiles embed.FS
 
 func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, error) {
-	exitCodes, exitCodeVals, err := codegen.ResolveExitCodes(doc)
+	program, err := codegen.NewProgramData(doc, opts)
 	if err != nil {
 		return nil, err
 	}
 
 	out := make(map[string][]byte)
 
-	binary := doc.Info.Binary
-	binaryPascal := naming.ToPascalCase(binary)
-
 	var leafCommands []gocommon.CmdEntry
 	var cmdFiles []urfaveCliCommandFileTmplData
 
 	rootCmd := doc.Commands
-	walkUrfaveCliCmdTree(doc, rootCmd, binary, binaryPascal, opts.ModuleVersion, []string{}, &leafCommands, &cmdFiles)
+	walkUrfaveCliCmdTree(rootCmd, []string{}, program, &leafCommands, &cmdFiles)
 
 	if rootCmd.Summary == "" {
 		cmdFiles[0].Summary = doc.Info.Summary
@@ -142,11 +98,7 @@ func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, err
 	}
 
 	var globalFlags []urfaveCliFlagEntry
-	var configJSON, configTOML, configYAML string
 	if doc.Global != nil {
-		configJSON = doc.Global.Config.JSON
-		configTOML = doc.Global.Config.TOML
-		configYAML = doc.Global.Config.YAML
 		for _, flag := range doc.Global.Flags {
 			if flag.Name == "help" || flag.Name == "version" {
 				continue
@@ -155,76 +107,37 @@ func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, err
 			// Choice-constrained globals get the same enum metadata as command flags so
 			// that generated handlers validate both CLI values and alternative-sourced
 			// resolved values with IsValid(). The GoType stays the base type (not the
-			// enum name): it is used for resolver lookup in resolveFlagValue, which keys
-			// on the base type ("string", "[]string", "int64", ...). A variadic flag's struct
-			// field is a slice of the enum and its values are converted with parse<Type>Slice,
-			// exactly as for command flags.
-			flagTypeName, choices := gocommon.GoFlagEnum(flag, binaryPascal)
-
-			globalFlags = append(globalFlags, urfaveCliFlagEntry{
-				FieldName:   naming.ToPascalCase(flag.Name),
-				FlagName:    flag.Name,
-				GoType:      gocommon.ToGoType(flag.Type, flag.Variadic),
-				UrfaveFlag:  urfaveCliFlagStruct(flag.Type, flag.Variadic),
-				Default:     urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
-				Summary:     flag.Summary,
-				TypeName:    flagTypeName,
-				IsVariadic:  flag.Variadic,
-				ChoiceLits:  gocommon.GoFlagChoiceLits(flag),
-				MinItems:    gocommon.FlagBound(flag, flag.MinItems),
-				MaxItems:    gocommon.FlagBound(flag, flag.MaxItems),
-				Choices:     choices,
-				Aliases:     flag.Aliases,
-				Accessor:    urfaveCliAccessor(flag.Type, flag.Variadic),
-				AltSources:  flag.AltSources,
-				IsCount:     flag.IsCount(),
-				MustBeGiven: flag.Required && flag.Default == nil,
-				CountVar:    "globalFlag" + naming.ToPascalCase(flag.Name) + "Count",
-			})
+			// enum name): it is used for resolver
+			// lookup in resolveFlagValue, which keys on the base type ("string", "[]string",
+			// "int64", ...). A variadic flag's struct field is a slice of the enum and its values
+			// are converted with parse<Type>Slice, exactly as for command flags.
+			typeName, choices := gocommon.GoFlagEnum(flag, program.BinaryPascal)
+			entry := newUrfaveCliFlagEntry(flag, typeName, "globalFlag")
+			entry.Choices = choices
+			globalFlags = append(globalFlags, entry)
 		}
-	}
-
-	// Track alternative-source usage across all flags so we know whether to emit
-	// gencli/config.gen.go (and call loadConfig from run.tmpl). A $FILE source
-	// additionally requires the generated config code to import a JSONPath library.
-	hasAltSources, hasFileAltSource := scanUrfaveCliAltSources(globalFlags)
-	anyCountFlag := hasCountFlag(globalFlags)
-	anyPassthroughArg, anyTypedArg := false, gocommon.AnyChoiceLits(globalFlags, func(f urfaveCliFlagEntry) []string { return f.ChoiceLits })
-	for i := range cmdFiles {
-		cmdHasAlt, cmdHasFile := scanUrfaveCliAltSources(cmdFiles[i].GoFlags)
-		hasAltSources = hasAltSources || cmdHasAlt
-		hasFileAltSource = hasFileAltSource || cmdHasFile
-		anyCountFlag = anyCountFlag || hasCountFlag(cmdFiles[i].GoFlags)
-		anyPassthroughArg = anyPassthroughArg || cmdFiles[i].HasPassthroughArg
-		for _, arg := range cmdFiles[i].GoArgs {
-			anyTypedArg = anyTypedArg || arg.ParseFn != ""
-		}
-		anyTypedArg = anyTypedArg || gocommon.AnyChoiceLits(cmdFiles[i].GoFlags, func(f urfaveCliFlagEntry) []string { return f.ChoiceLits })
-	}
-	cmdFiles[0].UseShortOptionHandling = anyCountFlag
-	hasRequiredFlags := anyUrfaveMustBeGiven(globalFlags)
-	for i := range cmdFiles {
-		hasRequiredFlags = hasRequiredFlags || anyUrfaveMustBeGiven(cmdFiles[i].GoFlags)
 	}
 
 	allCmdsData := urfaveCliAllCommandsTmplData{
-		ModuleVersion:      opts.ModuleVersion,
-		HasRequiredFlags:   hasRequiredFlags,
-		Binary:             binary,
-		BinaryPascal:       binaryPascal,
-		LeafCommands:       leafCommands,
-		ExitCodes:          exitCodes,
-		ExitCodeVals:       exitCodeVals,
-		GlobalFlags:        globalFlags,
-		SpecGlobalFlags:    codegen.SpecGlobalFlagEntries(doc, codegen.NewSpecFlagEntry),
-		ConfigJSON:         configJSON,
-		ConfigTOML:         configTOML,
-		ConfigYAML:         configYAML,
-		HasAltSources:      hasAltSources,
-		HasFileAltSource:   hasFileAltSource,
-		HasPassthroughArgs: anyPassthroughArg,
-		HasValueHelpers:    anyTypedArg,
+		ProgramData: gocommon.ProgramData{ProgramData: program, LeafCommands: leafCommands},
+		GlobalFlags: globalFlags,
 	}
+	// Which support files and helpers are needed depends on all the arguments and flags.
+	for _, flag := range globalFlags {
+		allCmdsData.AddFlag(flag.FlagEntry)
+	}
+	for _, cmdFile := range cmdFiles {
+		allCmdsData.AddArgs(cmdFile.GoArgs)
+		for _, flag := range cmdFile.GoFlags {
+			allCmdsData.AddFlag(flag.FlagEntry)
+		}
+		allCmdsData.HasPassthroughArgs = allCmdsData.HasPassthroughArgs || cmdFile.HasPassthroughArg
+	}
+	anyCountFlag := hasCountFlag(globalFlags)
+	for _, cmdFile := range cmdFiles {
+		anyCountFlag = anyCountFlag || hasCountFlag(cmdFile.GoFlags)
+	}
+	cmdFiles[0].UseShortOptionHandling = anyCountFlag
 
 	funcMap := urfaveCliTemplateFuncMap()
 
@@ -237,7 +150,7 @@ func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, err
 		// Only emitted when at least one flag declares alternative sources, so that
 		// specs without this feature produce no extra files or imports.
 	}
-	if hasAltSources {
+	if allCmdsData.HasAltSources {
 		gencliFiles = append(gencliFiles, gencliFile{"gencli/config.gen.go", "templates/gencli/config.tmpl"})
 	}
 	// Only emitted when a positional argument is an integer, number or boolean, or such a flag has choices.
@@ -279,161 +192,29 @@ func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, err
 	return out, nil
 }
 
-// scanUrfaveCliAltSources reports whether any flag in the slice declares an
-// alternative source (hasAlt), and specifically whether any of them is a $FILE
-// source (hasFile). A $FILE source requires the generated config code to import
-// a JSONPath library.
-func scanUrfaveCliAltSources(flags []urfaveCliFlagEntry) (hasAlt, hasFile bool) {
-	for _, f := range flags {
-		if len(f.AltSources) > 0 {
-			hasAlt = true
-		}
-		for _, src := range f.AltSources {
-			if src.Type == "$FILE" {
-				hasFile = true
-			}
-		}
-	}
-	return hasAlt, hasFile
-}
-
 // walkUrfaveCliCmdTree recursively collects template data for all commands in the tree.
 func walkUrfaveCliCmdTree(
-	doc *spec.Document,
 	cmd *spec.CommandItem,
-	binary, binaryPascal string,
-	moduleVersion string,
 	parentSegments []string,
+	program codegen.ProgramData,
 	leafCommands *[]gocommon.CmdEntry,
 	cmdFiles *[]urfaveCliCommandFileTmplData,
 ) {
 	segments := codegen.AppendSegment(parentSegments, cmd.Segment)
+	cmdFile := urfaveCliCommandFileTmplData{CommandData: gocommon.NewCommandData(cmd, segments, program)}
 
-	isGroup := cmd.Kind == spec.CommandKindGroup || len(cmd.Commands) > 0
-	cmdCore := codegen.BuildCommandFileCore(
-		cmd.Segment,
-		cmd.Summary,
-		cmd.Description,
-		cmd.Aliases,
-		cmd.Hidden,
-		cmd.VisibleChildren,
-		cmd.VisibleArgs,
-		cmd.VisibleFlags,
-		cmd.CommandModifiers,
-		cmd.ArgsModifiers,
-		cmd.FlagsModifiers,
-		cmd.PassthroughArgsModifiers,
-		segments,
-		binary,
-		binaryPascal,
-		moduleVersion,
-		len(parentSegments) == 0,
-		isGroup,
-	)
-	methodName := cmdCore.MethodName
-
-	if !isGroup {
-		entry := gocommon.CmdEntry{
-			MethodName:    methodName,
-			ArgsTypeName:  methodName + "Args",
-			FlagsTypeName: methodName + "Flags",
-		}
-		for _, arg := range cmd.Args {
-			entry.Args = append(entry.Args, gocommon.NewGoArgField(arg, methodName))
-		}
-		for _, flag := range cmd.Flags {
-			entry.Flags = append(entry.Flags, gocommon.NewGoFlagField(flag, methodName))
-		}
-
-		*leafCommands = append(*leafCommands, entry)
+	if !cmdFile.IsGroup {
+		*leafCommands = append(*leafCommands, gocommon.NewCmdEntry(cmd, cmdFile.MethodName))
 	}
-
-	var specArgs []codegen.SpecArgEntry
-	var specFlags []codegen.SpecFlagEntry
-	var urfaveArgs []gocommon.GoArgEntry
-	var urfaveFlags []urfaveCliFlagEntry
-
-	positions := gocommon.PositionalArgIndexes(cmd.Args)
-	hasPassthroughArg, hasPositionalArg, hasRequiredPositionalArg := false, false, false
-	maxPositional, hasVariadicPositional := 0, false
-	for i, arg := range cmd.Args {
-		specArgs = append(specArgs, codegen.SpecArgEntry{Name: arg.Name, Summary: arg.Summary, Default: codegen.SpecArgDefault(arg)})
-		urfaveArgs = append(urfaveArgs, gocommon.NewGoArgEntry(arg, positions[i], methodName))
-		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
-		hasPositionalArg = hasPositionalArg || !arg.Passthrough
-		if !arg.Passthrough {
-			maxPositional++
-			hasVariadicPositional = hasVariadicPositional || arg.Variadic
-		}
-		hasRequiredPositionalArg = hasRequiredPositionalArg || (arg.Required && !arg.Passthrough)
-	}
-
 	for _, flag := range cmd.Flags {
-		flagTypeName, _ := gocommon.GoFlagEnum(flag, methodName)
-		specFlags = append(specFlags, codegen.NewSpecFlagEntry(flag))
-		urfaveFlags = append(urfaveFlags, urfaveCliFlagEntry{
-			FieldName:   naming.ToPascalCase(flag.Name),
-			FlagName:    flag.Name,
-			GoType:      gocommon.ToGoType(flag.Type, flag.Variadic),
-			UrfaveFlag:  urfaveCliFlagStruct(flag.Type, flag.Variadic),
-			Default:     urfaveCliDefaultVal(flag.Default, flag.Type, flag.Variadic),
-			Summary:     flag.Summary,
-			TypeName:    flagTypeName,
-			IsVariadic:  flag.Variadic,
-			ChoiceLits:  gocommon.GoFlagChoiceLits(flag),
-			MinItems:    gocommon.FlagBound(flag, flag.MinItems),
-			MaxItems:    gocommon.FlagBound(flag, flag.MaxItems),
-			Aliases:     flag.Aliases,
-			Accessor:    urfaveCliAccessor(flag.Type, flag.Variadic),
-			AltSources:  flag.AltSources,
-			IsCount:     flag.IsCount(),
-			MustBeGiven: flag.Required && flag.Default == nil,
-			CountVar:    "flag" + naming.ToPascalCase(flag.Name) + "Count",
-		})
-	}
-
-	childImports := urfaveBuildChildImports(cmd.Commands, segments)
-	cmdCore.FuncName = gocommon.CommandFuncName(segments)
-	cmdCore.SpecFuncName = gocommon.GetSpecFuncName(segments)
-	cmdCore.OutPath = gocommon.CommandOutPath(segments)
-	cmdCore.CommandLine = strings.Join(segments, " ")
-	cmdCore.SpecArgs = specArgs
-	cmdCore.SpecFlags = specFlags
-
-	cmdFile := urfaveCliCommandFileTmplData{
-		CommandFileCoreTmplData:  cmdCore,
-		PackageName:              "gencli",
-		ChildImports:             childImports,
-		GoArgs:                   urfaveArgs,
-		HasPassthroughArg:        hasPassthroughArg,
-		HasPositionalArg:         hasPositionalArg,
-		MaxPositional:            maxPositional,
-		HasVariadicPositional:    hasVariadicPositional,
-		HasVariadicBounds:        gocommon.HasVariadicBounds(urfaveArgs),
-		HasRequiredPositionalArg: hasRequiredPositionalArg,
-		GoFlags:                  urfaveFlags,
+		typeName, _ := gocommon.GoFlagEnum(flag, cmdFile.MethodName)
+		cmdFile.GoFlags = append(cmdFile.GoFlags, newUrfaveCliFlagEntry(flag, typeName, "flag"))
 	}
 	*cmdFiles = append(*cmdFiles, cmdFile)
 
 	for _, subcmd := range cmd.Commands {
-		walkUrfaveCliCmdTree(doc, subcmd, binary, binaryPascal, moduleVersion, segments, leafCommands, cmdFiles)
+		walkUrfaveCliCmdTree(subcmd, segments, program, leafCommands, cmdFiles)
 	}
-}
-
-// urfaveBuildChildImports returns same-package call stubs for each direct child command.
-func urfaveBuildChildImports(cmds []*spec.CommandItem, parentSegments []string) []gocommon.SubCmdImport {
-	var imports []gocommon.SubCmdImport
-	for _, cmd := range cmds {
-		childSegments := make([]string, len(parentSegments)+1)
-		copy(childSegments, parentSegments)
-		childSegments[len(parentSegments)] = cmd.Segment
-		imports = append(imports, gocommon.SubCmdImport{
-			FuncName: gocommon.CommandFuncName(childSegments),
-			Segment:  cmd.Segment,
-			Summary:  cmd.Summary,
-		})
-	}
-	return imports
 }
 
 func renderUrfaveCliTemplate(tmplPath string, funcMap template.FuncMap, data any) ([]byte, error) {
@@ -483,7 +264,7 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 		"altSources":       gocommon.FormatAltSources,
 		"specAltSources":   gocommon.FormatSpecAltSources,
 		"requiredFlagHint": gocommon.RequiredFlagHint,
-		"anyMustBeGiven":   func(a, b []urfaveCliFlagEntry) bool { return anyUrfaveMustBeGiven(a) || anyUrfaveMustBeGiven(b) },
+		"anyMustBeGiven":   gocommon.AnyMustBeGiven[urfaveCliFlagEntry],
 		"anyFlagBounds": func(a, b []urfaveCliFlagEntry) bool {
 			return gocommon.AnyBounds(a, urfaveBounds) || gocommon.AnyBounds(b, urfaveBounds)
 		},
@@ -658,16 +439,6 @@ func urfaveCliDefaultVal(val any, t string, variadic bool) string {
 		// should never panic because the codec normalizes defaults before generation is run
 		panic(fmt.Sprintf("unsupported type: must be a slice of string, int64, float64, or bool - %T", val))
 	}
-}
-
-// anyUrfaveMustBeGiven reports whether any flag is required with no default.
-func anyUrfaveMustBeGiven(flags []urfaveCliFlagEntry) bool {
-	for _, f := range flags {
-		if f.MustBeGiven {
-			return true
-		}
-	}
-	return false
 }
 
 func urfaveBounds(f urfaveCliFlagEntry) (int, int) { return f.MinItems, f.MaxItems }

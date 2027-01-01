@@ -79,48 +79,33 @@ func AppendSegment(parentSegments []string, segment string) []string {
 	return segments
 }
 
-func BuildCommandFileCore(
-	cmdSegment string,
-	summary string,
-	description string,
-	aliases []string,
-	hidden bool,
-	visibleChildren bool,
-	visibleArgs bool,
-	visibleFlags bool,
-	commandModifiers []string,
-	argsModifiers []string,
-	flagsModifiers []string,
-	passthroughModifiers []string,
-	segments []string,
-	binary string,
-	binaryPascal string,
-	moduleVersion string,
-	isRoot bool,
-	isGroup bool,
-) CommandFileCoreTmplData {
+// BuildCommandFileCore fills in the command data that comes straight from the spec; segments is the
+// path from the root to cmd. Each generator adds what depends on its language: the function and file
+// names and the spec entries of the arguments and flags.
+func BuildCommandFileCore(cmd *spec.CommandItem, segments []string, program ProgramData) CommandFileCoreTmplData {
 	methodName := naming.BuildMethodName(segments)
 
 	return CommandFileCoreTmplData{
-		ModuleVersion:            moduleVersion,
-		Binary:                   binary,
-		BinaryPascal:             binaryPascal,
-		Segment:                  cmdSegment,
-		IsRoot:                   isRoot,
-		IsGroup:                  isGroup,
-		IsHidden:                 hidden,
+		ModuleVersion:            program.ModuleVersion,
+		Binary:                   program.Binary,
+		BinaryPascal:             program.BinaryPascal,
+		Segment:                  cmd.Segment,
+		IsRoot:                   len(segments) == 1,
+		IsGroup:                  cmd.Kind == spec.CommandKindGroup || len(cmd.Commands) > 0,
+		IsHidden:                 cmd.Hidden,
+		CommandLine:              strings.Join(segments, " "),
 		MethodName:               methodName,
 		ArgsTypeName:             methodName + "Args",
 		FlagsTypeName:            methodName + "Flags",
-		Summary:                  summary,
-		Description:              strings.TrimRight(description, "\n"),
-		Aliases:                  aliases,
-		VisibleChildren:          visibleChildren,
-		VisibleArgs:              visibleArgs,
-		VisibleFlags:             visibleFlags,
-		CommandModifiers:         commandModifiers,
-		ArgsModifiers:            argsModifiers,
-		FlagsModifiers:           flagsModifiers,
-		PassthroughArgsModifiers: passthroughModifiers,
+		Summary:                  cmd.Summary,
+		Description:              strings.TrimRight(cmd.Description, "\n"),
+		Aliases:                  cmd.Aliases,
+		VisibleChildren:          cmd.VisibleChildren,
+		VisibleArgs:              cmd.VisibleArgs,
+		VisibleFlags:             cmd.VisibleFlags,
+		CommandModifiers:         cmd.CommandModifiers,
+		ArgsModifiers:            cmd.ArgsModifiers,
+		FlagsModifiers:           cmd.FlagsModifiers,
+		PassthroughArgsModifiers: cmd.PassthroughArgsModifiers,
 	}
 }

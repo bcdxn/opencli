@@ -22,27 +22,11 @@ import (
 
 // yargsAllCmdsTmplData is the top-level data passed to support-file templates (actions, run, etc.).
 type yargsAllCmdsTmplData struct {
-	ModuleVersion string
-	Binary        string
-	BinaryPascal  string
-	LeafCommands  []yargsCmdEntry
-	RootImport    yargsChildImport   // import stub for the root command (used by run.ts)
-	ChildImports  []yargsChildImport // direct children of root (used by run.ts)
-	ExitCodes     []spec.ExitCode
-	ExitCodeVals  codegen.ExitCodeValues
-	GlobalFlags   []yargsFlagEntry
-	// SpecGlobalFlags are the global flags that help documents.
-	SpecGlobalFlags []codegen.SpecFlagEntry
-	// Config file paths from global.config (only formats that are declared)
-	ConfigJSON string
-	ConfigTOML string
-	ConfigYAML string
-	// HasAltSources is true if any flag declares an alternative source, which
-	// requires emitting gencli/config.ts and calling loadConfig at startup.
-	HasAltSources bool
-	// HasFileAltSource is true if any flag declares a $FILE alternative source,
-	// which requires the generated config code to import a JSONPath library.
-	HasFileAltSource bool
+	codegen.ProgramData
+	LeafCommands []yargsCmdEntry
+	RootImport   yargsChildImport   // import stub for the root command (used by run.ts)
+	ChildImports []yargsChildImport // direct children of root (used by run.ts)
+	GlobalFlags  []yargsFlagEntry
 	// Strict rejects unknown flags and subcommands and non-numeric number values (GenCLIWithStrict).
 	Strict bool
 	// UsesNumberCoerce is true when some flag in the CLI is checked with numberCoerce, so run() has
@@ -159,21 +143,19 @@ type yargsFlagEntry struct {
 var yargsTemplateFiles embed.FS
 
 func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, error) {
-	exitCodes, exitCodeVals, err := codegen.ResolveExitCodes(doc)
+	program, err := codegen.NewProgramData(doc, opts)
 	if err != nil {
 		return nil, err
 	}
 
 	out := make(map[string][]byte)
-
-	binary := doc.Info.Binary
-	binaryPascal := naming.ToPascalCase(binary)
+	binary := program.Binary
 
 	var leafCommands []yargsCmdEntry
 	var cmdFiles []yargsCommandFileTmplData
 
 	rootCmd := doc.Commands
-	walkYargsCmdTree(doc, rootCmd, binary, binaryPascal, opts.ModuleVersion, []string{}, &leafCommands, &cmdFiles)
+	walkYargsCmdTree(rootCmd, []string{}, program, &leafCommands, &cmdFiles)
 
 	if rootCmd.Summary == "" && len(cmdFiles) > 0 {
 		cmdFiles[0].Summary = doc.Info.Summary
@@ -185,11 +167,7 @@ func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, err
 	rootChildImports := yargsBuildChildImports(rootCmd.Commands, []string{binary})
 
 	var globalFlags []yargsFlagEntry
-	configJSON, configTOML, configYAML := "", "", ""
 	if doc.Global != nil {
-		configJSON = doc.Global.Config.JSON
-		configTOML = doc.Global.Config.TOML
-		configYAML = doc.Global.Config.YAML
 		for _, flag := range doc.Global.Flags {
 			if flag.Name == "help" || flag.Name == "version" {
 				continue
@@ -207,7 +185,7 @@ func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, err
 				// values; only a string flag also gets a generated enum.
 				choices = yargsChoiceEntries(flag.Choices, flag.Type)
 				if flag.Type == "string" || flag.Type == "" {
-					flagTypeName = binaryPascal + naming.ToPascalCase(flag.Name)
+					flagTypeName = program.BinaryPascal + naming.ToPascalCase(flag.Name)
 				}
 			}
 
@@ -234,14 +212,14 @@ func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, err
 		}
 	}
 
-	// Track alternative-source usage across all flags so we know whether to emit
-	// gencli/config.ts (and call loadConfig from run.tmpl). A $FILE source
-	// additionally requires the generated config code to import a JSONPath library.
-	hasAltSources, hasFileAltSource := scanYargsAltSources(globalFlags)
-	for i := range cmdFiles {
-		cmdHasAlt, cmdHasFile := scanYargsAltSources(cmdFiles[i].YargsFlags)
-		hasAltSources = hasAltSources || cmdHasAlt
-		hasFileAltSource = hasFileAltSource || cmdHasFile
+	// Which support files are needed depends on all the flags.
+	for _, f := range globalFlags {
+		program.AddAltSources(f.AltSources)
+	}
+	for _, cmdFile := range cmdFiles {
+		for _, f := range cmdFile.YargsFlags {
+			program.AddAltSources(f.AltSources)
+		}
 	}
 
 	// Without strict mode yargs keeps its lenient parsing: number flags are coerced to numbers without
@@ -260,22 +238,12 @@ func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, err
 	}
 
 	allCmdsData := yargsAllCmdsTmplData{
+		ProgramData:      program,
 		Strict:           opts.Strict,
 		UsesNumberCoerce: anyNumberCoerce(globalFlags, cmdFiles),
-		ModuleVersion:    opts.ModuleVersion,
-		Binary:           binary,
-		BinaryPascal:     binaryPascal,
 		LeafCommands:     leafCommands,
 		ChildImports:     rootChildImports,
-		ExitCodes:        exitCodes,
-		ExitCodeVals:     exitCodeVals,
 		GlobalFlags:      globalFlags,
-		SpecGlobalFlags:  codegen.SpecGlobalFlagEntries(doc, codegen.NewSpecFlagEntry),
-		ConfigJSON:       configJSON,
-		ConfigTOML:       configTOML,
-		ConfigYAML:       configYAML,
-		HasAltSources:    hasAltSources,
-		HasFileAltSource: hasFileAltSource,
 		RootImport: yargsChildImport{
 			FuncName: yargsCommandFuncName([]string{binary}),
 			FileName: yargsCommandFileName([]string{binary}),
@@ -294,7 +262,7 @@ func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, err
 		// Only emitted when at least one flag declares alternative sources, so that
 		// specs without this feature produce no extra files or imports.
 	}
-	if hasAltSources {
+	if program.HasAltSources {
 		supportFiles = append(supportFiles, gencliFile{"gencli/config.gen.ts", "templates/gencli/config.tmpl"})
 	}
 	supportFiles = append(supportFiles,
@@ -365,40 +333,17 @@ func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, err
 
 // walkYargsCmdTree recursively collects template data for all commands in the tree.
 func walkYargsCmdTree(
-	doc *spec.Document,
 	cmd *spec.CommandItem,
-	binary, binaryPascal string,
-	moduleVersion string,
 	parentSegments []string,
+	program codegen.ProgramData,
 	leafCommands *[]yargsCmdEntry,
 	cmdFiles *[]yargsCommandFileTmplData,
 ) {
 	segments := codegen.AppendSegment(parentSegments, cmd.Segment)
-
-	isGroup := cmd.Kind == spec.CommandKindGroup || len(cmd.Commands) > 0
-	cmdCore := codegen.BuildCommandFileCore(
-		cmd.Segment,
-		cmd.Summary,
-		cmd.Description,
-		cmd.Aliases,
-		cmd.Hidden,
-		cmd.VisibleChildren,
-		cmd.VisibleArgs,
-		cmd.VisibleFlags,
-		cmd.CommandModifiers,
-		cmd.ArgsModifiers,
-		cmd.FlagsModifiers,
-		cmd.PassthroughArgsModifiers,
-		segments,
-		binary,
-		binaryPascal,
-		moduleVersion,
-		len(parentSegments) == 0,
-		isGroup,
-	)
+	cmdCore := codegen.BuildCommandFileCore(cmd, segments, program)
 	methodName := cmdCore.MethodName
 
-	if !isGroup {
+	if !cmdCore.IsGroup {
 		entry := yargsCmdEntry{
 			MethodName:    methodName,
 			ArgsTypeName:  methodName + "Args",
@@ -532,7 +477,6 @@ func walkYargsCmdTree(
 	cmdCore.FuncName = yargsCommandFuncName(segments)
 	cmdCore.SpecFuncName = yargsSpecFuncName(segments)
 	cmdCore.OutPath = yargsCommandOutPath(segments)
-	cmdCore.CommandLine = strings.Join(segments, " ")
 	cmdCore.SpecArgs = specArgs
 	cmdCore.SpecFlags = specFlags
 
@@ -551,7 +495,7 @@ func walkYargsCmdTree(
 	*cmdFiles = append(*cmdFiles, cmdFile)
 
 	for _, subcmd := range cmd.Commands {
-		walkYargsCmdTree(doc, subcmd, binary, binaryPascal, moduleVersion, segments, leafCommands, cmdFiles)
+		walkYargsCmdTree(subcmd, segments, program, leafCommands, cmdFiles)
 	}
 }
 

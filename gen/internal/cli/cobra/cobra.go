@@ -19,106 +19,62 @@ import (
 
 // cliAllCommandsTmplData is the template data passed to gencli/* templates.
 type cliAllCommandsTmplData struct {
-	ModuleVersion string
-	Binary        string
-	BinaryPascal  string
-	LeafCommands  []gocommon.CmdEntry
-	ExitCodes     []spec.ExitCode
-	ExitCodeVals  codegen.ExitCodeValues
-	GlobalFlags   []cobraFlagEntry
-	// SpecGlobalFlags are the global flags that help documents.
-	SpecGlobalFlags []codegen.SpecFlagEntry
-	// Config file paths from global.config (only formats that are declared)
-	ConfigJSON string
-	ConfigTOML string
-	ConfigYAML string
-	// HasAltSources is true if any flag declares an alternative source, which
-	// requires emitting gencli/config.gen.go and calling loadConfig at startup.
-	HasAltSources bool
+	gocommon.ProgramData
+	GlobalFlags []cobraFlagEntry
 	// HasShortAliases is true if any flag has more than one single-character alias, in which case
 	// run.gen.go includes the helper that binds the additional shorthands.
 	HasShortAliases bool
-	// HasRequiredFlags is true if any flag is required with no default, in which case errors.gen.go
-	// includes the helper that reports every missing required flag at once.
-	HasRequiredFlags bool
-	// HasFileAltSource is true if any flag declares a $FILE alternative source,
-	// which requires the generated config code to import a JSONPath library.
-	HasFileAltSource bool
-	// HasValueHelpers is true if any positional argument is an integer, number or boolean, or such a
-	// flag has choices: the helpers in gencli/values.gen.go parse and check them.
-	HasValueHelpers bool
 }
 
 // cobraCommandFileTmplData is the template data passed to command.tmpl.
-// All generated cobra files belong to package gencli, so no cross-package imports are needed.
+// All generated files belong to package gencli, so no cross-package imports are needed.
 type cobraCommandFileTmplData struct {
-	codegen.CommandFileCoreTmplData
-	PackageName  string // always "gencli"
-	ChildImports []gocommon.SubCmdImport
-	GoArgs       []gocommon.GoArgEntry
-	GoFlags      []cobraFlagEntry
-	GlobalFlags  []cobraFlagEntry // non-help/version global flags, shared by all leaf commands
-	// HasPassthroughArg / HasPositionalArg describe the command's arguments so the generated
-	// RunE only declares the variables it uses.
-	HasPassthroughArg bool
-	HasPositionalArg  bool
-	// MaxPositional is how many positional values the command accepts; with HasVariadicPositional
-	// any number is accepted. Values beyond that are rejected as unknown arguments.
-	MaxPositional         int
-	HasVariadicPositional bool
-	// HasVariadicBounds is true when a minItems/maxItems check is generated (it needs strconv).
-	HasVariadicBounds bool
-	// HasRequiredPositionalArg is true when at least one positional argument is required.
-	HasRequiredPositionalArg bool
+	gocommon.CommandData
+	GoFlags     []cobraFlagEntry
+	GlobalFlags []cobraFlagEntry // non-help/version global flags, shared by all leaf commands
 }
 
 // cobraFlagEntry describes how to bind a flag in a cobra command.
 type cobraFlagEntry struct {
-	FieldName   string
-	VarName     string
-	FlagName    string
-	GoType      string
-	CobraBindFn string
-	Default     string
-	Summary     string
-	TypeName    string // non-empty when the struct field uses a generated type (needs cast)
-	IsVariadic  bool   // repeatable flag; with TypeName the field is a slice of that type
-	// MinItems / MaxItems bound the values of a variadic flag when it has any (0: no bound).
-	MinItems int
-	MaxItems int
-	// ChoiceLits are the Go literals an integer, number or boolean flag must be one of; empty otherwise.
-	ChoiceLits   []string
-	Choices      []gocommon.ChoiceEntry
+	gocommon.FlagEntry
+	VarName      string
+	CobraBindFn  string
 	Shorthand    string   // first single-char alias, or empty string (pflag supports exactly one)
 	ExtraShorts  []string // additional single-char aliases; bound as hidden flags sharing the flag's value
 	ExtraAliases []string // long (multi-char) aliases; mapped via SetNormalizeFunc
-	AltSources   []spec.AlternativeSource
-	// IsCount is true for `count` flags, which pflag binds with CountVarP (no default argument).
-	IsCount bool
-	// MustBeGiven is true for a required flag with no default: the command line (or, when it has
-	// alternative sources, one of them) has to supply a value.
-	MustBeGiven bool
+}
+
+// newCobraFlagEntry builds the binding of a flag; typeName is its generated enum type, if any.
+func newCobraFlagEntry(flag spec.FlagItem, typeName string) cobraFlagEntry {
+	shorthand, extraShorts, extraAliases := cobraSplitAliases(flag.Aliases)
+	entry := cobraFlagEntry{
+		FlagEntry:    gocommon.NewFlagEntry(flag, typeName),
+		VarName:      "flag" + naming.ToPascalCase(flag.Name),
+		CobraBindFn:  cobraBindFn(flag.Type, flag.Variadic),
+		Shorthand:    shorthand,
+		ExtraShorts:  extraShorts,
+		ExtraAliases: extraAliases,
+	}
+	entry.Default = cobraDefaultVal(flag.Default, flag.Type, flag.Variadic)
+	return entry
 }
 
 //go:embed templates
 var cobraTemplateFiles embed.FS
 
 func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, error) {
-	exitCodes, exitCodeVals, err := codegen.ResolveExitCodes(doc)
+	program, err := codegen.NewProgramData(doc, opts)
 	if err != nil {
 		return nil, err
 	}
 
 	out := make(map[string][]byte)
 
-	binary := doc.Info.Binary
-	binaryPascal := naming.ToPascalCase(binary)
-
 	var leafCommands []gocommon.CmdEntry
 	var cmdFiles []cobraCommandFileTmplData
 
 	rootCmd := doc.Commands
-	walkCmdTree(doc, rootCmd, binary, binaryPascal, opts.ModuleVersion, []string{}, &leafCommands, &cmdFiles)
+	walkCmdTree(rootCmd, []string{}, program, &leafCommands, &cmdFiles)
 
 	if rootCmd.Summary == "" {
 		cmdFiles[0].Summary = doc.Info.Summary
@@ -128,16 +84,11 @@ func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, err
 	}
 
 	var globalFlags []cobraFlagEntry
-	configJSON, configTOML, configYAML := "", "", ""
 	if doc.Global != nil {
-		configJSON = doc.Global.Config.JSON
-		configTOML = doc.Global.Config.TOML
-		configYAML = doc.Global.Config.YAML
 		for _, flag := range doc.Global.Flags {
 			if flag.Name == "help" || flag.Name == "version" {
 				continue
 			}
-			shorthand, extraShorts, extraAliases := cobraSplitAliases(flag.Aliases)
 
 			// Choice-constrained globals get the same enum metadata as command flags so
 			// that generated handlers validate both CLI values and alternative-sourced
@@ -146,67 +97,28 @@ func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, err
 			// lookup in resolveFlagValue, which keys on the base type ("string", "[]string",
 			// "int64", ...). A variadic flag's struct field is a slice of the enum and its values
 			// are converted with parse<Type>Slice, exactly as for command flags.
-			flagTypeName, choices := gocommon.GoFlagEnum(flag, binaryPascal)
-
-			globalFlags = append(globalFlags, cobraFlagEntry{
-				FieldName:    naming.ToPascalCase(flag.Name),
-				VarName:      "flag" + naming.ToPascalCase(flag.Name),
-				FlagName:     flag.Name,
-				GoType:       gocommon.ToGoType(flag.Type, flag.Variadic),
-				CobraBindFn:  cobraBindFn(flag.Type, flag.Variadic),
-				Default:      cobraDefaultVal(flag.Default, flag.Type, flag.Variadic),
-				Summary:      flag.Summary,
-				TypeName:     flagTypeName,
-				IsVariadic:   flag.Variadic,
-				ChoiceLits:   gocommon.GoFlagChoiceLits(flag),
-				MinItems:     gocommon.FlagBound(flag, flag.MinItems),
-				MaxItems:     gocommon.FlagBound(flag, flag.MaxItems),
-				Choices:      choices,
-				Shorthand:    shorthand,
-				ExtraShorts:  extraShorts,
-				ExtraAliases: extraAliases,
-				AltSources:   flag.AltSources,
-				IsCount:      flag.IsCount(),
-				MustBeGiven:  flag.Required && flag.Default == nil,
-			})
+			typeName, choices := gocommon.GoFlagEnum(flag, program.BinaryPascal)
+			entry := newCobraFlagEntry(flag, typeName)
+			entry.Choices = choices
+			globalFlags = append(globalFlags, entry)
 		}
-	}
-
-	// Track alternative-source usage across all flags so we know whether to emit
-	// gencli/config.gen.go (and call loadConfig from run.tmpl). A $FILE source
-	// additionally requires the generated config code to import a JSONPath library.
-	hasAltSources, hasFileAltSource := scanCobraAltSources(globalFlags)
-	for i := range cmdFiles {
-		cmdHasAlt, cmdHasFile := scanCobraAltSources(cmdFiles[i].GoFlags)
-		hasAltSources = hasAltSources || cmdHasAlt
-		hasFileAltSource = hasFileAltSource || cmdHasFile
 	}
 
 	allCmdsData := cliAllCommandsTmplData{
-		ModuleVersion:    opts.ModuleVersion,
-		Binary:           binary,
-		BinaryPascal:     binaryPascal,
-		LeafCommands:     leafCommands,
-		ExitCodes:        exitCodes,
-		ExitCodeVals:     exitCodeVals,
-		GlobalFlags:      globalFlags,
-		SpecGlobalFlags:  codegen.SpecGlobalFlagEntries(doc, codegen.NewSpecFlagEntry),
-		ConfigJSON:       configJSON,
-		ConfigTOML:       configTOML,
-		ConfigYAML:       configYAML,
-		HasFileAltSource: hasFileAltSource,
-		HasAltSources:    hasAltSources,
-		HasShortAliases:  hasExtraShorts(globalFlags),
+		ProgramData:     gocommon.ProgramData{ProgramData: program, LeafCommands: leafCommands},
+		GlobalFlags:     globalFlags,
+		HasShortAliases: hasExtraShorts(globalFlags),
 	}
-	allCmdsData.HasRequiredFlags = anyMustBeGiven(globalFlags)
-	allCmdsData.HasValueHelpers = gocommon.AnyChoiceLits(globalFlags, func(f cobraFlagEntry) []string { return f.ChoiceLits })
-	for i := range cmdFiles {
-		allCmdsData.HasRequiredFlags = allCmdsData.HasRequiredFlags || anyMustBeGiven(cmdFiles[i].GoFlags)
-		allCmdsData.HasShortAliases = allCmdsData.HasShortAliases || hasExtraShorts(cmdFiles[i].GoFlags)
-		for _, arg := range cmdFiles[i].GoArgs {
-			allCmdsData.HasValueHelpers = allCmdsData.HasValueHelpers || arg.ParseFn != ""
+	// Which support files and helpers are needed depends on all the arguments and flags.
+	for _, flag := range globalFlags {
+		allCmdsData.AddFlag(flag.FlagEntry)
+	}
+	for _, cmdFile := range cmdFiles {
+		allCmdsData.AddArgs(cmdFile.GoArgs)
+		for _, flag := range cmdFile.GoFlags {
+			allCmdsData.AddFlag(flag.FlagEntry)
 		}
-		allCmdsData.HasValueHelpers = allCmdsData.HasValueHelpers || gocommon.AnyChoiceLits(cmdFiles[i].GoFlags, func(f cobraFlagEntry) []string { return f.ChoiceLits })
+		allCmdsData.HasShortAliases = allCmdsData.HasShortAliases || hasExtraShorts(cmdFile.GoFlags)
 	}
 
 	funcMap := cobraTemplateFuncMap()
@@ -220,7 +132,7 @@ func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, err
 		// Only emitted when at least one flag declares alternative sources, so that
 		// specs without this feature produce no extra files or imports.
 	}
-	if hasAltSources {
+	if allCmdsData.HasAltSources {
 		gencliFiles = append(gencliFiles, gencliFile{"gencli/config.gen.go", "templates/gencli/config.tmpl"})
 	}
 	// Only emitted when a positional argument is an integer, number or boolean, or such a flag has choices.
@@ -274,143 +186,27 @@ func Generate(doc *spec.Document, opts *codegen.Options) (map[string][]byte, err
 
 // walkCmdTree recursively collects template data for all commands in the tree.
 func walkCmdTree(
-	doc *spec.Document,
 	cmd *spec.CommandItem,
-	binary, binaryPascal string,
-	moduleVersion string,
 	parentSegments []string,
+	program codegen.ProgramData,
 	leafCommands *[]gocommon.CmdEntry,
 	cmdFiles *[]cobraCommandFileTmplData,
 ) {
 	segments := codegen.AppendSegment(parentSegments, cmd.Segment)
+	cmdFile := cobraCommandFileTmplData{CommandData: gocommon.NewCommandData(cmd, segments, program)}
 
-	isGroup := cmd.Kind == spec.CommandKindGroup || len(cmd.Commands) > 0
-	cmdCore := codegen.BuildCommandFileCore(
-		cmd.Segment,
-		cmd.Summary,
-		cmd.Description,
-		cmd.Aliases,
-		cmd.Hidden,
-		cmd.VisibleChildren,
-		cmd.VisibleArgs,
-		cmd.VisibleFlags,
-		cmd.CommandModifiers,
-		cmd.ArgsModifiers,
-		cmd.FlagsModifiers,
-		cmd.PassthroughArgsModifiers,
-		segments,
-		binary,
-		binaryPascal,
-		moduleVersion,
-		len(parentSegments) == 0,
-		isGroup,
-	)
-	methodName := cmdCore.MethodName
-
-	if !isGroup {
-		entry := gocommon.CmdEntry{
-			MethodName:    methodName,
-			ArgsTypeName:  methodName + "Args",
-			FlagsTypeName: methodName + "Flags",
-		}
-		for _, arg := range cmd.Args {
-			entry.Args = append(entry.Args, gocommon.NewGoArgField(arg, methodName))
-		}
-		for _, flag := range cmd.Flags {
-			entry.Flags = append(entry.Flags, gocommon.NewGoFlagField(flag, methodName))
-		}
-
-		*leafCommands = append(*leafCommands, entry)
+	if !cmdFile.IsGroup {
+		*leafCommands = append(*leafCommands, gocommon.NewCmdEntry(cmd, cmdFile.MethodName))
 	}
-
-	var specArgs []codegen.SpecArgEntry
-	var specFlags []codegen.SpecFlagEntry
-	var cobraArgs []gocommon.GoArgEntry
-	var cobraFlags []cobraFlagEntry
-
-	positions := gocommon.PositionalArgIndexes(cmd.Args)
-	hasPassthroughArg, hasPositionalArg, hasRequiredPositionalArg := false, false, false
-	maxPositional, hasVariadicPositional := 0, false
-	for i, arg := range cmd.Args {
-		specArgs = append(specArgs, codegen.SpecArgEntry{Name: arg.Name, Summary: arg.Summary, Default: codegen.SpecArgDefault(arg)})
-		cobraArgs = append(cobraArgs, gocommon.NewGoArgEntry(arg, positions[i], methodName))
-		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
-		hasPositionalArg = hasPositionalArg || !arg.Passthrough
-		if !arg.Passthrough {
-			maxPositional++
-			hasVariadicPositional = hasVariadicPositional || arg.Variadic
-		}
-		hasRequiredPositionalArg = hasRequiredPositionalArg || (arg.Required && !arg.Passthrough)
-	}
-
 	for _, flag := range cmd.Flags {
-		flagTypeName, _ := gocommon.GoFlagEnum(flag, methodName)
-		shorthand, extraShorts, extraAliases := cobraSplitAliases(flag.Aliases)
-		specFlags = append(specFlags, codegen.NewSpecFlagEntry(flag))
-		cobraFlags = append(cobraFlags, cobraFlagEntry{
-			FieldName:    naming.ToPascalCase(flag.Name),
-			VarName:      "flag" + naming.ToPascalCase(flag.Name),
-			FlagName:     flag.Name,
-			GoType:       gocommon.ToGoType(flag.Type, flag.Variadic),
-			CobraBindFn:  cobraBindFn(flag.Type, flag.Variadic),
-			Default:      cobraDefaultVal(flag.Default, flag.Type, flag.Variadic),
-			Summary:      flag.Summary,
-			TypeName:     flagTypeName,
-			IsVariadic:   flag.Variadic,
-			ChoiceLits:   gocommon.GoFlagChoiceLits(flag),
-			MinItems:     gocommon.FlagBound(flag, flag.MinItems),
-			MaxItems:     gocommon.FlagBound(flag, flag.MaxItems),
-			Shorthand:    shorthand,
-			ExtraShorts:  extraShorts,
-			ExtraAliases: extraAliases,
-			AltSources:   flag.AltSources,
-			IsCount:      flag.IsCount(),
-			MustBeGiven:  flag.Required && flag.Default == nil,
-		})
-	}
-
-	childImports := buildChildImports(cmd.Commands, segments)
-	cmdCore.FuncName = gocommon.CommandFuncName(segments)
-	cmdCore.SpecFuncName = gocommon.GetSpecFuncName(segments)
-	cmdCore.OutPath = gocommon.CommandOutPath(segments)
-	cmdCore.CommandLine = strings.Join(segments, " ")
-	cmdCore.SpecArgs = specArgs
-	cmdCore.SpecFlags = specFlags
-
-	cmdFile := cobraCommandFileTmplData{
-		CommandFileCoreTmplData:  cmdCore,
-		PackageName:              "gencli",
-		ChildImports:             childImports,
-		GoArgs:                   cobraArgs,
-		HasPassthroughArg:        hasPassthroughArg,
-		HasPositionalArg:         hasPositionalArg,
-		MaxPositional:            maxPositional,
-		HasVariadicPositional:    hasVariadicPositional,
-		HasVariadicBounds:        gocommon.HasVariadicBounds(cobraArgs),
-		HasRequiredPositionalArg: hasRequiredPositionalArg,
-		GoFlags:                  cobraFlags,
+		typeName, _ := gocommon.GoFlagEnum(flag, cmdFile.MethodName)
+		cmdFile.GoFlags = append(cmdFile.GoFlags, newCobraFlagEntry(flag, typeName))
 	}
 	*cmdFiles = append(*cmdFiles, cmdFile)
 
 	for _, subcmd := range cmd.Commands {
-		walkCmdTree(doc, subcmd, binary, binaryPascal, moduleVersion, segments, leafCommands, cmdFiles)
+		walkCmdTree(subcmd, segments, program, leafCommands, cmdFiles)
 	}
-}
-
-// buildChildImports returns same-package call stubs for each direct child command.
-func buildChildImports(cmds []*spec.CommandItem, parentSegments []string) []gocommon.SubCmdImport {
-	var imports []gocommon.SubCmdImport
-	for _, cmd := range cmds {
-		childSegments := make([]string, len(parentSegments)+1)
-		copy(childSegments, parentSegments)
-		childSegments[len(parentSegments)] = cmd.Segment
-		imports = append(imports, gocommon.SubCmdImport{
-			FuncName: gocommon.CommandFuncName(childSegments),
-			Segment:  cmd.Segment,
-			Summary:  cmd.Summary,
-		})
-	}
-	return imports
 }
 
 func renderCobraTemplate(tmplPath string, funcMap template.FuncMap, data any) ([]byte, error) {
@@ -480,7 +276,7 @@ func cobraTemplateFuncMap() template.FuncMap {
 		"altSources":       gocommon.FormatAltSources,
 		"specAltSources":   gocommon.FormatSpecAltSources,
 		"requiredFlagHint": gocommon.RequiredFlagHint,
-		"anyMustBeGiven":   func(a, b []cobraFlagEntry) bool { return anyMustBeGiven(a) || anyMustBeGiven(b) },
+		"anyMustBeGiven":   gocommon.AnyMustBeGiven[cobraFlagEntry],
 		"anyFlagBounds": func(a, b []cobraFlagEntry) bool {
 			return gocommon.AnyBounds(a, cobraBounds) || gocommon.AnyBounds(b, cobraBounds)
 		},
@@ -522,23 +318,6 @@ func castCobraFlagExpr(f cobraFlagEntry, expr string) string {
 	default:
 		return fmt.Sprintf("%s(%s)", f.TypeName, expr)
 	}
-}
-
-// scanCobraAltSources reports whether any flag in the slice declares an alternative
-// source (hasAlt), and specifically whether any of them is a $FILE source
-// (hasFile). A $FILE source requires the generated config code to import a JSONPath library.
-func scanCobraAltSources(flags []cobraFlagEntry) (hasAlt, hasFile bool) {
-	for _, f := range flags {
-		if len(f.AltSources) > 0 {
-			hasAlt = true
-		}
-		for _, src := range f.AltSources {
-			if src.Type == "$FILE" {
-				hasFile = true
-			}
-		}
-	}
-	return hasAlt, hasFile
 }
 
 // cobraCliAltSourceResolvers maps a Go flag type to the generated resolver function in
@@ -645,16 +424,6 @@ func cobraDefaultVal(val any, t string, variadic bool) string {
 	default:
 		return `""`
 	}
-}
-
-// anyMustBeGiven reports whether any flag is required with no default.
-func anyMustBeGiven(flags []cobraFlagEntry) bool {
-	for _, f := range flags {
-		if f.MustBeGiven {
-			return true
-		}
-	}
-	return false
 }
 
 func cobraBounds(f cobraFlagEntry) (int, int) { return f.MinItems, f.MaxItems }
