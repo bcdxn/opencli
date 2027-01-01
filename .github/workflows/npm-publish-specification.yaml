@@ -38,10 +38,11 @@ jobs:
 
           VERSION="${TAG#spec/v}"
 
+          # The enum lists every version the schema can validate; the last entry is the current version.
           SCHEMA_VERSION="$(jq -r '
             .properties.opencliVersion.enum as $versions
-            | if ($versions | type) == "array" and ($versions | length) == 1 and ($versions[0] | type) == "string"
-              then $versions[0]
+            | if ($versions | type) == "array" and ($versions | length) > 0 and ($versions[-1] | type) == "string"
+              then $versions[-1]
               else empty
               end
           ' spec.schema.json)"
