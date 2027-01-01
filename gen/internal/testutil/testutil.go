@@ -36,7 +36,7 @@ func Squash(s string) string {
 }
 
 // RequireContains reports an error for each of wants that content lacks, ignoring whitespace runs.
-func RequireContains(t *testing.T, name, content string, wants ...string) {
+func RequireContains(t testing.TB, name, content string, wants ...string) {
 	t.Helper()
 	flat := Squash(content)
 	for _, want := range wants {
@@ -47,7 +47,7 @@ func RequireContains(t *testing.T, name, content string, wants ...string) {
 }
 
 // RequireNotContains reports an error for each of unwants that content has, ignoring whitespace runs.
-func RequireNotContains(t *testing.T, name, content string, unwants ...string) {
+func RequireNotContains(t testing.TB, name, content string, unwants ...string) {
 	t.Helper()
 	flat := Squash(content)
 	for _, unwant := range unwants {
