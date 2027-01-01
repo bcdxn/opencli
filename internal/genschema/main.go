@@ -26,7 +26,7 @@ type schema struct {
 
 func main() {
 	schemaPath := flag.String("schema", "spec.schema.json", "path to the canonical schema")
-	goOutput := flag.String("out", "schema_version_gen.go", "path to the generated Go file")
+	goOutput := flag.String("out", "spec/schema_version_gen.go", "path to the generated Go file")
 	updateDocs := flag.Bool("update-documents", false, "update checked-in document and documentation versions")
 	documentRoot := flag.String("document-root", ".", "root directory to scan when updating documents")
 	flag.Parse()
