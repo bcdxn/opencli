@@ -1,30 +1,13 @@
-// Package gen contains funtions to generate documentation and framework-specific boilerplate code
-// from a valid OpenCLI specification document.
-//
-// Given a [spec.Document], gen can produce:
-//
-//  1. Documentation — Call [Docs] to generate Markdown (or other formats) suitable
-//     for publishing CLI reference documentation.
-//
-//  2. CLI code — Call [CLI] with a target [CLIFramework] to generate boilerplate
-//     code for one of the supported frameworks:
-//
-//     • [CobraFramework] — github.com/spf13/cobra (Go)
-//     • [UrfaveCliFramework] — github.com/urfave/cli/v3 (Go)
-//     • [YargsFramework] — yargs (Node.js)
-//
-// Generated code is returned as a map of relative file paths to their contents,
-// ready to be written to disk. All files belong to a single gencli package so no
-// cross-package import paths are required.
-//
-// Both [CLI] and [Docs] support functional options for configuring output format,
-// framework, badges, footers, and other generation parameters.
 package gen
 
 import (
 	"fmt"
 	"runtime/debug"
 
+	"github.com/bcdxn/opencli/gen/internal/cli/cobra"
+	"github.com/bcdxn/opencli/gen/internal/cli/codegen"
+	"github.com/bcdxn/opencli/gen/internal/cli/urfavecli"
+	"github.com/bcdxn/opencli/gen/internal/cli/yargs"
 	"github.com/bcdxn/opencli/spec"
 )
 
@@ -78,9 +61,8 @@ func CLI(doc *spec.Document, options ...GenCLIOption) (map[string][]byte, error)
 	}
 
 	opts := &genCLIOptions{
-		Framework:     CobraFramework,
-		ModuleVersion: moduleVersion,
-		Strict:        true,
+		Framework: CobraFramework,
+		Options:   codegen.Options{ModuleVersion: moduleVersion, Strict: true},
 	}
 	for _, option := range options {
 		option(opts)
@@ -92,11 +74,11 @@ func CLI(doc *spec.Document, options ...GenCLIOption) (map[string][]byte, error)
 
 	switch opts.Framework {
 	case CobraFramework:
-		return genCLICobra(doc, opts)
+		return cobra.Generate(doc, &opts.Options)
 	case YargsFramework:
-		return genCLIYargs(doc, opts)
+		return yargs.Generate(doc, &opts.Options)
 	case UrfaveCliFramework:
-		return genCLIUrfaveCli(doc, opts)
+		return urfavecli.Generate(doc, &opts.Options)
 	}
 
 	return nil, fmt.Errorf("unsupported CLI framework: %s", opts.Framework)
@@ -108,7 +90,7 @@ func CLI(doc *spec.Document, options ...GenCLIOption) (map[string][]byte, error)
 // persisted flags outside of global flags (and the cobra template would emit flag
 // bindings referencing undeclared variables). This mirrors the rule enforced by the
 // validate package so generation fails cleanly even when callers skip validation,
-// using the same group predicate as walkCmdTree.
+// using the same group predicate as the generators.
 // This could be something we remove in the future if we want to support persisted flags
 func validateNoGroupFlagsArgs(doc *spec.Document) error {
 	var walk func(cmd *spec.CommandItem) error
@@ -157,9 +139,9 @@ func GenCLIWithStrict(strict bool) GenCLIOption {
 	}
 }
 
-// genCLIOptions holds the configuration for CLI generation.
+// genCLIOptions holds the configuration for CLI generation: the framework, which selects the
+// generator, and the options handed to it.
 type genCLIOptions struct {
-	Framework     CLIFramework
-	ModuleVersion string
-	Strict        bool
+	Framework CLIFramework
+	codegen.Options
 }
