@@ -121,16 +121,16 @@ export function newPetstoreUserUpdateCmd(
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstoreUserUpdateCmdHelpData()));
       }
       const cmdFlags: PetstoreUserUpdateFlags = {
-        username: argv.username as string,
-        firstName: argv.firstName as string,
-        lastName: argv.lastName as string,
-        email: argv.email as string,
-        password: argv.password as string,
-        phone: argv.phone as string,
-        userStatus: argv.userStatus as number,
+        username: argv["username"] as string,
+        firstName: argv["firstName"] as string,
+        lastName: argv["lastName"] as string,
+        email: argv["email"] as string,
+        password: argv["password"] as string,
+        phone: argv["phone"] as string,
+        userStatus: argv["userStatus"] as number,
       };
       setGlobalFlags({
-        verbose: argv.verbose as number,
+        verbose: argv["verbose"] as number,
         include: assertChoice("include", (resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }])) as PetstoreInclude[] | undefined, ["tags", "category"]),
       });
       return actions.PetstoreUserUpdate(cmdFlags);

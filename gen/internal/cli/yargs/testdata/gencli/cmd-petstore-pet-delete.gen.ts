@@ -101,11 +101,11 @@ export function newPetstorePetDeleteCmd(
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstorePetDeleteCmdHelpData()));
       }
       const cmdFlags: PetstorePetDeleteFlags = {
-        id: argv.id as number,
-        apiKey: argv.apiKey as string,
+        id: argv["id"] as number,
+        apiKey: argv["api-key"] as string,
       };
       setGlobalFlags({
-        verbose: argv.verbose as number,
+        verbose: argv["verbose"] as number,
         include: assertChoice("include", (resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }])) as PetstoreInclude[] | undefined, ["tags", "category"]),
       });
       return actions.PetstorePetDelete(cmdFlags);

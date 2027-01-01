@@ -254,8 +254,8 @@ was declared, or undefined to leave the field unset.
 // wasSetOnCli reports whether any CLI token references one of the given option spellings.
 // It scans cliArgv (the argument array run() parsed) so precedence follows the invocation
 // actually in flight; before run() has been called it falls back to process.argv. names[0]
-// is the camelCase argv field; the rest are raw spec names and aliases (yargs accepts all of
-// them). The --no-name negation form also counts as set.
+// is the flag's declared name, which is its argv key; the rest are its camelCase spelling and
+// aliases. The --no-name negation form also counts as set.
 function wasSetOnCli(names: string[]): boolean {
   const tokens = cliArgv ?? process.argv.slice(2);
   for (const t of tokens) {
