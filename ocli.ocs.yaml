@@ -16,7 +16,7 @@ info:
     ```sh
     ocli gen --help
     ```
-  version: "1.5.0"
+  version: "1.6.0"
   binary: "ocli"
   license:
     name: "MIT"
