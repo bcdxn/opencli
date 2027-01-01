@@ -92,10 +92,10 @@ export function newPetstoreUserDeleteCmd(
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstoreUserDeleteCmdHelpData()));
       }
       const cmdFlags: PetstoreUserDeleteFlags = {
-        username: argv.username as string,
+        username: argv["username"] as string,
       };
       setGlobalFlags({
-        verbose: argv.verbose as number,
+        verbose: argv["verbose"] as number,
         include: assertChoice("include", (resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }])) as PetstoreInclude[] | undefined, ["tags", "category"]),
       });
       return actions.PetstoreUserDelete(cmdFlags);

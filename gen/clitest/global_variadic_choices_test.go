@@ -160,7 +160,7 @@ func TestCLI_YargsGlobalVariadicChoices(t *testing.T) {
 	// Alt-sourced flag: resolved list is validated element by element; the CLI-only flag is cast.
 	testutil.RequireContains(t, "cmd-ping.ts", ping,
 		`assertChoice("include", (resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "GVCHOICE_INCLUDE" }])) as GvchoiceInclude[] | undefined, [`,
-		`argv.topic as GvchoiceTopic[]`,
+		`argv["topic"] as GvchoiceTopic[]`,
 	)
 	testutil.RequireNotContains(t, "cmd-ping.ts", ping, "GvchoiceLevel")
 

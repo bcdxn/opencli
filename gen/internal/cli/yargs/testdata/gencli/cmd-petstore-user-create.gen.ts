@@ -131,16 +131,16 @@ export function newPetstoreUserCreateCmd(
         pathToUserBody: _args.pathToUserBody,
       };
       const cmdFlags: PetstoreUserCreateFlags = {
-        username: argv.username as string,
-        firstName: argv.firstName as string,
-        lastName: argv.lastName as string,
-        email: argv.email as string,
-        password: argv.password as string,
-        phone: argv.phone as string,
-        status: argv.status as number,
+        username: argv["username"] as string,
+        firstName: argv["firstName"] as string,
+        lastName: argv["lastName"] as string,
+        email: argv["email"] as string,
+        password: argv["password"] as string,
+        phone: argv["phone"] as string,
+        status: argv["status"] as number,
       };
       setGlobalFlags({
-        verbose: argv.verbose as number,
+        verbose: argv["verbose"] as number,
         include: assertChoice("include", (resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }])) as PetstoreInclude[] | undefined, ["tags", "category"]),
       });
       return actions.PetstoreUserCreate(cmdArgs, cmdFlags);

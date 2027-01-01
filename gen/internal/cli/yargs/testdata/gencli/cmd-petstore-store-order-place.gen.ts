@@ -122,13 +122,13 @@ export function newPetstoreStoreOrderPlaceCmd(
         pathToOrderBody: _args.pathToOrderBody,
       };
       const cmdFlags: PetstoreStoreOrderPlaceFlags = {
-        petId: argv.petId as number,
-        quantity: argv.quantity as number,
-        status: argv.status as PetstoreStoreOrderPlaceStatus,
-        complete: argv.complete as boolean,
+        petId: argv["pet-id"] as number,
+        quantity: argv["quantity"] as number,
+        status: argv["status"] as PetstoreStoreOrderPlaceStatus,
+        complete: argv["complete"] as boolean,
       };
       setGlobalFlags({
-        verbose: argv.verbose as number,
+        verbose: argv["verbose"] as number,
         include: assertChoice("include", (resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }])) as PetstoreInclude[] | undefined, ["tags", "category"]),
       });
       return actions.PetstoreStoreOrderPlace(cmdArgs, cmdFlags);

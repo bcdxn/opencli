@@ -99,7 +99,7 @@ export function newGflagEchoCmd(
       const _numberErr = takeInvalidNumber();
       if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getGflagEchoCmdHelpData()));
       {
-        const _altErr = checkAltSource(["outputFormat", "output-format"], "output-format", "string", false, [{ type: "$ENV", property: "GFLAG_OUTPUT_FORMAT" }, { type: "$FILE", property: "$.greeting.outputFormat" }]);
+        const _altErr = checkAltSource(["output-format", "outputFormat"], "output-format", "string", false, [{ type: "$ENV", property: "GFLAG_OUTPUT_FORMAT" }, { type: "$FILE", property: "$.greeting.outputFormat" }]);
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getGflagEchoCmdHelpData()));
       }
       {
@@ -110,9 +110,9 @@ export function newGflagEchoCmd(
         text: _args.text,
       };
       setGlobalFlags({
-        debug: argv.debug as boolean,
-        timeout: argv.timeout as number,
-        outputFormat: assertChoice("output-format", (resolveStringFlag(argv, ["outputFormat", "output-format"], [{ type: "$ENV", property: "GFLAG_OUTPUT_FORMAT" }, { type: "$FILE", property: "$.greeting.outputFormat" }])) as GflagOutputFormat | undefined, ["text", "json"]),
+        debug: argv["debug"] as boolean,
+        timeout: argv["timeout"] as number,
+        outputFormat: assertChoice("output-format", (resolveStringFlag(argv, ["output-format", "outputFormat"], [{ type: "$ENV", property: "GFLAG_OUTPUT_FORMAT" }, { type: "$FILE", property: "$.greeting.outputFormat" }])) as GflagOutputFormat | undefined, ["text", "json"]),
         include: assertChoice("include", (resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "GFLAG_INCLUDE" }])) as GflagInclude[] | undefined, ["tags", "category"]),
       });
       return actions.GflagEcho(cmdArgs);

@@ -2,6 +2,7 @@
 package naming
 
 import (
+	"go/token"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -29,9 +30,13 @@ func ToPascalCase(s string) string {
 
 // ToCamelCase converts kebab-case or snake_case to camelCase (yargs argv field convention).
 // "path-to-req-body" -> "pathToReqBody"
+// A name written entirely in capitals is lowercased first: "URL" -> "url", "API-KEY" -> "apiKey"
 func ToCamelCase(s string) string {
 	if s == "" {
 		return s
+	}
+	if s == strings.ToUpper(s) {
+		s = strings.ToLower(s)
 	}
 
 	// If the name is already a single token (e.g. "firstName"), preserve internal
@@ -64,6 +69,8 @@ func ToCamelCase(s string) string {
 
 // ToGoPackageName converts a command segment to a valid, lowercase Go package name.
 // "find-by-status" -> "findbystatus", "upload-image" -> "uploadimage"
+// A result that Go would reject (empty, leading digit, keyword, "init" or "main") is prefixed
+// with "pkg": "" -> "pkg", "2fa" -> "pkg2fa", "import" -> "pkgimport"
 func ToGoPackageName(s string) string {
 	var result strings.Builder
 	for _, r := range strings.ToLower(s) {
@@ -71,11 +78,18 @@ func ToGoPackageName(s string) string {
 			result.WriteRune(r)
 		}
 	}
-	return result.String()
+
+	name := result.String()
+	first, _ := utf8.DecodeRuneInString(name)
+	// An empty name decodes to utf8.RuneError, which is not a letter.
+	if !unicode.IsLetter(first) || token.IsKeyword(name) || name == "init" || name == "main" {
+		return "pkg" + name
+	}
+	return name
 }
 
 // BuildMethodName constructs the ActionsInterface method name for a command.
-// e.g. binaryPascal="Petstore", segments=["pet","add"] -> "PetstorePetAdd"
+// e.g. ["pet", "find-by-status"] -> "PetFindByStatus"
 func BuildMethodName(segments []string) string {
 	parts := make([]string, 0, len(segments)+1)
 	for _, seg := range segments {
