@@ -120,3 +120,20 @@ func TestNewGoArgField(t *testing.T) {
 		t.Errorf("a repeatable argument with choices: got %+v", got)
 	}
 }
+
+func TestAnyBounds(t *testing.T) {
+	bounds := func(b [2]int) (int, int) { return b[0], b[1] }
+	for name, tt := range map[string]struct {
+		flags [][2]int
+		want  bool
+	}{
+		"no flags":                  {nil, false},
+		"min of one is the default": {[][2]int{{1, 0}}, false},
+		"a min above one":           {[][2]int{{0, 0}, {2, 0}}, true},
+		"a max":                     {[][2]int{{0, 0}, {0, 3}}, true},
+	} {
+		if got := anyBounds(tt.flags, bounds); got != tt.want {
+			t.Errorf("%s: anyBounds() = %v, want %v", name, got, tt.want)
+		}
+	}
+}

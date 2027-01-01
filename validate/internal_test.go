@@ -152,3 +152,16 @@ func TestCompileSchema_ResourceNameClash(t *testing.T) {
 		t.Fatal("expected a resource error")
 	}
 }
+
+// The schema already rejects a repeated alternative source, so the logical pass is a second line of
+// defence for documents built in Go; it must still name the flag and the source.
+func TestValidateAltSourceUniqueness_SameSourceTwiceOnOneFlag(t *testing.T) {
+	flag := spec.FlagItem{Name: "aa", AltSources: []spec.AlternativeSource{
+		{Type: "$ENV", Property: "X"},
+		{Type: "$ENV", Property: "X"},
+	}}
+	err := validateAltSourceUniqueness(flag, map[string]string{}, map[string]string{})
+	if err == nil || !strings.Contains(err.Error(), "flag 'aa' lists the alternative source") || !strings.Contains(err.Error(), "more than once") {
+		t.Errorf("expected a duplicate-source error naming the flag, got: %v", err)
+	}
+}

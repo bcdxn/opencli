@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/bcdxn/opencli/codec"
@@ -916,4 +917,51 @@ commands:
 			t.Error("expected run.ts to call loadConfig when alt sources present")
 		}
 	})
+}
+
+// A default the codec would never produce is a bug in the caller, and is reported loudly rather than
+// generating code with a wrong default.
+func TestUrfaveCliDefaultVal_PanicsOnUnsupportedType(t *testing.T) {
+	defer func() {
+		if r := recover(); r == nil {
+			t.Error("expected a panic for an unsupported default type")
+		}
+	}()
+	urfaveCliDefaultVal(struct{}{}, "string", false)
+}
+
+func TestUrfaveCliDefaultVal_Float32AndBool(t *testing.T) {
+	if got := urfaveCliDefaultVal(float32(1.5), "number", false); got != "1.500000" {
+		t.Errorf("float32 default = %q", got)
+	}
+	if got := urfaveCliDefaultVal(false, "boolean", false); got != "false" {
+		t.Errorf("bool default = %q", got)
+	}
+}
+
+// With no resolver for a flag's Go type, the value is read straight from the CLI rather than emitting a
+// call to a resolver that does not exist.
+func TestUrfaveResolveFlagValue_NoResolverForType(t *testing.T) {
+	resolve := urfaveCliTemplateFuncMap()["resolveFlagValue"].(func(urfaveCliFlagEntry) string)
+	f := urfaveCliFlagEntry{
+		FlagName: "x", Accessor: "String", GoType: "time.Duration",
+		AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "X"}},
+	}
+	if got, want := resolve(f), `c.String("x")`; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	f.GoType = "string"
+	if got := resolve(f); !strings.Contains(got, "resolveStringFlag(") {
+		t.Errorf("a known type should use its resolver, got %q", got)
+	}
+}
+
+func TestFormatTSAltSources_Empty(t *testing.T) {
+	if got := formatTSAltSources(nil); got != "[]" {
+		t.Errorf("got %q, want []", got)
+	}
+	got := formatTSAltSources([]spec.AlternativeSource{{Type: "$ENV", Property: "X"}})
+	if !strings.Contains(got, `"X"`) {
+		t.Errorf("expected the source in %q", got)
+	}
 }

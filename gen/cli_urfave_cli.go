@@ -465,10 +465,6 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 		"flagChecks":       goFlagChecks,
 		// flagGiven is how urfave/cli asks whether a flag was given on the command line
 		"flagGiven": func(name string) string { return fmt.Sprintf("c.IsSet(%q)", name) },
-		// hasChoiceGlobals reports whether any global flag is choice-constrained, in which case the
-		// handler must hoist the GlobalFlags literal into a local so each entry can be validated
-		// with IsValid() before being injected into context. Specs without such flags keep the
-		// compact inline form.
 		// hoistGlobals reports whether the handler must build the GlobalFlags literal as a local
 		// before injecting it into context: when a global is choice-constrained (validated with
 		// IsValid()).
@@ -487,14 +483,6 @@ func urfaveCliTemplateFuncMap() template.FuncMap {
 		"anyFlagBounds":    func(a, b []urfaveCliFlagEntry) bool { return anyBounds(a, urfaveBounds) || anyBounds(b, urfaveBounds) },
 		"altKind":          goAltKind,
 		"isSliceType":      func(goType string) bool { return strings.HasPrefix(goType, "[]") },
-		"hasChoiceGlobals": func(flags []urfaveCliFlagEntry) bool {
-			for _, f := range flags {
-				if f.TypeName != "" {
-					return true
-				}
-			}
-			return false
-		},
 		"resolveFlagValue": func(f urfaveCliFlagEntry) string {
 			wrap := func(expr string) string {
 				if f.TypeName == "" {

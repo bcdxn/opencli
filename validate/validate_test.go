@@ -566,3 +566,18 @@ func TestValidate_DocumentWithoutCommands(t *testing.T) {
 		t.Errorf("JSON: expected a valid document, got: %v", err)
 	}
 }
+
+// Every command must start with the binary name; ValidateJSON enforces that on its own, not only the
+// YAML entry point.
+func TestValidateJSON_CommandMustStartWithBinary(t *testing.T) {
+	doc := func(command string) []byte {
+		return []byte(`{"opencliVersion": "` + spec.SchemaVersion + `", "info": {"title": "T", "version": "1.0.0", "binary": "test"}, "commands": {"` + command + `": {}}}`)
+	}
+	if err := validate.ValidateJSON(doc("test")); err != nil {
+		t.Errorf("a command that starts with the binary should validate, got: %v", err)
+	}
+	err := validate.ValidateJSON(doc("other"))
+	if err == nil || !strings.Contains(err.Error(), "must start with the CLI binary name 'test'") {
+		t.Errorf("a command that does not start with the binary must be rejected, got: %v", err)
+	}
+}
