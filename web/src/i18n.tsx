@@ -31,19 +31,19 @@ const messages: Record<Locale, Record<string, string>> = {
       "OpenCLI is an open document specification for command-line tools. Author verifiable, human-readable CLI definitions. Generate documentation and code deterministically from a single spec.",
     "landing.cta.editor": "Open Live Editor",
     "landing.cta.docs": "View CLI Reference",
-    "landing.tag.contract": "contract-first",
-    "landing.tag.framework": "framework-agnostic",
-    "landing.tag.agent": "agent-ready",
     "landing.terminalAria": "CLI screenshot placeholder",
     "landing.benefit.contract.title": "Contract-First Development",
     "landing.benefit.contract.copy":
       "Promote stable command contracts and keep implementation details decoupled from CLI frameworks.",
     "landing.benefit.scaling.title": "Tooling That Scales",
     "landing.benefit.scaling.copy":
-      "Validate specs, generate docs, and standardize outputs across teams and languages.",
+      "Validate specification documents, generate documentation, and standardize outputs across teams, languages, and frameworks.",
     "landing.benefit.agent.title": "Better Agent Understanding",
     "landing.benefit.agent.copy":
       "Give LLMs and automation tools a structured, explicit model of your CLI surface area and save tokens in the process.",
+    "landing.benefit.codegen.title": "Deterministic Code Generation",
+    "landing.benefit.codegen.copy":
+      "Agents generate CLI code straight from the spec, so every run produces identical output that is easy to review, audit, and govern.",
 
     "editor.loadingWasm": "Loading WASM engine...",
     "editor.sample.label": "Sample",
@@ -104,6 +104,9 @@ const messages: Record<Locale, Record<string, string>> = {
     "landing.benefit.agent.title": "更好的智能体理解",
     "landing.benefit.agent.copy":
       "为 LLM 与自动化工具提供结构化且明确的 CLI 表面模型。",
+    "landing.benefit.codegen.title": "确定性代码生成",
+    "landing.benefit.codegen.copy":
+      "智能体可直接依据规范生成 CLI 代码，每次输出完全一致，便于审查、审计与治理。",
 
     "editor.loadingWasm": "正在加载 WASM 引擎...",
     "editor.sample.label": "示例",

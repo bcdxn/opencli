@@ -131,12 +131,6 @@ export default function LandingPage() {
                 {t("landing.cta.docs")}
               </Link>
             </div>
-
-            <div className="hero-tags">
-              <span>{t("landing.tag.contract")}</span>
-              <span>{t("landing.tag.framework")}</span>
-              <span>{t("landing.tag.agent")}</span>
-            </div>
           </div>
 
           <section
@@ -172,6 +166,10 @@ export default function LandingPage() {
           <article>
             <h2>{t("landing.benefit.agent.title")}</h2>
             <p>{t("landing.benefit.agent.copy")}</p>
+          </article>
+          <article>
+            <h2>{t("landing.benefit.codegen.title")}</h2>
+            <p>{t("landing.benefit.codegen.copy")}</p>
           </article>
         </section>
       </main>

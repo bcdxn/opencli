@@ -98,22 +98,6 @@
   border-color: rgba(99, 91, 255, 0.26);
 }
 
-.hero-tags {
-  margin-top: 26px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.hero-tags span {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: #5c6f82;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.82);
-  border-radius: 999px;
-  padding: 7px 12px;
-}
-
 .terminal-shot {
   width: 100%;
   max-width: 680px;
@@ -198,7 +182,7 @@
 .benefits {
   margin-top: 56px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 16px;
 }
 
