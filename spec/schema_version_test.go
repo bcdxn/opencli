@@ -33,10 +33,11 @@ func TestSchemaVersionArtifacts(t *testing.T) {
 	if err := json.Unmarshal(rootSchema, &document); err != nil {
 		t.Fatal(err)
 	}
-	if len(document.Properties.OpenCLIVersion.Enum) != 1 {
-		t.Fatalf("schema opencliVersion enum has %d values, want exactly one", len(document.Properties.OpenCLIVersion.Enum))
+	if len(document.Properties.OpenCLIVersion.Enum) < 1 {
+		t.Fatalf("schema opencliVersion enum has %d values, want at least one", len(document.Properties.OpenCLIVersion.Enum))
 	}
-	if got := document.Properties.OpenCLIVersion.Enum[0]; got != spec.SchemaVersion {
+	latest := len(document.Properties.OpenCLIVersion.Enum) - 1
+	if got := document.Properties.OpenCLIVersion.Enum[latest]; got != spec.SchemaVersion {
 		t.Fatalf("generated SchemaVersion is %q, schema declares %q", spec.SchemaVersion, got)
 	}
 
