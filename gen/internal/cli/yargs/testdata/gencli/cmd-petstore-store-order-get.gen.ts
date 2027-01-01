@@ -97,10 +97,10 @@ export function newPetstoreStoreOrderGetCmd(
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstoreStoreOrderGetCmdHelpData()));
       }
       const cmdFlags: PetstoreStoreOrderGetFlags = {
-        id: argv.id as number,
+        id: argv["id"] as number,
       };
       setGlobalFlags({
-        verbose: argv.verbose as number,
+        verbose: argv["verbose"] as number,
         include: assertChoice("include", (resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }])) as PetstoreInclude[] | undefined, ["tags", "category"]),
       });
       return actions.PetstoreStoreOrderGet(cmdFlags);

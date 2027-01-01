@@ -90,7 +90,7 @@ export function newPetstoreListCmd(
         httpArguments: argv["--"] ?? [],
       };
       setGlobalFlags({
-        verbose: argv.verbose as number,
+        verbose: argv["verbose"] as number,
         include: assertChoice("include", (resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }])) as PetstoreInclude[] | undefined, ["tags", "category"]),
       });
       return actions.PetstoreList(cmdArgs);

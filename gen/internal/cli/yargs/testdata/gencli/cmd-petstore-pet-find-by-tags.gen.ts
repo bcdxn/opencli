@@ -99,7 +99,7 @@ export function newPetstorePetFindByTagsCmd(
       const _numberErr = takeInvalidNumber();
       if (_numberErr) throw createBadUserInputError(_numberErr, () => actions.usage(getPetstorePetFindByTagsCmdHelpData()));
       {
-        const _altErr = checkAltSource(["pageSize", "page-size"], "page-size", "integer", false, [{ type: "$ENV", property: "PETSTORE_PAGE_SIZE" }]);
+        const _altErr = checkAltSource(["page-size", "pageSize"], "page-size", "integer", false, [{ type: "$ENV", property: "PETSTORE_PAGE_SIZE" }]);
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstorePetFindByTagsCmdHelpData()));
       }
       {
@@ -107,11 +107,11 @@ export function newPetstorePetFindByTagsCmd(
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstorePetFindByTagsCmdHelpData()));
       }
       const cmdFlags: PetstorePetFindByTagsFlags = {
-        tags: argv.tags as string[],
-        pageSize: assertChoice("page-size", (resolveNumberFlag(argv, ["pageSize", "page-size"], [{ type: "$ENV", property: "PETSTORE_PAGE_SIZE" }])) as number | undefined, ["10", "25", "50"]),
+        tags: argv["tags"] as string[],
+        pageSize: assertChoice("page-size", (resolveNumberFlag(argv, ["page-size", "pageSize"], [{ type: "$ENV", property: "PETSTORE_PAGE_SIZE" }])) as number | undefined, ["10", "25", "50"]),
       };
       setGlobalFlags({
-        verbose: argv.verbose as number,
+        verbose: argv["verbose"] as number,
         include: assertChoice("include", (resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }])) as PetstoreInclude[] | undefined, ["tags", "category"]),
       });
       return actions.PetstorePetFindByTags(cmdFlags);

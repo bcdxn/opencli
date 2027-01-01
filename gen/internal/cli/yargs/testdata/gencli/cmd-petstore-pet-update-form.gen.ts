@@ -107,12 +107,12 @@ export function newPetstorePetUpdateFormCmd(
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage(getPetstorePetUpdateFormCmdHelpData()));
       }
       const cmdFlags: PetstorePetUpdateFormFlags = {
-        id: argv.id as number,
-        name: argv.name as string,
-        status: argv.status as PetstorePetUpdateFormStatus,
+        id: argv["id"] as number,
+        name: argv["name"] as string,
+        status: argv["status"] as PetstorePetUpdateFormStatus,
       };
       setGlobalFlags({
-        verbose: argv.verbose as number,
+        verbose: argv["verbose"] as number,
         include: assertChoice("include", (resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }])) as PetstoreInclude[] | undefined, ["tags", "category"]),
       });
       return actions.PetstorePetUpdateForm(cmdFlags);

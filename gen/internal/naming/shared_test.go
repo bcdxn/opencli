@@ -1,6 +1,7 @@
 package naming
 
 import (
+	"go/token"
 	"strings"
 	"testing"
 )
@@ -15,6 +16,14 @@ func TestToPascalCase(t *testing.T) {
 		{"a-b-c-d", "ABCD"},
 		{"AlreadyPascal", "AlreadyPascal"},
 		{"", ""},
+		// Internal capitals are preserved rather than re-cased.
+		{"photoUrls", "PhotoUrls"},
+		{"api-URL", "ApiURL"},
+		// Mixed, repeated, leading and trailing separators never leak into the identifier.
+		{"--find__by-_status--", "FindByStatus"},
+		{"-_-", ""},
+		{"oauth-2-token", "Oauth2Token"},
+		{"élan-über", "ÉlanÜber"},
 	}
 	for _, tt := range tests {
 		got := ToPascalCase(tt.in)
@@ -33,6 +42,20 @@ func TestToCamelCase(t *testing.T) {
 		{"firstName", "firstName"},
 		{"SingleWord", "singleWord"},
 		{"", ""},
+		// The first word of a separated name is lowercased entirely; later words keep their capitals.
+		{"API-key", "apiKey"},
+		{"user-ID", "userID"},
+		{"--dry__run--", "dryRun"},
+		{"Élan-über", "élanÜber"},
+		// A name made only of separators has no words, so it is returned unchanged.
+		{"-", "-"},
+		// All-caps names are lowercased before conversion.
+		{"URL", "url"},
+		{"ID2", "id2"},
+		{"API-KEY", "apiKey"},
+		{"DRY_RUN", "dryRun"},
+		{"URL-path", "urlPath"},
+		{"_-_", "_-_"},
 	}
 	for _, tt := range tests {
 		got := ToCamelCase(tt.in)
@@ -49,6 +72,17 @@ func TestToGoPackageName(t *testing.T) {
 		{"find-by-status", "findbystatus"},
 		{"UploadImage", "uploadimage"},
 		{"hello_world!", "helloworld"},
+		{"OAuth2_token.v1", "oauth2tokenv1"},
+		{"Über-Café", "übercafé"},
+		// Names Go would reject are prefixed.
+		{"", "pkg"},
+		{"-_!", "pkg"},
+		{"2fa", "pkg2fa"},
+		{"123", "pkg123"},
+		{"import", "pkgimport"},
+		{"Type", "pkgtype"},
+		{"init", "pkginit"},
+		{"main", "pkgmain"},
 	}
 	for _, tt := range tests {
 		got := ToGoPackageName(tt.in)
@@ -58,10 +92,28 @@ func TestToGoPackageName(t *testing.T) {
 	}
 }
 
+func TestToGoPackageNameIsAlwaysValid(t *testing.T) {
+	for _, in := range []string{"", "-", "7", "9-lives", "go", "func", "default", "pet"} {
+		if got := ToGoPackageName(in); !token.IsIdentifier(got) {
+			t.Errorf("ToGoPackageName(%q) = %q, which is not a Go identifier", in, got)
+		}
+	}
+}
+
 func TestBuildMethodName(t *testing.T) {
-	got := BuildMethodName([]string{"pet", "add"})
-	if got != "PetAdd" {
-		t.Errorf("buildMethodName = %q, want %q", got, "PetAdd")
+	tests := []struct {
+		segments []string
+		want     string
+	}{
+		{[]string{"pet", "add"}, "PetAdd"},
+		{[]string{"petstore", "pet", "find-by-status"}, "PetstorePetFindByStatus"},
+		{[]string{"pet_store", "upload-image"}, "PetStoreUploadImage"},
+		{nil, ""},
+	}
+	for _, tt := range tests {
+		if got := BuildMethodName(tt.segments); got != tt.want {
+			t.Errorf("BuildMethodName(%q) = %q, want %q", tt.segments, got, tt.want)
+		}
 	}
 }
 

@@ -83,7 +83,7 @@ func TestYargsScanAltSources(t *testing.T) {
 }
 
 // TestYargsAltSourceNames verifies the accepted-option-name list passed to the generated
-// wasSetOnCli scanner: field name first (used to read argv), then raw name and shorthand
+// wasSetOnCli scanner: raw name first (used to read argv), then field name and shorthand
 // when present, then extra aliases — with duplicates collapsed. The shorthand must be
 // included so that a flag set via its single-character form is still detected as CLI-set.
 func TestYargsAltSourceNames(t *testing.T) {
@@ -93,9 +93,10 @@ func TestYargsAltSourceNames(t *testing.T) {
 		want []string
 	}{
 		{"field_only", yargsFlagEntry{FieldName: "verbose"}, []string{"verbose"}},
-		{"kebab_raw_name", yargsFlagEntry{FieldName: "dryRun", RawName: "dry-run"}, []string{"dryRun", "dry-run"}},
+		{"kebab_raw_name", yargsFlagEntry{FieldName: "dryRun", RawName: "dry-run"}, []string{"dry-run", "dryRun"}},
+		{"raw_name_first_when_yargs_sets_no_camel_alias", yargsFlagEntry{FieldName: "dryRun", RawName: "DRY_RUN"}, []string{"DRY_RUN", "dryRun"}},
 		{"shorthand_included", yargsFlagEntry{FieldName: "verbose", RawName: "verbose", Shorthand: "v"}, []string{"verbose", "v"}},
-		{"all_names_deduped", yargsFlagEntry{FieldName: "output", RawName: "out-file", Shorthand: "o", ExtraAliases: []string{"dest"}}, []string{"output", "out-file", "o", "dest"}},
+		{"all_names_deduped", yargsFlagEntry{FieldName: "output", RawName: "out-file", Shorthand: "o", ExtraAliases: []string{"dest"}}, []string{"out-file", "output", "o", "dest"}},
 	}
 
 	for _, tt := range tests {
@@ -130,9 +131,16 @@ func TestYargsResolveFlagValue(t *testing.T) {
 		f    yargsFlagEntry
 		want string
 	}{
-		// No alternative sources -> plain argv field (optionally cast).
-		{"no_alt_bare", yargsFlagEntry{FieldName: "username", TSType: "string"}, `argv.username as string`},
-		{"no_alt_cast", yargsFlagEntry{FieldName: "status", TypeName: "PetstoreStatus"}, `argv.status as PetstoreStatus`},
+		// No alternative sources -> plain argv lookup by the declared name, cast to the type.
+		{"no_alt_bare", yargsFlagEntry{FieldName: "username", RawName: "username", TSType: "string"}, `argv["username"] as string`},
+		// The camelCase field name is never used as the argv key.
+		{"no_alt_all_caps", yargsFlagEntry{FieldName: "url", RawName: "URL", TSType: "string"}, `argv["URL"] as string`},
+		{"no_alt_snake", yargsFlagEntry{FieldName: "dryRun", RawName: "DRY_RUN", TSType: "boolean"}, `argv["DRY_RUN"] as boolean`},
+		{"no_alt_hyphen", yargsFlagEntry{FieldName: "urlPath", RawName: "URL-path", TSType: "string"}, `argv["URL-path"] as string`},
+		{"alt_source_reads_raw_name",
+			yargsFlagEntry{FieldName: "dryRun", RawName: "DRY_RUN", TSType: "string", AltSources: []spec.AlternativeSource{envUser}},
+			`resolveStringFlag(argv, ["DRY_RUN", "dryRun"], [{ type: "$ENV", property: "PETSTORE_USER" }])`},
+		{"no_alt_cast", yargsFlagEntry{FieldName: "status", RawName: "status", TypeName: "PetstoreStatus"}, `argv["status"] as PetstoreStatus`},
 
 		// Single $ENV source.
 		{"env_only",
@@ -172,7 +180,7 @@ func TestYargsResolveFlagValue(t *testing.T) {
 		// Unknown TS type with alt sources falls back to the plain expression (defensive).
 		{"unknown_type_falls_back",
 			yargsFlagEntry{FieldName: "weird", RawName: "weird", TSType: "int32", AltSources: []spec.AlternativeSource{envUser}},
-			`argv.weird as int32`},
+			`argv["weird"] as int32`},
 	}
 
 	for _, tt := range tests {

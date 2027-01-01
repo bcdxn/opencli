@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"text/template"
+	"unicode"
 
 	"github.com/bcdxn/opencli/gen/internal/cli/codegen"
 	"github.com/bcdxn/opencli/gen/internal/cli/gocommon"
@@ -677,14 +678,14 @@ func yargsTemplateFuncMap() template.FuncMap {
 }
 
 // plainYargsFlagExpr returns the expression for a flag with no alternative sources:
-// the parsed argv field cast to its generated type (choices enum when one exists, else
-// the base TS type). This mirrors the pre-alt-source template exactly so that specs
-// without alternative sources produce byte-identical output.
+// the parsed argv value cast to its generated type (choices enum when one exists, else
+// the base TS type). argv is indexed by the flag's name exactly as the spec declares it,
+// because yargs only adds a camelCase alias for some names (none for "URL" or "DRY_RUN").
 func plainYargsFlagExpr(f yargsFlagEntry) string {
 	if f.TypeName != "" {
-		return fmt.Sprintf("argv.%s as %s", f.FieldName, yargsFlagEnumType(f))
+		return fmt.Sprintf("argv[%q] as %s", f.RawName, yargsFlagEnumType(f))
 	}
-	return fmt.Sprintf("argv.%s as %s", f.FieldName, f.TSType)
+	return fmt.Sprintf("argv[%q] as %s", f.RawName, f.TSType)
 }
 
 // yargsFlagEnumType is the TypeScript type of a choice-constrained flag's value: its generated enum, or
@@ -752,8 +753,8 @@ func formatTSAltSources(sources []spec.AlternativeSource) string {
 }
 
 // yargsAltSourceNames returns every option spelling that can reference the flag on the
-// command line: its camelCase field name (always first — used to read argv), its raw
-// spec name when different (yargs accepts kebab-case too), and all aliases. The generated
+// command line: its raw spec name (always first — used to read argv), its camelCase field
+// name when different (yargs accepts that too for kebab-case), and all aliases. The generated
 // wasSetOnCli scanner matches process.argv tokens against this list, mirroring how pflag's
 // Changed and urfave/cli's IsSet account for shorthands and aliases.
 func yargsAltSourceNames(f yargsFlagEntry) []string {
@@ -765,8 +766,8 @@ func yargsAltSourceNames(f yargsFlagEntry) []string {
 			names = append(names, s)
 		}
 	}
-	add(f.FieldName)
 	add(f.RawName)
+	add(f.FieldName)
 	add(f.Shorthand)
 	for _, a := range f.ExtraAliases {
 		add(a)
@@ -994,12 +995,22 @@ func yargsChoiceEntries(choices []spec.Choice, typ string) []yargsChoiceEntry {
 			lit = valStr
 		}
 		entries = append(entries, yargsChoiceEntry{
-			EnumKey: strings.ToUpper(strings.ReplaceAll(naming.ToGoPackageName(valStr), "-", "_")),
+			EnumKey: yargsEnumKey(valStr),
 			Value:   valStr,
 			Literal: lit,
 		})
 	}
 	return entries
+}
+
+// yargsEnumKey uppercases a choice and drops everything but its letters and digits.
+func yargsEnumKey(choice string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return unicode.ToUpper(r)
+		}
+		return -1
+	}, strings.ToLower(choice))
 }
 
 // variadicBound returns an item bound for a variadic, non-passthrough argument and 0 for any other.

@@ -120,13 +120,13 @@ export function newPetstorePetUpdateCmd(
         pathToReqBody: _args.pathToReqBody,
       };
       const cmdFlags: PetstorePetUpdateFlags = {
-        name: argv.name as string,
-        status: argv.status as PetstorePetUpdateStatus,
-        photoUrls: argv.photoUrls as string[],
-        tags: argv.tags as string[],
+        name: argv["name"] as string,
+        status: argv["status"] as PetstorePetUpdateStatus,
+        photoUrls: argv["photo-urls"] as string[],
+        tags: argv["tags"] as string[],
       };
       setGlobalFlags({
-        verbose: argv.verbose as number,
+        verbose: argv["verbose"] as number,
         include: assertChoice("include", (resolveStringSliceFlag(argv, ["include"], [{ type: "$ENV", property: "PETSTORE_INCLUDE" }])) as PetstoreInclude[] | undefined, ["tags", "category"]),
       });
       return actions.PetstorePetUpdate(cmdArgs, cmdFlags);
