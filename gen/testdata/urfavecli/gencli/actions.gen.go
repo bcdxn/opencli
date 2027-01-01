@@ -12,7 +12,7 @@ type ActionsInterface interface {
 	PetstoreList(ctx context.Context, args PetstoreListArgs) error
 	PetstorePetAdd(ctx context.Context, args PetstorePetAddArgs, flags PetstorePetAddFlags) error
 	PetstorePetUpdate(ctx context.Context, args PetstorePetUpdateArgs, flags PetstorePetUpdateFlags) error
-	PetstorePetFindByStatus(ctx context.Context, flags PetstorePetFindByStatusFlags) error
+	PetstorePetFindByStatus(ctx context.Context, args PetstorePetFindByStatusArgs, flags PetstorePetFindByStatusFlags) error
 	PetstorePetFindByTags(ctx context.Context, flags PetstorePetFindByTagsFlags) error
 	PetstorePetGet(ctx context.Context, flags PetstorePetGetFlags) error
 	PetstorePetUpdateForm(ctx context.Context, flags PetstorePetUpdateFormFlags) error

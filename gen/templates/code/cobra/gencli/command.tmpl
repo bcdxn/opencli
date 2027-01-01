@@ -2,19 +2,19 @@
 package {{.PackageName}}
 
 import (
-{{- if or .IsGroup (not .HasVariadicPositional)}}
+{{- if or .IsGroup (not .HasVariadicPositional) .HasVariadicBounds (anyFlagBounds .GoFlags .GlobalFlags)}}
 	"strconv"
 {{- end}}
 	"github.com/bcdxn/opencli/spec"
 	"github.com/spf13/cobra"
-{{- if or (hasExtraAliases .CobraFlags) (hasExtraAliases .GlobalFlags)}}
+{{- if or (hasExtraAliases .GoFlags) (hasExtraAliases .GlobalFlags)}}
 	"github.com/spf13/pflag"
 {{- end -}}
 )
 
 func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- if not .IsGroup}}
-{{- range .CobraFlags}}
+{{- range .GoFlags}}
 	var {{.VarName}} {{.GoType}}
 {{- end}}
 {{- end}}
@@ -42,7 +42,7 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- else}}
 		RunE: func(c *cobra.Command, args []string) error {
 			actionStarted = true
-{{- if .CobraArgs}}
+{{- if .GoArgs}}
 {{- if .HasPassthroughArg}}
 			// Arguments after the `--` terminator are passthrough arguments; the rest are positional.
 			positional, passthrough := args, []string(nil)
@@ -55,145 +55,31 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- else}}
 			positional := args
 {{- end}}
-{{- if .HasRequiredPositionalArg}}
-			// A required positional argument must be given (a variadic one at least once), as it must in
-			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
-			// left to the action.
-{{- end}}
-{{- range .CobraArgs}}{{if and .IsRequired (not .IsPassthrough)}}
-			if len(positional) <= {{.Position}} {
-				return BadUserInput("missing required argument: <{{.Name}}>", func() error {
-					return a.UsageFunc({{$.SpecFuncName}}())
-				})
-			}
-{{- end}}{{end}}
-			cmdArgs := {{.ArgsTypeName}}{}
-{{- range .CobraArgs}}
-{{- if .IsPassthrough}}
-			cmdArgs.{{.FieldName}} = passthrough
-{{- else if .IsVariadic}}
-			if len(positional) > {{.Position}} {
-{{- if .TypeName}}
-				for _, v := range positional[{{.Position}}:] {
-					item := {{.TypeName}}(v)
-					if !item.IsValid() {
-						return BadUserInput("invalid value for {{.FieldName}} argument: "+v, func() error {
-							return a.UsageFunc({{$.SpecFuncName}}())
-						})
-					}
-					cmdArgs.{{.FieldName}} = append(cmdArgs.{{.FieldName}}, item)
-				}
-{{- else}}
-				cmdArgs.{{.FieldName}} = positional[{{.Position}}:]
-{{- end}}
-			}
-{{- else}}
-			if len(positional) > {{.Position}} {
-				cmdArgs.{{.FieldName}} = {{if .TypeName}}{{.TypeName}}(positional[{{.Position}}]){{else}}positional[{{.Position}}]{{end}}
-{{- if .TypeName}}
-				if !cmdArgs.{{.FieldName}}.IsValid() {
-					return BadUserInput("invalid value for {{.FieldName}} argument: "+string(cmdArgs.{{.FieldName}}), func() error {
-						return a.UsageFunc({{$.SpecFuncName}}())
-					})
-				}
-{{- end}}
-			}
-{{- end}}
-{{- end}}
+{{- template "goArgBinding" .}}
 {{- end}}
 {{- if not .HasVariadicPositional}}
 			// Values beyond the declared positional arguments are not understood by the command.
-			if len({{if .CobraArgs}}positional{{else}}args{{end}}) > {{.MaxPositional}} {
-				return BadUserInput("unknown argument "+strconv.Quote({{if .CobraArgs}}positional{{else}}args{{end}}[{{.MaxPositional}}]), func() error {
+			if len({{if .GoArgs}}positional{{else}}args{{end}}) > {{.MaxPositional}} {
+				return BadUserInput("unknown argument "+strconv.Quote({{if .GoArgs}}positional{{else}}args{{end}}[{{.MaxPositional}}]), func() error {
 					return a.UsageFunc({{.SpecFuncName}}())
 				})
 			}
 {{- end}}
-{{- if anyMustBeGiven .CobraFlags .GlobalFlags}}
-			// Every required flag that was not provided is reported at once.
-			var missing []missingFlag
-{{- range .CobraFlags}}
-{{- if .MustBeGiven}}
-			if !c.Flags().Changed({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
-				missing = append(missing, missingFlag{Name: {{printf "%q" .FlagName}}, Hint: {{printf "%q" (requiredFlagHint .AltSources)}}})
-			}
-{{- end}}
-{{- end}}
-{{- range .GlobalFlags}}
-{{- if .MustBeGiven}}
-			if !c.Flags().Changed({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
-				missing = append(missing, missingFlag{Name: {{printf "%q" .FlagName}}, Hint: {{printf "%q" (requiredFlagHint .AltSources)}}})
-			}
-{{- end}}
-{{- end}}
-			if err := missingFlagsError(missing, func() error {
-				return a.UsageFunc({{.SpecFuncName}}())
-			}); err != nil {
-				return err
-			}
-{{- end}}
-{{- if .CobraFlags}}
-{{- range .CobraFlags}}
-{{- if and .AltSources (not .IsCount)}}
-			if err := checkAltSource(c.Flags().Changed({{printf "%q" .FlagName}}), {{printf "%q" .FlagName}}, {{altKind .GoType}}, {{isSliceType .GoType}}, {{altSources .AltSources}}); err != nil {
-				return BadUserInput(err.Error(), func() error {
-					return a.UsageFunc({{$.SpecFuncName}}())
-				})
-			}
-{{- end}}
-{{- end}}
-			cmdFlags := {{.FlagsTypeName}}{
-{{- range .CobraFlags}}
-				{{.FieldName}}: {{resolveFlagValue .}},
-{{- end}}
-			}
-{{- range .CobraFlags}}
-{{- if and .TypeName .IsVariadic}}
-			for _, v := range cmdFlags.{{.FieldName}} {
-				if !v.IsValid() {
-					return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(v), func() error {
-						return a.UsageFunc({{$.SpecFuncName}}())
-					})
-				}
-			}
-{{- else if .TypeName}}
-			if cmdFlags.{{.FieldName}} != "" && !cmdFlags.{{.FieldName}}.IsValid() {
-				return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(cmdFlags.{{.FieldName}}), func() error {
-					return a.UsageFunc({{$.SpecFuncName}}())
-				})
-			}
-{{- end}}
-{{- end}}
-{{- end}}
+{{- template "goMissingFlags" .}}
+{{- template "goCmdFlagsBinding" .}}
 {{- if .GlobalFlags}}
 			ctx := c.Context()
-{{- range .GlobalFlags}}
-{{- if and .AltSources (not .IsCount)}}
-			if err := checkAltSource(c.Flags().Changed({{printf "%q" .FlagName}}), {{printf "%q" .FlagName}}, {{altKind .GoType}}, {{isSliceType .GoType}}, {{altSources .AltSources}}); err != nil {
-				return BadUserInput(err.Error(), func() error {
-					return a.UsageFunc({{$.SpecFuncName}}())
-				})
-			}
-{{- end}}
-{{- end}}
+{{- template "goAltSourceChecks" flagChecks .GlobalFlags "" .SpecFuncName}}
 			globalFlags := GlobalFlags{
 {{- range .GlobalFlags}}
 				{{.FieldName}}: {{resolveFlagValue .}},
 {{- end}}
 			}
-{{- range .GlobalFlags}}
-{{- if .TypeName}}
-			if globalFlags.{{.FieldName}} != "" && !globalFlags.{{.FieldName}}.IsValid() {
-				return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(globalFlags.{{.FieldName}}), func() error {
-					return a.UsageFunc({{$.SpecFuncName}}())
-				})
-			}
-{{- end}}
-{{- end}}
+{{- template "goFlagValueChecks" flagChecks .GlobalFlags "globalFlags" .SpecFuncName}}
 			ctx = WithGlobalFlags(ctx, globalFlags)
-			return a.{{.MethodName}}(ctx, {{if and .CobraArgs .CobraFlags}}cmdArgs, cmdFlags{{else if .CobraArgs}}cmdArgs{{else if .CobraFlags}}cmdFlags{{end}})
+			return a.{{.MethodName}}(ctx, {{if and .GoArgs .GoFlags}}cmdArgs, cmdFlags{{else if .GoArgs}}cmdArgs{{else if .GoFlags}}cmdFlags{{end}})
 {{- else}}
-			return a.{{.MethodName}}(c.Context(), {{if and .CobraArgs .CobraFlags}}cmdArgs, cmdFlags{{else if .CobraArgs}}cmdArgs{{else if .CobraFlags}}cmdFlags{{end}})
+			return a.{{.MethodName}}(c.Context(), {{if and .GoArgs .GoFlags}}cmdArgs, cmdFlags{{else if .GoArgs}}cmdArgs{{else if .GoFlags}}cmdFlags{{end}})
 {{- end}}
 		},
 {{- end}}
@@ -207,7 +93,7 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 	command.AddCommand({{.FuncName}}(a))
 {{- end}}
 {{- if not .IsGroup}}
-{{- range .CobraFlags}}
+{{- range .GoFlags}}
 {{- if .IsCount}}
 	command.Flags().{{.CobraBindFn}}(&{{.VarName}}, {{goString .FlagName}}, {{goString .Shorthand}}, {{goString .Summary}})
 {{- else}}
@@ -216,19 +102,19 @@ func {{.FuncName}}(a ActionsInterface) *cobra.Command {
 {{- end}}
 {{- end}}
 {{- if not .IsGroup}}
-{{- range .CobraFlags}}
+{{- range .GoFlags}}
 {{- $flagName := .FlagName}}
 {{- range .ExtraShorts}}
 	bindShortAlias(command.Flags(), {{goString $flagName}}, {{goString .}})
 {{- end}}
 {{- end}}
 {{- end}}
-{{- if or (hasExtraAliases .CobraFlags) (hasExtraAliases .GlobalFlags)}}
+{{- if or (hasExtraAliases .GoFlags) (hasExtraAliases .GlobalFlags)}}
 	// Each command parses with its own flag set, so global (persistent) flags' long aliases must be
 	// mapped here too; the root command's normalize func is not consulted when a subcommand parses.
 	command.Flags().SetNormalizeFunc(func(_ *pflag.FlagSet, name string) pflag.NormalizedName {
 		switch name {
-{{- range .CobraFlags}}
+{{- range .GoFlags}}
 {{- $flagName := .FlagName}}
 {{- range .ExtraAliases}}
 		case {{goString .}}:
@@ -296,7 +182,7 @@ func {{.SpecFuncName}}() *spec.CommandItem {
 {{- if .SpecArgs}}
 		Args: []spec.ArgumentItem{
 {{- range .SpecArgs}}
-			{Name: {{goString .Name}}, Summary: {{goString .Summary}}},
+			{Name: {{goString .Name}}, Summary: {{goString .Summary}}{{if hasDefault .Default}}, Default: {{goDefaultLiteral .Default}}{{end}}},
 {{- end}}
 		},
 {{- end}}
@@ -311,8 +197,8 @@ func {{.SpecFuncName}}() *spec.CommandItem {
 {{- if .Aliases}}
 				Aliases: []string{ {{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{goString $a}}{{end}} },
 {{- end}}
-{{- if .HasDefault}}
-				Default: {{.Default}},
+{{- if hasDefault .Default}}
+				Default: {{specFlagDefault .}},
 {{- end}}
 {{- if .Required}}
 				Required: true,

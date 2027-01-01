@@ -39,7 +39,7 @@ commands:
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := string(files["gencli/cmd-test-run.ts"])
+	cmd := string(files["gencli/cmd-test-run.gen.ts"])
 	for _, want := range []string{
 		`name: "name", summary: "", aliases: [], type: "string"`,
 		`name: "retries", summary: "", aliases: [], type: "integer"`,
@@ -51,8 +51,8 @@ commands:
 		requireContains(t, "yargs command", cmd, want)
 	}
 	// every flag gets an explicit label; command-line-usage would hide Boolean ones otherwise
-	requireContains(t, "yargs help", string(files["gencli/help.ts"]), "typeLabel: typeLabel", `f.type ?? "string"`)
-	requireNotContains(t, "yargs help", string(files["gencli/help.ts"]), "type: f.type")
+	requireContains(t, "yargs help", string(files["gencli/help.gen.ts"]), "typeLabel: typeLabel", `f.type ?? "string"`)
+	requireNotContains(t, "yargs help", string(files["gencli/help.gen.ts"]), "type: f.type")
 }
 
 // Defaults are shown in yargs help as in the Go CLIs: (default "x") for strings, (default 3) otherwise.
@@ -79,14 +79,14 @@ commands:
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := string(files["gencli/cmd-test-run.ts"])
+	cmd := string(files["gencli/cmd-test-run.gen.ts"])
 	requireContains(t, "yargs command", cmd,
 		`name: "name", summary: "", aliases: [], type: "string", defaultText: "(default \"rex\")"`,
 		`name: "retries", summary: "", aliases: [], type: "integer", defaultText: "(default 3)"`,
 		`name: "loud", summary: "", aliases: [], type: "boolean", defaultText: "(default true)"`,
 	)
 	requireNotContains(t, "yargs command", cmd, `name: "nodefault", summary: "", aliases: [], type: "string", defaultText`)
-	requireContains(t, "yargs help", string(files["gencli/help.ts"]), "f.defaultText", "{dim ${escapeChalk(f.defaultText)}}")
+	requireContains(t, "yargs help", string(files["gencli/help.gen.ts"]), "f.defaultText", "{dim ${escapeChalk(f.defaultText)}}")
 }
 
 func TestHelpDefaultText(t *testing.T) {

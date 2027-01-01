@@ -10,6 +10,7 @@ import (
 var flagDebug bool          // global flag, bound to the root command's persistent flags in Run()
 var flagTimeout int64       // global flag, bound to the root command's persistent flags in Run()
 var flagOutputFormat string // global flag, bound to the root command's persistent flags in Run()
+var flagInclude []string    // global flag, bound to the root command's persistent flags in Run()
 // actionStarted is set by a leaf command as it begins to run, so that an error returned before that
 // point (an unknown command or flag, a value the flag cannot hold) is known to come from parsing the
 // command line, which is bad user input, and not from the action.
@@ -30,6 +31,8 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 	rootCmd.PersistentFlags().Int64VarP(&flagTimeout, "timeout", "", 30, "request timeout in seconds")
 	// Global Flags
 	rootCmd.PersistentFlags().StringVarP(&flagOutputFormat, "output-format", "", "text", "preferred output format")
+	// Global Flags
+	rootCmd.PersistentFlags().StringArrayVarP(&flagInclude, "include", "", []string{}, "extra data to include in the output")
 
 	// Run the CLI
 	if _, err := rootCmd.ExecuteContextC(ctx); err != nil {

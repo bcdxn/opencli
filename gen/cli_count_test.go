@@ -146,11 +146,11 @@ commands:
 
 func TestCLI_YargsCountFlags(t *testing.T) {
 	files := generateFramework(t, YargsFramework)
-	cmd := files["gencli/cmd-test-run.ts"]
-	run := files["gencli/run.ts"]
+	cmd := files["gencli/cmd-test-run.gen.ts"]
+	run := files["gencli/run.gen.ts"]
 
 	requireContains(t, "command", cmd, `.option("excl", {`, `type: "count",`, `alias: ["e"],`)
 	requireContains(t, "run", run, `.option("verbose", {`, `type: "count",`, `alias: ["v"],`)
 	requireNotContains(t, "run", run, `aliases: ["v"]`)
-	requireContains(t, "params", files["gencli/params.ts"], "excl", "verbose")
+	requireContains(t, "params", files["gencli/params.gen.ts"], "excl", "verbose")
 }

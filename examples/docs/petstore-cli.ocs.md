@@ -60,6 +60,9 @@ go install github.com/bcdxn/petstore/cmd/cli@latest
 - `0` `OK` - The command was successful
 - `1` `INTERNAL_CLI_ERROR` - The command failed
 - `2` `BAD_USER_INPUT_ERROR` - Missing or invalid input
+- `3` `PET_NOT_FOUND` (`NOT_FOUND_ERROR`) - No pet exists with the given ID
+- `4` `RATE_LIMITED` (`RESOURCE_EXHAUSTED_ERROR`) - The API rate limit was exceeded; retry later
+- `65` `INVALID_PET_ID` (`BAD_USER_INPUT_ERROR`) - The pet ID must be a positive integer
 
 ## Global Flags
 
@@ -83,6 +86,25 @@ Repeat the flag for more detail: `-v` prints progress, `-vv` adds request detail
 `-vvv` adds full request and response bodies. Short flags may be combined (`-vvv`).
 
 `count`
+
+##### `--include`
+
+include related data in command output
+
+Repeat the flag to include more than one kind of related data, e.g.
+`--include tags --include category`. May also be set with the `PETSTORE_INCLUDE`
+environment variable.
+
+`string` `enum` `variadic`
+
+###### Supported Values of `--include`
+
+- `tags`
+- `category`
+
+###### Alternative Sources
+
+- `env:$PETSTORE_INCLUDE`
 
 ---
 
@@ -132,7 +154,7 @@ new pet to the store using the PetStore API. The exact schema can be found
 can use this option instead of passing individual flags.
 
 
-`string`
+`string` `default:./pet.json`
 
 #### Flags
 
@@ -254,9 +276,16 @@ $ petstore pet update --status sold --tags adopted
 
 ---
 
-### `$ petstore pet find-by-status [flags]`
+### `$ petstore pet find-by-status <arguments> [flags]`
 
 Find pets by status
+#### Arguments
+
+##### `<limit>`
+
+The most pets to return
+
+`integer` `default:10`
 
 #### Flags
 
@@ -282,6 +311,15 @@ $ petstore pet find-by-status --status available
 #   { "id": 101, "name": "Rex", "status": "available" },
 #   { "id": 102, "name": "Whiskers", "status": "available" }
 # ]
+
+```
+```sh
+# Find at most one available pet
+
+$ petstore pet find-by-status 1 --status available
+# [
+#   { "id": 101, "name": "Rex", "status": "available" }
+# ]
 ```
 
 ---
@@ -300,6 +338,25 @@ Provide this flag multiple times to filter by multiple tags.
 
 `string` `variadic`
 
+##### `--page-size`
+
+The number of pets per page
+
+Only the listed sizes are accepted. May also be set with the `PETSTORE_PAGE_SIZE`
+environment variable.
+
+`integer` `enum`
+
+###### Supported Values of `--page-size`
+
+- `10`
+- `25`
+- `50`
+
+###### Alternative Sources
+
+- `env:$PETSTORE_PAGE_SIZE`
+
 ---
 
 ### `$ petstore pet get [flags]`
@@ -314,12 +371,23 @@ The ID of the pet to retrieve
 
 `integer` `required`
 
+###### Alternative Sources
+
+- `env:$PETSTORE_PET_ID`
+
 #### Examples
 
 ```sh
 # Find a pet by ID
 
 $ petstore pet get --id 101
+# { "id": 101, "name": "Rex", "status": "available" }
+
+```
+```sh
+# Find a pet by ID given in the environment
+
+$ PETSTORE_PET_ID=101 petstore pet get
 # { "id": 101, "name": "Rex", "status": "available" }
 ```
 
@@ -386,7 +454,7 @@ $ petstore pet delete --id 102 --api-key demo-api-key
 
 ---
 
-### `$ petstore pet tag <arguments>`
+### `$ petstore pet tag <arguments> -- <http-arguments>`
 
 Add one or more tags to a pet
 

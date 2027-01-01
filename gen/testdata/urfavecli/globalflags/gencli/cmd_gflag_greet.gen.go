@@ -44,15 +44,28 @@ func NewCmdGflagGreet(a ActionsInterface) *cli.Command {
 					return a.UsageFunc(getSpecGflagGreetCmd())
 				})
 			}
+			if err := checkAltSource(c.IsSet("include"), "include", "string", true, []AltSource{{Type: "$ENV", Property: "GFLAG_INCLUDE"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecGflagGreetCmd())
+				})
+			}
 			globalFlags := GlobalFlags{
 				Debug:        c.Bool("debug"),
 				Timeout:      c.Int64("timeout"),
 				OutputFormat: GflagOutputFormat(resolveStringFlag(c.IsSet("output-format"), c.String("output-format"), []AltSource{{Type: "$ENV", Property: "GFLAG_OUTPUT_FORMAT"}, {Type: "$FILE", Property: "$.greeting.outputFormat"}})),
+				Include:      parseGflagIncludeSlice(resolveStringSliceFlag(c.IsSet("include"), c.StringSlice("include"), []AltSource{{Type: "$ENV", Property: "GFLAG_INCLUDE"}})),
 			}
 			if globalFlags.OutputFormat != "" && !globalFlags.OutputFormat.IsValid() {
 				return BadUserInput("invalid value for --output-format flag: "+string(globalFlags.OutputFormat), func() error {
 					return a.UsageFunc(getSpecGflagGreetCmd())
 				})
+			}
+			for _, v := range globalFlags.Include {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --include flag: "+string(v), func() error {
+						return a.UsageFunc(getSpecGflagGreetCmd())
+					})
+				}
 			}
 			ctx = WithGlobalFlags(ctx, globalFlags)
 			return a.GflagGreet(ctx, cmdFlags)

@@ -128,7 +128,7 @@ func TestValidateFlagList_SkipsEmptyNamesAndAliases(t *testing.T) {
 		{Name: "", Type: spec.TypeString},
 		{Name: "a", Aliases: []string{"", "", "b"}, Type: spec.TypeString},
 	}
-	if err := validateFlagList(flags, func(i int) string { return "flags" }, nil); err != nil {
+	if err := validateFlagList(flags, func(i int) string { return "flags" }, nil, nil); err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}
 }
@@ -150,5 +150,18 @@ func TestCompileSchema_ResourceNameClash(t *testing.T) {
 	_, err := compileSchema([]byte(`true`), "https://json-schema.org/draft/2020-12/schema")
 	if err == nil {
 		t.Fatal("expected a resource error")
+	}
+}
+
+// The schema already rejects a repeated alternative source, so the logical pass is a second line of
+// defence for documents built in Go; it must still name the flag and the source.
+func TestValidateAltSourceUniqueness_SameSourceTwiceOnOneFlag(t *testing.T) {
+	flag := spec.FlagItem{Name: "aa", AltSources: []spec.AlternativeSource{
+		{Type: "$ENV", Property: "X"},
+		{Type: "$ENV", Property: "X"},
+	}}
+	err := validateAltSourceUniqueness(flag, map[string]string{}, map[string]string{})
+	if err == nil || !strings.Contains(err.Error(), "flag 'aa' lists the alternative source") || !strings.Contains(err.Error(), "more than once") {
+		t.Errorf("expected a duplicate-source error naming the flag, got: %v", err)
 	}
 }

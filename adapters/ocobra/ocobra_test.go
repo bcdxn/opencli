@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/bcdxn/opencli/spec"
+	"github.com/bcdxn/opencli/validate"
 	"github.com/spf13/cobra"
 )
 
@@ -194,7 +195,7 @@ func TestGenerateDocument_CountFlag(t *testing.T) {
 	if f.Default != nil {
 		t.Errorf("count flags must not carry a default, got %v", f.Default)
 	}
-	if err := f.Validate(); err != nil {
+	if err := validate.ValidateFlag(f); err != nil {
 		t.Errorf("generated count flag must satisfy the spec rules: %v", err)
 	}
 }

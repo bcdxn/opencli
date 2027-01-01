@@ -97,13 +97,13 @@ Notes:
 Yargs has no context object, so codegen uses an exported pair of accessor functions instead. The generated handler calls `setGlobalFlags(...)` immediately before invoking your action; inside the action you read them with `getGlobalFlags()`:
 
 ```ts
-// actions.ts and params.ts are generated side by side; import both.
-import type { ActionsInterface } from "./actions";
+// actions.gen.ts and params.gen.ts are generated side by side; import both.
+import type { ActionsInterface } from "./actions.gen";
 import {
   getGlobalFlags,
   type ExampleCmdArgs,
   type ExampleCmdFlags,
-} from "./params";
+} from "./params.gen";
 
 export class App implements ActionsInterface {
   async ExampleCmd(
@@ -134,10 +134,27 @@ Notes:
   handler — it's safe under normal sequential CLI use (the same pattern codegen
   already uses for config loading).
 
+## Types of positional arguments and their defaults
+
+A positional argument reaches the action as a value of its declared `type`, in every framework, and its `default` is delivered the same way as a value given on the command line. The generated code parses the text of the argument before your action runs, and a value that does not parse (or is not one of the argument's `choices`) is reported to the user as bad input.
+
+| Declared `type`                 | Go (Cobra & urfave/cli)              | TypeScript (yargs)                |
+| ------------------------------- | ------------------------------------ | --------------------------------- |
+| `string`                        | `string`                             | `string`                          |
+| `integer`                       | `int64`                              | `number` (whole numbers only)     |
+| `number`                        | `float64`                            | `number`                          |
+| `boolean` (`true` or `false`)   | `bool`                               | `boolean`                         |
+| string with `choices`           | the generated enum type              | the generated enum type           |
+| integer, number or boolean with `choices` | the plain type, checked against the choices | the plain type, checked against the choices |
+| `variadic`                      | a slice of the type above            | an array of the type above        |
+| passthrough (after `--`)        | `[]string`                           | `string[]`                        |
+
+So `default: 3` on an `integer` argument reaches a Go action as the `int64` `3` and a yargs action as the number `3`, exactly as when the user types `3`.
+
 ## Quick reference
 
 | Data            | Go                                     | JS/TS                              |
 | --------------- | -------------------------------------- | ---------------------------------- |
 | Positional args | `args <Method>Args` method parameter   | `args: <Method>Args` parameter     |
 | Command flags   | `flags <Method>Flags` method parameter | `flags: <Method>Flags` parameter   |
-| Global flags    | `gencli.GlobalFlagsFromContext(ctx)`   | `getGlobalFlags()` from `./params` |
+| Global flags    | `gencli.GlobalFlagsFromContext(ctx)`   | `getGlobalFlags()` from `./params.gen` |

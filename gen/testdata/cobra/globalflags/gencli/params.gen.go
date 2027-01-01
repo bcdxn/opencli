@@ -55,11 +55,37 @@ func (v GflagOutputFormat) IsValid() bool {
 	return false
 }
 
+// GflagInclude represents the allowed values for the Include global flag.
+type GflagInclude string
+
+const (
+	GflagIncludeTags     GflagInclude = "tags"
+	GflagIncludeCategory GflagInclude = "category"
+)
+
+func (v GflagInclude) IsValid() bool {
+	switch v {
+	case GflagIncludeTags, GflagIncludeCategory:
+		return true
+	}
+	return false
+}
+
+// parseGflagIncludeSlice converts raw flag values to GflagInclude; values are checked with IsValid.
+func parseGflagIncludeSlice(in []string) []GflagInclude {
+	out := make([]GflagInclude, 0, len(in))
+	for _, v := range in {
+		out = append(out, GflagInclude(v))
+	}
+	return out
+}
+
 // GlobalFlags holds the global (root-level) flag values shared by every action.
 type GlobalFlags struct {
 	Debug        bool
 	Timeout      int64
 	OutputFormat GflagOutputFormat
+	Include      []GflagInclude
 }
 
 // globalFlagsKey is an unexported context key so only this package can set or read the value.

@@ -274,6 +274,18 @@ func availableCommands(a ActionsInterface, cmd *spec.CommandItem) string {
 	return lipgloss.JoinVertical(lipgloss.Top, rows...)
 }
 
+// argDefaultText returns the argument's default value as help text, e.g.: (default "./pet.json"), or
+// an empty string if the argument has no default.
+func argDefaultText(arg spec.ArgumentItem) string {
+	if arg.Default == nil {
+		return ""
+	}
+	if value, ok := arg.Default.(string); ok {
+		return fmt.Sprintf("(default %q)", value)
+	}
+	return fmt.Sprintf("(default %v)", arg.Default)
+}
+
 func availableArgs(a ActionsInterface, cmd *spec.CommandItem) string {
 	w, _, _ := a.IOStreams().TerminalSize()
 	if w > maxWidth {
@@ -308,7 +320,8 @@ func availableArgs(a ActionsInterface, cmd *spec.CommandItem) string {
 	rows := []string{}
 	for _, arg := range cmd.Args {
 		formattedName := leftStyle.Render(fmt.Sprintf("<%s>", arg.Name))
-		formattedSummary, err := r.Render(arg.Summary)
+		summary := strings.TrimSpace(arg.Summary + " " + argDefaultText(arg))
+		formattedSummary, err := r.Render(summary)
 		if err != nil {
 			panic(err)
 		}
@@ -335,6 +348,13 @@ func specGlobalFlags() []spec.FlagItem {
 			Type:     "count",
 			Variadic: false,
 			Aliases:  []string{"v"},
+		},
+		{
+			Name:       "include",
+			Summary:    "include related data in command output",
+			Type:       "string",
+			Variadic:   true,
+			AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}},
 		},
 	}
 }

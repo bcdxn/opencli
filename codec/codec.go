@@ -101,8 +101,11 @@ func buildSpecDoc(rawDoc *rawDocument) (*spec.Document, error) {
 	doc.Install = rawDoc.Install
 	doc.OpenCLIVersion = rawDoc.OpenCLIVersion
 
-	for _, rawCmd := range rawDoc.Commands.Entries() {
-		insertCommand(&doc, rawCmd.Key, rawCmd.Value)
+	// `commands` is optional in the schema: a document without it has no command tree.
+	if rawDoc.Commands != nil {
+		for _, rawCmd := range rawDoc.Commands.Entries() {
+			insertCommand(&doc, rawCmd.Key, rawCmd.Value)
+		}
 	}
 	// run post processing to add/update values after building hierarchical command structure
 	if err := postProcessing(&doc); err != nil {
@@ -220,6 +223,11 @@ func setCommandFields(cmd *spec.CommandItem, rawCmdLine string, rawCmd rawComman
 	cmd.Description = rawCmd.Description
 	cmd.Aliases = rawCmd.Aliases
 	cmd.Args = rawCmd.Args
+	if rawCmd.Passthrough != nil {
+		// The passthrough is the command's last argument in the in-memory view. Copy the slice so the
+		// raw command's backing array is never appended into.
+		cmd.Args = append(append([]spec.ArgumentItem(nil), rawCmd.Args...), rawCmd.Passthrough.PassthroughArgument())
+	}
 	cmd.Flags = rawCmd.Flags
 	cmd.Hidden = rawCmd.Hidden
 	cmd.Kind = rawCmd.Kind
@@ -268,12 +276,13 @@ func postProcessingDFS(node *spec.CommandItem) error {
 	}
 	// 3. If a command has non-hidden arguments it should be indicated
 	for _, arg := range node.Args {
-		if !arg.Hidden && !arg.Passthrough {
-			node.VisibleArgs = true
-			break
-		} else if !arg.Hidden {
+		if arg.Hidden {
+			continue
+		}
+		if arg.Passthrough {
 			node.VisiblePassthroughArgs = true
-			break
+		} else {
+			node.VisibleArgs = true
 		}
 	}
 	// 4. if a command has non-hidden flags it should be indicated
@@ -325,6 +334,11 @@ func normalizeFlagDefaults(node *spec.CommandItem) error {
 			return err
 		}
 	}
+	for i := range node.Args {
+		if err := normalizeOneArgDefault(&node.Args[i]); err != nil {
+			return err
+		}
+	}
 
 	return nil
 }
@@ -333,29 +347,55 @@ func normalizeFlagDefaults(node *spec.CommandItem) error {
 // Go type based on the declared flag type. It is shared by command flags (via
 // normalizeFlagDefaults) and global flags, which live outside the command Trie.
 func normalizeOneFlagDefault(flag *spec.FlagItem) error {
-	var (
-		norm any
-		err  error
-	)
-	switch flag.Type {
-	case "string":
-		norm, err = toStringDefault(flag.Default, flag.Name)
-	case "integer":
-		norm, err = toInt64Default(flag.Default, flag.Name)
-	case "number":
-		norm, err = toFloat64Default(flag.Default, flag.Name)
-	case "boolean":
-		norm, err = toBoolDefault(flag.Default, flag.Name)
-	default:
-		// Unknown or unset type: leave the value untouched.
-		return nil
+	// `type` is optional and defaults to string.
+	if flag.Type == "" {
+		flag.Type = spec.TypeString
 	}
+	norm, err := normalizeDefaultValue(flag.Type, flag.Default, fmt.Sprintf("flag %q", flag.Name))
 	if err != nil {
 		return err
 	}
 	flag.Default = wrapVariadicDefault(norm, flag.Variadic)
 
 	return nil
+}
+
+// normalizeOneArgDefault does for a positional argument what normalizeOneFlagDefault does for a flag:
+// a missing `type` becomes string and the default is coerced to its canonical Go type. Only scalar
+// defaults are meaningful for an argument (a variadic argument cannot define one, which the
+// validator reports), so a variadic argument's default is left untouched.
+func normalizeOneArgDefault(arg *spec.ArgumentItem) error {
+	if arg.Type == "" {
+		arg.Type = spec.TypeString
+	}
+	if arg.Variadic {
+		return nil
+	}
+	norm, err := normalizeDefaultValue(arg.Type, arg.Default, fmt.Sprintf("argument %q", arg.Name))
+	if err != nil {
+		return err
+	}
+	arg.Default = norm
+
+	return nil
+}
+
+// normalizeDefaultValue coerces a decoded default to the canonical Go type of the declared type:
+// string -> string, integer -> int64, number -> float64, boolean -> bool. A type it does not know
+// (e.g. count) leaves the value untouched. label names the flag or argument in errors.
+func normalizeDefaultValue(typ string, def any, label string) (any, error) {
+	switch typ {
+	case spec.TypeString:
+		return toStringDefault(def, label)
+	case spec.TypeInteger:
+		return toInt64Default(def, label)
+	case spec.TypeNumber:
+		return toFloat64Default(def, label)
+	case spec.TypeBoolean:
+		return toBoolDefault(def, label)
+	default:
+		return def, nil
+	}
 }
 
 // wrapVariadicDefault turns a scalar default on a variadic flag into a one-element list so every
@@ -377,7 +417,7 @@ func wrapVariadicDefault(norm any, variadic bool) any {
 	return norm
 }
 
-func toStringDefault(val any, name string) (any, error) {
+func toStringDefault(val any, label string) (any, error) {
 	switch v := val.(type) {
 	case nil:
 		return nil, nil
@@ -386,7 +426,7 @@ func toStringDefault(val any, name string) (any, error) {
 		for _, e := range v {
 			s, ok := coerceString(e)
 			if !ok {
-				return nil, fmt.Errorf("flag %q has a non-string element in its default list", name)
+				return nil, fmt.Errorf("%s has a non-string element in its default list", label)
 			}
 			out = append(out, s)
 		}
@@ -396,13 +436,13 @@ func toStringDefault(val any, name string) (any, error) {
 	default:
 		s, ok := coerceString(val)
 		if !ok {
-			return nil, fmt.Errorf("flag %q has a non-string default value", name)
+			return nil, fmt.Errorf("%s has a non-string default value", label)
 		}
 		return s, nil
 	}
 }
 
-func toInt64Default(val any, name string) (any, error) {
+func toInt64Default(val any, label string) (any, error) {
 	switch v := val.(type) {
 	case nil:
 		return nil, nil
@@ -411,7 +451,7 @@ func toInt64Default(val any, name string) (any, error) {
 		for _, e := range v {
 			n, ok := coerceInt64(e)
 			if !ok {
-				return nil, fmt.Errorf("flag %q has a non-integer element in its default list", name)
+				return nil, fmt.Errorf("%s has a non-integer element in its default list", label)
 			}
 			out = append(out, n)
 		}
@@ -419,13 +459,13 @@ func toInt64Default(val any, name string) (any, error) {
 	default:
 		n, ok := coerceInt64(val)
 		if !ok {
-			return nil, fmt.Errorf("flag %q has an invalid integer default value", name)
+			return nil, fmt.Errorf("%s has an invalid integer default value", label)
 		}
 		return n, nil
 	}
 }
 
-func toFloat64Default(val any, name string) (any, error) {
+func toFloat64Default(val any, label string) (any, error) {
 	switch v := val.(type) {
 	case nil:
 		return nil, nil
@@ -434,7 +474,7 @@ func toFloat64Default(val any, name string) (any, error) {
 		for _, e := range v {
 			f, ok := coerceFloat64(e)
 			if !ok {
-				return nil, fmt.Errorf("flag %q has a non-numeric element in its default list", name)
+				return nil, fmt.Errorf("%s has a non-numeric element in its default list", label)
 			}
 			out = append(out, f)
 		}
@@ -442,13 +482,13 @@ func toFloat64Default(val any, name string) (any, error) {
 	default:
 		f, ok := coerceFloat64(val)
 		if !ok {
-			return nil, fmt.Errorf("flag %q has an invalid number default value", name)
+			return nil, fmt.Errorf("%s has an invalid number default value", label)
 		}
 		return f, nil
 	}
 }
 
-func toBoolDefault(val any, name string) (any, error) {
+func toBoolDefault(val any, label string) (any, error) {
 	switch v := val.(type) {
 	case nil:
 		return nil, nil
@@ -457,7 +497,7 @@ func toBoolDefault(val any, name string) (any, error) {
 		for _, e := range v {
 			b, ok := coerceBool(e)
 			if !ok {
-				return nil, fmt.Errorf("flag %q has a non-boolean element in its default list", name)
+				return nil, fmt.Errorf("%s has a non-boolean element in its default list", label)
 			}
 			out = append(out, b)
 		}
@@ -465,7 +505,7 @@ func toBoolDefault(val any, name string) (any, error) {
 	default:
 		b, ok := coerceBool(val)
 		if !ok {
-			return nil, fmt.Errorf("flag %q has an invalid boolean default value", name)
+			return nil, fmt.Errorf("%s has an invalid boolean default value", label)
 		}
 		return b, nil
 	}
@@ -630,20 +670,26 @@ func convertToRawDoc(doc *spec.Document) *rawDocument {
 		Info:           doc.Info,
 		Install:        doc.Install,
 		Global:         doc.Global,
-		Commands:       ds.NewMap[string, rawCommandItem](),
 	}
 
-	convertToRawCommands(doc.Commands, rawDoc)
+	// A document without commands is written without a `commands` section.
+	if doc.Commands != nil {
+		rawDoc.Commands = ds.NewMap[string, rawCommandItem]()
+		convertToRawCommands(doc.Commands, rawDoc)
+	}
 
 	return rawDoc
 }
 
 func convertToRawCommands(cmd *spec.CommandItem, rawDoc *rawDocument) {
+	// The passthrough lives on the command in a document, not among its arguments.
+	args, passthrough := splitPassthrough(cmd.Args)
 	rawCmd := rawCommandItem{
 		Summary:     cmd.Summary,
 		Description: cmd.Description,
 		Aliases:     cmd.Aliases,
-		Args:        cmd.Args,
+		Passthrough: passthrough,
+		Args:        args,
 		Flags:       cmd.Flags,
 		Hidden:      cmd.Hidden,
 		Kind:        cmd.Kind,
@@ -672,4 +718,22 @@ func convertToRawCommands(cmd *spec.CommandItem, rawDoc *rawDocument) {
 	for _, child := range cmd.Commands {
 		convertToRawCommands(child, rawDoc)
 	}
+}
+
+// splitPassthrough separates a command's positional arguments from its passthrough entry, which is
+// written as the command's `passthrough` declaration. A command has at most one passthrough, so only
+// the first passthrough entry is kept.
+func splitPassthrough(args []spec.ArgumentItem) ([]spec.ArgumentItem, *spec.PassthroughItem) {
+	var positional []spec.ArgumentItem
+	var passthrough *spec.PassthroughItem
+	for _, arg := range args {
+		if !arg.Passthrough {
+			positional = append(positional, arg)
+			continue
+		}
+		if passthrough == nil {
+			passthrough = &spec.PassthroughItem{Name: arg.Name, Summary: arg.Summary, Description: arg.Description}
+		}
+	}
+	return positional, passthrough
 }

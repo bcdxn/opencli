@@ -8,8 +8,7 @@ global:
     - name: retries
       type: integer
       alternativeSources:
-        - type: $ENV
-          property: TEST_RETRIES
+        - "$TEST_RETRIES"
 commands:
   test {command} <arguments> [flags]:
     kind: group
@@ -18,14 +17,12 @@ commands:
       - name: ratio
         type: number
         alternativeSources:
-          - type: $ENV
-            property: TEST_RATIO
+          - "$TEST_RATIO"
       - name: tags
         type: string
         variadic: true
         alternativeSources:
-          - type: $ENV
-            property: TEST_TAGS
+          - "$TEST_TAGS"
       - name: plain
         type: string
       - name: verbose
@@ -83,17 +80,21 @@ func TestCLI_YargsAltSourceValuesAreValidated(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	cmd := string(files["gencli/cmd-test-run.ts"])
+	cmd := string(files["gencli/cmd-test-run.gen.ts"])
 	requireContains(t, "yargs command", cmd,
 		`checkAltSource(["ratio"], "ratio", "number", false, [{ type: "$ENV", property: "TEST_RATIO" }])`,
 		`checkAltSource(["tags"], "tags", "string", true, [{ type: "$ENV", property: "TEST_TAGS" }])`,
-		`checkAltSource(["retries"], "retries", "number", false, [{ type: "$ENV", property: "TEST_RETRIES" }])`,
+		// An integer flag is checked as an integer (a fractional value is rejected), a number flag as a number.
+		`checkAltSource(["retries"], "retries", "integer", false, [{ type: "$ENV", property: "TEST_RETRIES" }])`,
 		"if (_altErr) throw createBadUserInputError(_altErr",
 		"checkAltSource,",
 	)
 	requireNotContains(t, "yargs command", cmd, `checkAltSource(["plain"]`, `checkAltSource(["verbose"]`)
-	requireContains(t, "yargs config", string(files["gencli/config.ts"]),
+	requireContains(t, "yargs config", string(files["gencli/config.gen.ts"]),
 		"export function checkAltSource(",
+		`kind: "string" | "number" | "integer" | "boolean"`,
+		"function toInteger(v: unknown)",
+		`kind === "integer" ? toInteger(v)`,
 	)
 }
 
@@ -122,10 +123,10 @@ func TestCLI_AltSourceErrorOmitsValue(t *testing.T) {
 		)
 		requireNotContains(t, name, config, "invalid value %v", "invalid := func(src AltSource, v any)")
 	}
-	requireContains(t, "yargs", string(yargs["gencli/config.ts"]),
+	requireContains(t, "yargs", string(yargs["gencli/config.gen.ts"]),
 		"`invalid value for --${flag} from ${",
 		`"$" + src.property`,
 		"(expected ${kind})`",
 	)
-	requireNotContains(t, "yargs", string(yargs["gencli/config.ts"]), "invalid value ${String(")
+	requireNotContains(t, "yargs", string(yargs["gencli/config.gen.ts"]), "invalid value ${String(")
 }

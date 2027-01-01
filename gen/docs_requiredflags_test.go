@@ -20,8 +20,7 @@ global:
       required: true
       summary: API token
       alternativeSources:
-        - type: $ENV
-          property: TEST_TOKEN
+        - "$TEST_TOKEN"
 commands:
   test run [flags]:
     flags:
@@ -29,8 +28,7 @@ commands:
         type: integer
         required: true
         alternativeSources:
-          - type: $ENV
-            property: TEST_PORT
+          - "$TEST_PORT"
 `
 
 // Global and command flags are documented with the same facts in every format: that the flag is

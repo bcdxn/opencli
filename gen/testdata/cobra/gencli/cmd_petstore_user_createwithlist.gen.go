@@ -16,8 +16,7 @@ func NewCmdPetstoreUserCreateWithList(a ActionsInterface) *cobra.Command {
 			actionStarted = true
 			positional := args
 			// A required positional argument must be given (a variadic one at least once), as it must in
-			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
-			// left to the action.
+			// every generated CLI. Whether a passthrough argument is required is left to the action.
 			if len(positional) <= 0 {
 				return BadUserInput("missing required argument: <path-to-users-body>", func() error {
 					return a.UsageFunc(getSpecPetstoreUserCreateWithListCmd())
@@ -34,8 +33,21 @@ func NewCmdPetstoreUserCreateWithList(a ActionsInterface) *cobra.Command {
 				})
 			}
 			ctx := c.Context()
+			if err := checkAltSource(c.Flags().Changed("include"), "include", "string", true, []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstoreUserCreateWithListCmd())
+				})
+			}
 			globalFlags := GlobalFlags{
 				Verbose: flagVerbose,
+				Include: parsePetstoreIncludeSlice(resolveStringSliceFlag(c.Flags(), "include", []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}})),
+			}
+			for _, v := range globalFlags.Include {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --include flag: "+string(v), func() error {
+						return a.UsageFunc(getSpecPetstoreUserCreateWithListCmd())
+					})
+				}
 			}
 			ctx = WithGlobalFlags(ctx, globalFlags)
 			return a.PetstoreUserCreateWithList(ctx, cmdArgs)

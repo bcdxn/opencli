@@ -40,14 +40,26 @@ install:
 global:
   exitCodes:
     - code: 0
-      status: OK
+      category: OK
       summary: The command was successful
     - code: 1
-      status: INTERNAL_CLI_ERROR
+      category: INTERNAL_CLI_ERROR
       summary: The command failed
     - code: 2
-      status: BAD_USER_INPUT_ERROR
+      category: BAD_USER_INPUT_ERROR
       summary: Missing or invalid input
+    - code: 3
+      category: NOT_FOUND_ERROR
+      name: PET_NOT_FOUND
+      summary: No pet exists with the given ID
+    - code: 4
+      category: RESOURCE_EXHAUSTED_ERROR
+      name: RATE_LIMITED
+      summary: The API rate limit was exceeded; retry later
+    - code: 65
+      category: BAD_USER_INPUT_ERROR
+      name: INVALID_PET_ID
+      summary: The pet ID must be a positive integer
   config:
     json: ~/.petstore/config.json
     toml: ~/.petstore/config.toml
@@ -69,6 +81,19 @@ global:
         Repeat the flag for more detail: `-v` prints progress, `-vv` adds request details and
         `-vvv` adds full request and response bodies. Short flags may be combined (`-vvv`).
       type: count
+    - name: "include"
+      summary: "include related data in command output"
+      description: |
+        Repeat the flag to include more than one kind of related data, e.g.
+        `--include tags --include category`. May also be set with the `PETSTORE_INCLUDE`
+        environment variable.
+      type: string
+      variadic: true
+      choices:
+        - value: tags
+        - value: category
+      alternativeSources:
+        - "$PETSTORE_INCLUDE"
 
 commands:
   petstore {command} <arguments> [flags]:
@@ -76,11 +101,9 @@ commands:
 
   petstore list [flags] -- <arguments>:
     summary: List all endpoints available
-    args:
-    - name: http-arguments
-      type: string
+    passthrough:
+      name: http-arguments
       summary: additional arguments to pass to underlying HTTP client
-      passthrough: true
     examples:
     - title: List all available endpoints
       content: |
@@ -100,14 +123,13 @@ commands:
       Create a new pet in the store using a JSON payload or explicit flags.
     args:
     - name: path-to-req-body
-      type: string
       summary: The path to a JSON file containing the new pet payload
       description: |
         A JSON formatted file with the exact POST body to send as part of the request to add a
         new pet to the store using the PetStore API. The exact schema can be found
         [here](https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/PetPet). You
         can use this option instead of passing individual flags.
-      required: false
+      default: ./pet.json
     flags:
     - name: name
       aliases:
@@ -192,8 +214,13 @@ commands:
         $ petstore pet update --status sold --tags adopted
         # ✓ Pet updated successfully
 
-  petstore pet find-by-status [flags]:
+  petstore pet find-by-status [limit] [flags]:
     summary: Find pets by status
+    args:
+    - name: limit
+      type: integer
+      summary: The most pets to return
+      default: 10
     flags:
     - name: status
       type: string
@@ -211,6 +238,12 @@ commands:
         #   { "id": 101, "name": "Rex", "status": "available" },
         #   { "id": 102, "name": "Whiskers", "status": "available" }
         # ]
+    - title: Find at most one available pet
+      content: |
+        $ petstore pet find-by-status 1 --status available
+        # [
+        #   { "id": 101, "name": "Rex", "status": "available" }
+        # ]
 
   petstore pet find-by-tags [flags]:
     summary: Find pets by tags
@@ -221,6 +254,18 @@ commands:
       description: |
         Provide this flag multiple times to filter by multiple tags.
       variadic: true
+    - name: page-size
+      type: integer
+      summary: The number of pets per page
+      description: |
+        Only the listed sizes are accepted. May also be set with the `PETSTORE_PAGE_SIZE`
+        environment variable.
+      choices:
+      - value: 10
+      - value: 25
+      - value: 50
+      alternativeSources:
+      - "$PETSTORE_PAGE_SIZE"
 
   petstore pet get [flags]:
     summary: Find pet by ID
@@ -229,10 +274,16 @@ commands:
       type: integer
       summary: The ID of the pet to retrieve
       required: true
+      alternativeSources:
+      - "$PETSTORE_PET_ID"
     examples:
     - title: Find a pet by ID
       content: |
         $ petstore pet get --id 101
+        # { "id": 101, "name": "Rex", "status": "available" }
+    - title: Find a pet by ID given in the environment
+      content: |
+        $ PETSTORE_PET_ID=101 petstore pet get
         # { "id": 101, "name": "Rex", "status": "available" }
 
   petstore pet update-form [flags]:
@@ -285,10 +336,9 @@ commands:
       required: true
       variadic: true
       minItems: 1
-    - name: http-arguments
-      type: string
+    passthrough:
+      name: http-arguments
       summary: additional arguments to pass to underlying HTTP client
-      passthrough: true
     examples:
     - title: Tag a pet
       content: |
@@ -450,19 +500,15 @@ commands:
       summary: The user's username
       required: false
       alternativeSources:
-      - type: $ENV
-        property: PETSTORE_USER
-      - type: $FILE
-        property: $.auth.user
+      - "$PETSTORE_USER"
+      - "$.auth.user"
     - name: password
       type: string
       summary: The user's password
       required: false
       alternativeSources:
-      - type: $ENV
-        property: PETSTORE_PASS
-      - type: $FILE
-        property: $.auth.pass
+      - "$PETSTORE_PASS"
+      - "$.auth.pass"
     examples:
     - title: Log in with explicit credentials
       content: |

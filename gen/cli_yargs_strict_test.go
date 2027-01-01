@@ -46,13 +46,13 @@ func TestCLI_YargsStrictByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	run, cmd, errorsTS := string(files["gencli/run.ts"]), yargsCmdFile(t, files), string(files["gencli/errors.ts"])
+	run, cmd, errorsTS := string(files["gencli/run.gen.ts"]), yargsCmdFile(t, files), string(files["gencli/errors.gen.ts"])
 
 	requireContains(t, "root", run,
 		".strictOptions()",
 		".strictCommands()",
 		`coerce: numberCoerce("retries", true),`,
-		`import { CliError, describeYargsFailure, ExitCode, helpRequested, setRunArgv, numberCoerce, resetInvalidNumbers } from "./errors";`,
+		`import { CliError, describeYargsFailure, ExitCode, helpRequested, setRunArgv, numberCoerce, resetInvalidNumbers } from "./errors.gen";`,
 		"resetInvalidNumbers();",
 	)
 	requireContains(t, "command", cmd,
@@ -76,7 +76,7 @@ func TestCLI_YargsNotStrict(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	cmd := yargsCmdFile(t, files)
-	for name, got := range map[string]string{"gencli/run.ts": string(files["gencli/run.ts"]), "command": cmd} {
+	for name, got := range map[string]string{"gencli/run.gen.ts": string(files["gencli/run.gen.ts"]), "command": cmd} {
 		for _, unwanted := range []string{"strictOptions", "strictCommands", "numberCoerce("} {
 			if strings.Contains(got, unwanted) {
 				t.Errorf("%s: unexpected %q without strict mode", name, unwanted)

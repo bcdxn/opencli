@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/bcdxn/opencli/spec"
+	"github.com/bcdxn/opencli/validate"
 	"github.com/urfave/cli/v3"
 )
 
@@ -467,7 +468,7 @@ func TestGenerateDocument_CountFlag(t *testing.T) {
 	if verbose.Default != nil {
 		t.Errorf("count flags must not carry a default, got %v", verbose.Default)
 	}
-	if err := verbose.Validate(); err != nil {
+	if err := validate.ValidateFlag(verbose); err != nil {
 		t.Errorf("generated count flag must satisfy the spec rules: %v", err)
 	}
 	if flags["plain"].Type != "boolean" {

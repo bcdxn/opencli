@@ -53,10 +53,12 @@ func TestHelpListsGlobalFlagsAndFlagNotes(t *testing.T) {
 }
 
 // A flag that is not required and has no alternative source gets no note, and the global flags
-// section is not repeated for the flags of a command.
+// section is not repeated for the flags of a command. (The global `--include` flag does declare an
+// alternative source, so only the command's own section is checked for one.)
 func TestHelpOmitsNotesThatDoNotApply(t *testing.T) {
 	_, out := runPetstore(t, "pet", "delete", "--help")
-	if strings.Contains(out, "[env:") {
+	commandFlags, _, _ := strings.Cut(out, "GLOBAL FLAGS:")
+	if strings.Contains(commandFlags, "[env:") {
 		t.Errorf("expected no alternative sources in:\n%s", out)
 	}
 	if got := strings.Count(out, "GLOBAL FLAGS:"); got != 1 {

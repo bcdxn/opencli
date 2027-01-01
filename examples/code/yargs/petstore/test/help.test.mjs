@@ -48,7 +48,10 @@ for (const c of cases) {
 
 test("help: a flag without notes gets none, and the global section appears once", () => {
   const { out } = petstore("pet", "delete", "--help");
-  assert.ok(!out.includes("[env:"), `unexpected alternative sources in ${JSON.stringify(out)}`);
+  // The global `--include` flag declares an alternative source, so only the command's own flags
+  // (the text above the global section) are checked.
+  const [commandFlags] = out.split("GLOBAL FLAGS");
+  assert.ok(!commandFlags.includes("[env:"), `unexpected alternative sources in ${JSON.stringify(out)}`);
   assert.equal(out.split("GLOBAL FLAGS").length - 1, 1);
 });
 

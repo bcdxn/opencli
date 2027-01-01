@@ -51,7 +51,7 @@
       {{- if .Choices}}<span class="ocli-badge ocli-badge--default">enum</span>{{end}}
       {{- if .Required}}<span class="ocli-badge ocli-badge--required">required</span>{{end}}
       {{- if .Variadic}}<span class="ocli-badge ocli-badge--default">variadic</span>{{end}}
-      {{- if ne .Default nil}}<span class="ocli-badge ocli-badge--default">default: {{.Default}}</span>{{end}}
+      {{- if ne .Default nil}}<span class="ocli-badge ocli-badge--default">default: {{docDefault .Default}}</span>{{end}}
     </div>
     {{- if .Summary}}<p class="ocli-param__summary">{{mdToHTML .Summary}}</p>{{end}}
     {{- if .Description}}<div class="ocli-param__desc ocli-md">{{mdToHTML .Description}}</div>{{end}}
@@ -89,7 +89,7 @@
   <div class="ocli-exit-code">
     <span class="ocli-exit-code__code">{{.Code}}</span>
     <div class="ocli-exit-code__details">
-      <div class="ocli-exit-code__status">{{.Status}}</div>
+      <div class="ocli-exit-code__status">{{if .Name}}{{.Name}} ({{.Category}}){{else}}{{.Category}}{{end}}</div>
       <div class="ocli-exit-code__summary">{{mdToHTML .Summary}}</div>
       {{- if .Description}}
       <div class="ocli-exit-code__desc">{{mdToHTML .Description}}</div>

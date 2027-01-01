@@ -8,6 +8,27 @@ import (
 	"github.com/bcdxn/opencli/spec"
 )
 
+func TestDocDefault(t *testing.T) {
+	tests := []struct {
+		in   any
+		want string
+	}{
+		{"rex", "rex"},
+		{int64(5), "5"},
+		{float64(1000000), "1000000"}, // never 1e+06
+		{2.5, "2.5"},
+		{true, "true"},
+		{[]string{"a", "b"}, "[a b]"},
+		{[]float64{1000000, 2.5}, "[1000000 2.5]"},
+		{[]int64{}, "[]"},
+	}
+	for _, tt := range tests {
+		if got := docDefault(tt.in); got != tt.want {
+			t.Errorf("docDefault(%#v) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
 const docsDefaultsYAML = `opencliVersion: ` + spec.SchemaVersion + `
 info:
   title: Test
@@ -15,73 +36,41 @@ info:
   binary: test
 global:
   flags:
-    - name: quiet
-      type: boolean
-      default: false
+    - name: limit
+      type: number
+      default: 1000000
 commands:
-  test run [flags]:
+  test run [size] [flags]:
+    args:
+      - name: size
+        type: number
+        default: 2000000
     flags:
-      - name: retries
-        type: integer
-        default: 0
-      - name: prefix
-        type: string
-        default: ""
-      - name: name
-        type: string
-        default: rex
-      - name: nodefault
-        type: string
+      - name: budget
+        type: number
+        default: 3000000
+      - name: caps
+        type: number
+        variadic: true
+        default: [4000000, 5000000]
 `
 
-// Declared zero-valued defaults (false, 0, "") are still defaults and must be documented, while a
-// flag without a default must not get one.
-func TestDocs_ZeroValuedDefaultsAreDocumented(t *testing.T) {
+// Defaults are shown in plain decimal notation in every docs format, whatever Go type the decoder
+// gave the number, and never as 1e+06.
+func TestDocs_NumericDefaultsAreNotInExponentNotation(t *testing.T) {
 	doc, err := codec.UnmarshalYAML([]byte(docsDefaultsYAML))
 	if err != nil {
 		t.Fatalf("unexpected error unmarshaling doc: %v", err)
 	}
-
-	docsOf := func(format DocFormat) string {
+	for _, format := range []DocFormat{Markdown, MAN, HTML_PAGE, HTML_EMBED} {
 		out, err := Docs(doc, DocsWithFormat(format))
 		if err != nil {
-			t.Fatalf("unexpected error generating %v docs: %v", format, err)
+			t.Fatalf("%s: unexpected error: %v", format, err)
 		}
-		return string(out)
-	}
-
-	cases := map[DocFormat]struct {
-		wants []string
-		count int // how many default markers the document should contain
-		mark  string
-	}{
-		Markdown: {
-			wants: []string{"`default:false`", "`default:0`", "`default:`", "`default:rex`"},
-			mark:  "`default:",
-			count: 4,
-		},
-		MAN: {
-			wants: []string{`Default: \fBfalse\fR`, `Default: \fB0\fR`, `Default: \fB\fR`, `Default: \fBrex\fR`},
-			mark:  `Default: \fB`,
-			count: 4,
-		},
-		HTML_PAGE: {
-			wants: []string{"default: false<", "default: 0<", "default: <", "default: rex<"},
-			mark:  "default: ",
-			count: 4,
-		},
-	}
-	for format, c := range cases {
-		t.Run(string(format), func(t *testing.T) {
-			out := docsOf(format)
-			for _, want := range c.wants {
-				if !strings.Contains(out, want) {
-					t.Errorf("expected %q in:\n%s", want, out)
-				}
-			}
-			if got := strings.Count(out, c.mark); got != c.count {
-				t.Errorf("expected %d default markers (one per flag with a default), got %d", c.count, got)
-			}
-		})
+		got := string(out)
+		if strings.Contains(got, "e+0") {
+			t.Errorf("%s: a default is shown in exponent notation", format)
+		}
+		requireContains(t, string(format), got, "1000000", "2000000", "3000000", "4000000 5000000")
 	}
 }

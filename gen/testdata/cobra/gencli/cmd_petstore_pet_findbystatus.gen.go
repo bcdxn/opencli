@@ -15,9 +15,22 @@ func NewCmdPetstorePetFindByStatus(a ActionsInterface) *cobra.Command {
 		Long:  "",
 		RunE: func(c *cobra.Command, args []string) error {
 			actionStarted = true
+			positional := args
+			cmdArgs := PetstorePetFindByStatusArgs{}
+			if len(positional) > 0 {
+				v, ok := parseIntegerArg(positional[0])
+				if !ok {
+					return BadUserInput("invalid value for Limit argument: "+positional[0]+" (expected an integer)", func() error {
+						return a.UsageFunc(getSpecPetstorePetFindByStatusCmd())
+					})
+				}
+				cmdArgs.Limit = v
+			} else {
+				cmdArgs.Limit = 10
+			}
 			// Values beyond the declared positional arguments are not understood by the command.
-			if len(args) > 0 {
-				return BadUserInput("unknown argument "+strconv.Quote(args[0]), func() error {
+			if len(positional) > 1 {
+				return BadUserInput("unknown argument "+strconv.Quote(positional[1]), func() error {
 					return a.UsageFunc(getSpecPetstorePetFindByStatusCmd())
 				})
 			}
@@ -40,11 +53,24 @@ func NewCmdPetstorePetFindByStatus(a ActionsInterface) *cobra.Command {
 				})
 			}
 			ctx := c.Context()
+			if err := checkAltSource(c.Flags().Changed("include"), "include", "string", true, []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstorePetFindByStatusCmd())
+				})
+			}
 			globalFlags := GlobalFlags{
 				Verbose: flagVerbose,
+				Include: parsePetstoreIncludeSlice(resolveStringSliceFlag(c.Flags(), "include", []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}})),
+			}
+			for _, v := range globalFlags.Include {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --include flag: "+string(v), func() error {
+						return a.UsageFunc(getSpecPetstorePetFindByStatusCmd())
+					})
+				}
 			}
 			ctx = WithGlobalFlags(ctx, globalFlags)
-			return a.PetstorePetFindByStatus(ctx, cmdFlags)
+			return a.PetstorePetFindByStatus(ctx, cmdArgs, cmdFlags)
 		},
 	}
 	command.SilenceErrors = true
@@ -67,10 +93,16 @@ func getSpecPetstorePetFindByStatusCmd() *spec.CommandItem {
 		Summary:         "Find pets by status",
 		Description:     "",
 		VisibleChildren: false,
-		VisibleArgs:     false,
+		VisibleArgs:     true,
 		VisibleFlags:    true,
+		ArgsModifiers: []string{
+			"<arguments>",
+		},
 		FlagsModifiers: []string{
 			"[flags]",
+		},
+		Args: []spec.ArgumentItem{
+			{Name: "limit", Summary: "The most pets to return", Default: 10},
 		},
 		Flags: []spec.FlagItem{
 			{

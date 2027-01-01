@@ -47,7 +47,7 @@ YAML configuration file.
 .SH EXIT STATUS
 {{range .Doc.Global.ExitCodes}}
 .TP
-\fB{{.Code}}\fP ({{.Status | roffEscape}})
+\fB{{.Code}}\fP ({{if .Name}}{{.Name | roffEscape}}, {{end}}{{.Category | roffEscape}})
 {{.Summary | roffEscape}}{{if .Description}}
 .PP
 {{.Description | roffEscape}}{{end}}
@@ -146,6 +146,9 @@ YAML configuration file.
 .PP
 Type: \fI{{.Type}}\fP{{if .Variadic}}, variadic{{end}}{{if .Required}}, required{{end}}
 .
+{{- if ne .Default nil}}
+.br
+Default: \fB{{docDefault .Default | roffEscape}}\fR{{end}}
 {{- if .Choices}}
 .br
 Allowed values:
@@ -199,7 +202,7 @@ Type: \fI{{.Type}}\fP{{if .Variadic}}, variadic{{end}}{{if .Required}}, required
 .
 {{- if ne .Default nil}}
 .br
-Default: \fB{{print .Default | roffEscape}}\fR{{end}}
+Default: \fB{{docDefault .Default | roffEscape}}\fR{{end}}
 {{- if .Choices}}
 .br
 Allowed values:

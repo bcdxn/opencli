@@ -26,15 +26,28 @@ func NewCmdGflagPing(a ActionsInterface) *cobra.Command {
 					return a.UsageFunc(getSpecGflagPingCmd())
 				})
 			}
+			if err := checkAltSource(c.Flags().Changed("include"), "include", "string", true, []AltSource{{Type: "$ENV", Property: "GFLAG_INCLUDE"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecGflagPingCmd())
+				})
+			}
 			globalFlags := GlobalFlags{
 				Debug:        flagDebug,
 				Timeout:      flagTimeout,
 				OutputFormat: GflagOutputFormat(resolveStringFlag(c.Flags(), "output-format", []AltSource{{Type: "$ENV", Property: "GFLAG_OUTPUT_FORMAT"}, {Type: "$FILE", Property: "$.greeting.outputFormat"}})),
+				Include:      parseGflagIncludeSlice(resolveStringSliceFlag(c.Flags(), "include", []AltSource{{Type: "$ENV", Property: "GFLAG_INCLUDE"}})),
 			}
 			if globalFlags.OutputFormat != "" && !globalFlags.OutputFormat.IsValid() {
 				return BadUserInput("invalid value for --output-format flag: "+string(globalFlags.OutputFormat), func() error {
 					return a.UsageFunc(getSpecGflagPingCmd())
 				})
+			}
+			for _, v := range globalFlags.Include {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --include flag: "+string(v), func() error {
+						return a.UsageFunc(getSpecGflagPingCmd())
+					})
+				}
 			}
 			ctx = WithGlobalFlags(ctx, globalFlags)
 			return a.GflagPing(ctx)

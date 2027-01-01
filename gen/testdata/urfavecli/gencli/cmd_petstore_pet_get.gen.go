@@ -28,20 +28,39 @@ func NewCmdPetstorePetGet(a ActionsInterface) *cli.Command {
 			}
 			// Every required flag that was not provided is reported at once.
 			var missing []missingFlag
-			if !c.IsSet("id") {
-				missing = append(missing, missingFlag{Name: "id", Hint: ""})
+			if !c.IsSet("id") && !altSourceGiven([]AltSource{{Type: "$ENV", Property: "PETSTORE_PET_ID"}}) {
+				missing = append(missing, missingFlag{Name: "id", Hint: "or set $PETSTORE_PET_ID"})
 			}
 			if err := missingFlagsError(missing, func() error {
 				return a.UsageFunc(getSpecPetstorePetGetCmd())
 			}); err != nil {
 				return err
 			}
-			cmdFlags := PetstorePetGetFlags{
-				Id: c.Int64("id"),
+			if err := checkAltSource(c.IsSet("id"), "id", "integer", false, []AltSource{{Type: "$ENV", Property: "PETSTORE_PET_ID"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstorePetGetCmd())
+				})
 			}
-			ctx = WithGlobalFlags(ctx, GlobalFlags{
+			cmdFlags := PetstorePetGetFlags{
+				Id: resolveInt64Flag(c.IsSet("id"), c.Int64("id"), []AltSource{{Type: "$ENV", Property: "PETSTORE_PET_ID"}}),
+			}
+			if err := checkAltSource(c.IsSet("include"), "include", "string", true, []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstorePetGetCmd())
+				})
+			}
+			globalFlags := GlobalFlags{
 				Verbose: globalFlagVerboseCount,
-			})
+				Include: parsePetstoreIncludeSlice(resolveStringSliceFlag(c.IsSet("include"), c.StringSlice("include"), []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}})),
+			}
+			for _, v := range globalFlags.Include {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --include flag: "+string(v), func() error {
+						return a.UsageFunc(getSpecPetstorePetGetCmd())
+					})
+				}
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
 			return a.PetstorePetGet(ctx, cmdFlags)
 		},
 	}
@@ -68,11 +87,12 @@ func getSpecPetstorePetGetCmd() *spec.CommandItem {
 		},
 		Flags: []spec.FlagItem{
 			{
-				Name:     "id",
-				Summary:  "The ID of the pet to retrieve",
-				Type:     "integer",
-				Variadic: false,
-				Required: true,
+				Name:       "id",
+				Summary:    "The ID of the pet to retrieve",
+				Type:       "integer",
+				Variadic:   false,
+				Required:   true,
+				AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "PETSTORE_PET_ID"}},
 			},
 		},
 	}

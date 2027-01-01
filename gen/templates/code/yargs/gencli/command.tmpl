@@ -3,7 +3,7 @@ import yargs from "yargs";
 {{- range .ChildImports}}
 import { {{.FuncName}} } from "./{{.FileName}}";
 {{- end}}
-import { ActionsInterface } from "./actions";
+import { ActionsInterface } from "./actions.gen";
 {{- if not .IsGroup}}
 import {
 {{- if .YargsArgs}}
@@ -25,16 +25,16 @@ import {
   GlobalFlags,
   setGlobalFlags,
 {{- end}}
-} from "./params";
+} from "./params.gen";
 {{- end}}{{if .ConfigImports}}
 import {
   {{joinStrings .ConfigImports ",\n  "}}
-} from "./config";
+} from "./config.gen";
 
 {{else}}
 {{end -}}
-import { CommandPrintData } from "./types";
-import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError{{if usesNumberCoerce .YargsFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, takeInvalidNumber{{end}} } from "./errors";
+import { CommandPrintData } from "./types.gen";
+import { CliError, describeYargsFailure, ExitCode, helpRequested, createBadUserInputError{{if usesNumberCoerce .YargsFlags}}, numberCoerce{{end}}{{if .UsesNumberCoerce}}, takeInvalidNumber{{end}} } from "./errors.gen";
 
 {{- if not .IsGroup}}
 // Local argv shape for this command's builder.
@@ -99,7 +99,7 @@ export function {{.FuncName}}(
 {{- end}}
 {{- end}}
 {{- if .Choices}}
-          choices: [{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{tsString $c.Value}}{{end}}],
+          choices: [{{range $i, $c := .Choices}}{{if $i}}, {{end}}{{$c.Literal}}{{end}}],
 {{- end}}
 {{- if and .IsRequired (not .AltSources)}}
           demandOption: true,
@@ -188,9 +188,19 @@ export function {{.FuncName}}(
 {{- end}}
         };
 {{- if .IsVariadic}}
+{{- if gt .MinItems 1}}
+        if (_rest.length > 0 && _rest.length < {{.MinItems}}) {
+          throw createBadUserInputError(`argument <{{.RawName}}> needs at least {{.MinItems}} value(s), got ${_rest.length}`, () => actions.usage({{$.SpecFuncName}}()));
+        }
+{{- end}}
+{{- if .MaxItems}}
+        if (_rest.length > {{.MaxItems}}) {
+          throw createBadUserInputError(`argument <{{.RawName}}> accepts at most {{.MaxItems}} value(s), got ${_rest.length}`, () => actions.usage({{$.SpecFuncName}}()));
+        }
+{{- end}}
         _args.{{.FieldName}} = _rest.splice(0).map(_conv_{{.FieldName}});
 {{- else}}
-        _args.{{.FieldName}} = _rest.length > 0 ? _conv_{{.FieldName}}(_rest.shift() as string) : undefined;
+        _args.{{.FieldName}} = _rest.length > 0 ? _conv_{{.FieldName}}(_rest.shift() as string) : {{if .Default}}{{.Default}}{{else}}undefined{{end}};
 {{- end}}
 {{- end}}
 {{- end}}
@@ -214,15 +224,17 @@ export function {{.FuncName}}(
 {{- end}}
 {{- $reqAlt := requiredAltFlags .YargsFlags}}
 {{- $reqAltGlobal := requiredAltFlags .GlobalFlags}}
+{{- $boundGlobal := boundedFlags .GlobalFlags}}
+{{- $boundCmd := boundedFlags .YargsFlags}}
 {{- range .YargsFlags}}{{if and .AltSources (not .IsCount)}}
       {
-        const _altErr = checkAltSource({{altNames .}}, {{tsString .RawName}}, {{altKind .TSType}}, {{.IsVariadic}}, {{altSources .AltSources}});
+        const _altErr = checkAltSource({{altNames .}}, {{tsString .RawName}}, {{altKind .}}, {{.IsVariadic}}, {{altSources .AltSources}});
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage({{$.SpecFuncName}}()));
       }
 {{- end}}{{end}}
 {{- range .GlobalFlags}}{{if and .AltSources (not .IsCount)}}
       {
-        const _altErr = checkAltSource({{altNames .}}, {{tsString .RawName}}, {{altKind .TSType}}, {{.IsVariadic}}, {{altSources .AltSources}});
+        const _altErr = checkAltSource({{altNames .}}, {{tsString .RawName}}, {{altKind .}}, {{.IsVariadic}}, {{altSources .AltSources}});
         if (_altErr) throw createBadUserInputError(_altErr, () => actions.usage({{$.SpecFuncName}}()));
       }
 {{- end}}{{end}}
@@ -240,12 +252,42 @@ export function {{.FuncName}}(
 {{- end}}
       };
 {{- end}}
-{{- if $reqAltGlobal}}
+{{- if or $reqAltGlobal $boundGlobal}}
       const _gFlags: GlobalFlags = {
 {{- range .GlobalFlags}}
         {{.FieldName}}: {{resolveFlagValue .}},
 {{- end}}
       };
+{{- end}}
+{{- range $f := $boundCmd}}
+      {
+        const _n = (cmdFlags.{{$f.FieldName}} ?? []).length;
+{{- if gt $f.MinItems 1}}
+        if (_n > 0 && _n < {{$f.MinItems}}) {
+          throw createBadUserInputError(`flag --{{$f.RawName}} needs at least {{$f.MinItems}} value(s), got ${_n}`, () => actions.usage({{$.SpecFuncName}}()));
+        }
+{{- end}}
+{{- if $f.MaxItems}}
+        if (_n > {{$f.MaxItems}}) {
+          throw createBadUserInputError(`flag --{{$f.RawName}} accepts at most {{$f.MaxItems}} value(s), got ${_n}`, () => actions.usage({{$.SpecFuncName}}()));
+        }
+{{- end}}
+      }
+{{- end}}
+{{- range $f := $boundGlobal}}
+      {
+        const _n = (_gFlags.{{$f.FieldName}} ?? []).length;
+{{- if gt $f.MinItems 1}}
+        if (_n > 0 && _n < {{$f.MinItems}}) {
+          throw createBadUserInputError(`flag --{{$f.RawName}} needs at least {{$f.MinItems}} value(s), got ${_n}`, () => actions.usage({{$.SpecFuncName}}()));
+        }
+{{- end}}
+{{- if $f.MaxItems}}
+        if (_n > {{$f.MaxItems}}) {
+          throw createBadUserInputError(`flag --{{$f.RawName}} accepts at most {{$f.MaxItems}} value(s), got ${_n}`, () => actions.usage({{$.SpecFuncName}}()));
+        }
+{{- end}}
+      }
 {{- end}}
 {{- if or $reqAlt $reqAltGlobal}}
       // demandOption can't cover alt-sourced flags; reject if no source resolved a value.
@@ -264,7 +306,7 @@ export function {{.FuncName}}(
       }
 {{- end}}
 {{- if .GlobalFlags}}
-{{- if $reqAltGlobal}}
+{{- if or $reqAltGlobal $boundGlobal}}
       setGlobalFlags(_gFlags);
 {{- else}}
       setGlobalFlags({
@@ -323,14 +365,14 @@ function {{.SpecFuncName}}(): CommandPrintData {
 {{- if .SpecArgs}}
     args: [
 {{- range .SpecArgs}}
-      { name: {{tsString .Name}}, summary: {{tsString .Summary}}, isRequired: false },
+      { name: {{tsString .Name}}, summary: {{tsString .Summary}}, isRequired: false{{if hasDefault .Default}}, defaultText: {{tsString (helpDefaultText .Default)}}{{end}} },
 {{- end}}
     ],
 {{- end}}
 {{- if .SpecFlags}}
     flags: [
 {{- range .SpecFlags}}
-      { name: {{tsString .Name}}, summary: {{tsString .Summary}}, aliases: [{{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{tsString $a}}{{end}}], type: {{tsString (tsHelpType .Type)}}{{if .Variadic}}, isVariadic: true{{end}}{{if .DefaultText}}, defaultText: {{tsString .DefaultText}}{{end}}{{if .NotesText}}, notesText: {{tsString .NotesText}}{{end}} },
+      { name: {{tsString .Name}}, summary: {{tsString .Summary}}, aliases: [{{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{tsString $a}}{{end}}], type: {{tsString (tsHelpType .Type)}}{{if .Variadic}}, isVariadic: true{{end}}{{if hasDefault .Default}}, defaultText: {{tsString (helpDefaultText .Default)}}{{end}}{{with specFlagNotes .}}, notesText: {{tsString .}}{{end}} },
 {{- end}}
     ],
 {{- end}}

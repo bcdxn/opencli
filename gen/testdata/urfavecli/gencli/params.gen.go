@@ -85,6 +85,11 @@ func (v PetstorePetFindByStatusStatus) IsValid() bool {
 	return false
 }
 
+// PetstorePetFindByStatusArgs holds the positional arguments for the PetstorePetFindByStatus action.
+type PetstorePetFindByStatusArgs struct {
+	Limit int64
+}
+
 // PetstorePetFindByStatusFlags holds the flag values for the PetstorePetFindByStatus action.
 type PetstorePetFindByStatusFlags struct {
 	Status PetstorePetFindByStatusStatus
@@ -92,7 +97,8 @@ type PetstorePetFindByStatusFlags struct {
 
 // PetstorePetFindByTagsFlags holds the flag values for the PetstorePetFindByTags action.
 type PetstorePetFindByTagsFlags struct {
-	Tags []string
+	Tags     []string
+	PageSize int64
 }
 
 // PetstorePetGetFlags holds the flag values for the PetstorePetGet action.
@@ -185,7 +191,7 @@ type PetstoreStoreOrderGetFlags struct {
 
 // PetstoreStoreOrderDeleteArgs holds the positional arguments for the PetstoreStoreOrderDelete action.
 type PetstoreStoreOrderDeleteArgs struct {
-	Id string
+	Id int64
 }
 
 // PetstoreUserCreateArgs holds the positional arguments for the PetstoreUserCreate action.
@@ -236,9 +242,35 @@ type PetstoreUserDeleteFlags struct {
 	Username string
 }
 
+// PetstoreInclude represents the allowed values for the Include global flag.
+type PetstoreInclude string
+
+const (
+	PetstoreIncludeTags     PetstoreInclude = "tags"
+	PetstoreIncludeCategory PetstoreInclude = "category"
+)
+
+func (v PetstoreInclude) IsValid() bool {
+	switch v {
+	case PetstoreIncludeTags, PetstoreIncludeCategory:
+		return true
+	}
+	return false
+}
+
+// parsePetstoreIncludeSlice converts raw flag values to PetstoreInclude; values are checked with IsValid.
+func parsePetstoreIncludeSlice(in []string) []PetstoreInclude {
+	out := make([]PetstoreInclude, 0, len(in))
+	for _, v := range in {
+		out = append(out, PetstoreInclude(v))
+	}
+	return out
+}
+
 // GlobalFlags holds the global (root-level) flag values shared by every action.
 type GlobalFlags struct {
 	Verbose int
+	Include []PetstoreInclude
 }
 
 // globalFlagsKey is an unexported context key so only this package can set or read the value.

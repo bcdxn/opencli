@@ -7,7 +7,7 @@
   "properties": {
     "opencliVersion": {
       "type": "string",
-      "description": "This property MUST be the exact version number of the OpenCLI Specification that this OpenCLI Document uses. The opencli field SHOULD be used by tooling to interpret the OpenCLI Document. This field is not related to the CLI `info.version` string.",
+      "description": "This property MUST be the exact version number of the OpenCLI Specification that this OpenCLI Document uses. The opencliVersion field should be used by tooling to interpret the OpenCLI Document. This field is not related to the CLI `info.version` string.",
       "enum": ["1.0.0-alpha.18"]
     },
     "info": {
@@ -25,7 +25,10 @@
     },
     "commands": {
       "type": "object",
-      "description": "The commands available for the CLI. Each key should contain the full command starting with the CLI binary name (e.g.: `$.info.binary`)",
+      "description": "The commands available for the CLI. Each key contains the full command starting with the CLI binary name (e.g.: `$.info.binary`), followed by the names of any nested commands, each separated by a single space and made of ASCII letters, digits, hyphens and underscores, starting with a letter (e.g.: `petstore pet add`). The command names may be followed by a free-form usage suffix such as `{command}`, `<name>`, `--flag <value>`, `[flags]` or `-- <arguments>` (e.g.: `petstore pet add <name> [flags]`); the suffix begins with a character that is not a letter and is informational only.",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*(?: [A-Za-z][A-Za-z0-9_-]*)*(?: [^A-Za-z\\s].*)?$"
+      },
       "patternProperties": {
         "^.*$": {
           "$ref": "#/$defs/CommandItemObject"
@@ -63,7 +66,8 @@
         },
         "binary": {
           "type": "string",
-          "description": "The name of the CLI binary. This is the name that will be used to invoke the CLI from the command line."
+          "description": "The name of the CLI binary. This is the name that will be used to invoke the CLI from the command line. It is the root command: every key in `commands` must start with it. It is a single command name, following the same rules as a command name: it starts with an ASCII letter and may contain ASCII letters, digits, hyphens and underscores.",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
         },
         "version": {
           "type": "string",
@@ -184,7 +188,7 @@
         },
         "config": {
           "type": "object",
-          "description": "An object where each property key is a supported file format and each property value is the path to a config file of that format; the defined paths are the expected locations of those config iles. Once defined, `alternativeSourced` referenced elsewhere in the OpenCLI Spec Document ca use the `$FILE` type.",
+          "description": "An object where each property key is a supported file format and each property value is the path to a config file of that format; the defined paths are the expected locations of those config files. Once defined, `alternativeSources` elsewhere in the OpenCLI Spec Document may use config-file path sources such as `$.docs.format`.",
           "properties": {
             "json": {
               "type": "string"
@@ -211,7 +215,8 @@
       },
       "patternProperties": {
         "^x-": {}
-      }
+      },
+      "additionalProperties": false
     },
     "CommandItemObject": {
       "type": "object",
@@ -227,10 +232,36 @@
         },
         "aliases": {
           "type": "array",
-          "description": "Alternative names for a given command, e.g. `list` could be aliases with a shorter version like `ls`",
+          "description": "Alternative names for a given command, e.g. `list` could be aliased with a shorter version like `ls`. An alias is a single command name (no spaces), following the same rules as a command name: it starts with an ASCII letter and may contain ASCII letters, digits, hyphens and underscores. An alias must not equal the name or an alias of the command itself or of a sibling command.",
           "items": {
-            "type": "string"
-          }
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+          },
+          "uniqueItems": true
+        },
+        "passthrough": {
+          "type": "object",
+          "description": "Declares that the command forwards everything after the standard POSIX double dash (`--`) to an underlying tool, and documents it. The values after `--` are treated strictly as positional values, even if they start with a hyphen (e.g., -f or --verbose), and are handed to the command handler untouched as a list of strings. A command has at most one passthrough, and it is never validated. It is documented as `-- <name>` in the command's usage.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The name of the passthrough values, e.g. `http-arguments`. It names the field the command handler receives them in and appears in generated documentation. It must not be empty.",
+              "minLength": 1
+            },
+            "summary": {
+              "type": "string",
+              "description": "A short summary of what the passthrough values are forwarded to. [Markdown](https://spec.commonmark.org) may be used for rich text representation."
+            },
+            "description": {
+              "type": "string",
+              "description": "A longer description of the passthrough values. [Markdown](https://spec.commonmark.org) may be used for rich text representation."
+            }
+          },
+          "patternProperties": {
+            "^x-": {}
+          },
+          "required": ["name"],
+          "additionalProperties": false
         },
         "args": {
           "type": "array",
@@ -296,10 +327,11 @@
       "properties": {
         "name": {
           "type": "string",
-          "description": "The name of the argument."
+          "description": "The name of the argument. It names the field the command handler receives the value in and appears in generated help and documentation. It must not be empty.",
+          "minLength": 1
         },
         "type": {
-          "description": "The type of the argument. Codegen tools MAY use this field to coerce argument types before passing them to the command handler implementations.",
+          "description": "The type of the argument; defaults to `string` when omitted. Codegen tools MAY use this field to coerce argument types before passing them to the command handler implementations.",
           "$ref": "#/$defs/ArgumentType"
         },
         "variadic": {
@@ -314,12 +346,13 @@
         },
         "maxItems": {
           "type": "integer",
-          "description": "The maximum number of items the variadic argument may receive. Only applicable when variadic is true.",
-          "minimum": 0
+          "description": "The maximum number of items the variadic argument may receive. Must be at least 1. Only applicable when variadic is true.",
+          "minimum": 1
         },
         "choices": {
           "type": "array",
-          "description": "The enumerated choices available for the argument. Codegen tools MAY enforce this enumeration before passing them to the command handler implementations. This will appear in generated help output and documentation. [Markdown](https://spec.commonmark.org) may be used for rich text representation.",
+          "description": "The enumerated choices available for the argument. Choices must be unique, and no two may share a `value`. Each choice's `value` must be a value of the argument's `type` (a string, a whole number for `integer`, a number for `number`, or a boolean). Codegen tools MAY enforce this enumeration before passing them to the command handler implementations. This will appear in generated help output and documentation. [Markdown](https://spec.commonmark.org) may be used for rich text representation.",
+          "uniqueItems": true,
           "items": {
             "type": "object",
             "properties": {
@@ -349,13 +382,22 @@
         },
         "required": {
           "type": "boolean",
-          "description": "Determines if the argument is mandatory. If required arguments are not supplied, the command will exit in error.",
+          "description": "Determines if the argument is mandatory. If required arguments are not supplied, the command will exit in error. A required argument cannot define a `default`.",
           "default": false
         },
-        "passthrough": {
-          "description": "Arguments specified after the standard POSIX double dash (`--`) convention used to signal the end of options/flags. Passthrough arguments follow the `--` are treated strictly as a positional arguments, even if it starts with a hyphen (e.g., -f or --verbose). Typically these are literally passed-through to an underlying tool call.",
-          "type": "boolean",
-          "default": false
+        "default": {
+          "description": "The value the argument takes when it is not provided on the command line. It must be a constant that matches the argument's `type` and, if `choices` are declared, be one of them. Defaults are only available for optional, non-variadic arguments: an argument cannot combine `default` with `required` or `variadic`. Arguments cannot be sourced from the environment or a config file; use a flag for that. The default is delivered to the action exactly as a value given on the command line would be: as a value of the declared `type`.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
         }
       },
       "patternProperties": {
@@ -381,6 +423,33 @@
               "maxItems": false
             }
           }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "properties": {
+                  "required": {
+                    "const": true
+                  }
+                },
+                "required": ["required"]
+              },
+              {
+                "properties": {
+                  "variadic": {
+                    "const": true
+                  }
+                },
+                "required": ["variadic"]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": false
+            }
+          }
         }
       ]
     },
@@ -390,7 +459,9 @@
       "properties": {
         "name": {
           "type": "string",
-          "description": "The name of the flag."
+          "description": "The name of the flag in its long form, as a bare name without leading dashes: a flag named `verbose` is passed as `--verbose`. It must be at least two characters long, start with an ASCII letter, and may contain ASCII letters and digits separated by single hyphens or underscores (e.g.: `output`, `dry-run`, `photo_urls`, `additionalMetadata`). Short (single-character) forms are declared as `aliases`. The name must not equal any alias, or any name or alias of another flag in the same command or of a global flag.",
+          "minLength": 2,
+          "pattern": "^[A-Za-z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$"
         },
         "aliases": {
           "type": "array",
@@ -401,7 +472,7 @@
           "uniqueItems": true
         },
         "type": {
-          "description": "The type of the flag. Codegen tools WILL use this field to coerce flag types before passing them to the command handler implementations. The `count` type is only available for flags; see `FlagType`.",
+          "description": "The type of the flag; defaults to `string` when omitted. Codegen tools WILL use this field to coerce flag types before passing them to the command handler implementations. The `count` type is only available for flags; see `FlagType`.",
           "$ref": "#/$defs/FlagType"
         },
         "variadic": {
@@ -416,12 +487,13 @@
         },
         "maxItems": {
           "type": "integer",
-          "description": "The maximum number of items the variadic flag may receive. Only applicable when variadic is true.",
-          "minimum": 0
+          "description": "The maximum number of items the variadic flag may receive. Must be at least 1. Only applicable when variadic is true.",
+          "minimum": 1
         },
         "choices": {
           "type": "array",
-          "description": "The enumerated choices available for the flag. If the flag is not one of the choices, the command will exit in error.",
+          "description": "The enumerated choices available for the flag. Choices must be unique, and no two may share a `value`. Each choice's `value` must be a value of the flag's `type` (a string, a whole number for `integer`, a number for `number`, or a boolean). If the flag is not one of the choices, the command will exit in error. This applies to every type and to a variadic flag's every value, whether the value is given on the command line or comes from an alternative source.",
+          "uniqueItems": true,
           "items": {
             "type": "object",
             "properties": {
@@ -455,11 +527,11 @@
         },
         "required": {
           "type": "boolean",
-          "description": "Determines if the flag is mandatory. If required flags are not supplied, the command will exit in error. May be combined with `variadic` to require a flag that accepts multiple values.",
+          "description": "Determines if the flag is mandatory. If required flags are not supplied, the command will exit in error. A flag counts as supplied when it is given on the command line (an explicit empty value such as `--flag \"\"` counts), when one of its `alternativeSources` has a value (an environment variable that is set but empty is treated as unset, and a value of `0` or `false` counts as a value), or when it has a `default`. May be combined with `variadic` to require a flag that accepts multiple values.",
           "default": false
         },
         "default": {
-          "description": "default is the default value the flag will take if it is not provided in the command line. It can be a constant or it can be sourced from the environment or a file. If sourced, resolution will be attempted from each source in the order it is defined, stopping once a value is found or the sources have been exhausted.",
+          "description": "default is the default value the flag will take if it is not provided in the command line. It is a constant. To source a value from the environment or a config file, use `alternativeSources`.",
           "oneOf": [
             {
               "type": "string"
@@ -473,12 +545,13 @@
           ]
         },
         "alternativeSources": {
-          "description": "The possible sources of the default value; order is important as it determines the order of resolution.",
+          "description": "Environment variables and config-file properties to read the flag value from when it is not provided on the command line. Resolution order is: the command line, then each source in the order it is defined (stopping at the first source that has a value), then `default`. Each source may be listed once, and a source may not be read by more than one flag of a command (including the global flags). See `AlternativeSource` for the format of each entry.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/AlternativeSource"
           },
-          "minItems": 1
+          "minItems": 1,
+          "uniqueItems": true
         },
         "hidden": {
           "type": "boolean",
@@ -489,7 +562,7 @@
       "patternProperties": {
         "^x-": {}
       },
-      "required": ["name", "type"],
+      "required": ["name"],
       "additionalProperties": false,
       "allOf": [
         {
@@ -535,45 +608,42 @@
       ]
     },
     "AlternativeSource": {
-      "type": "object",
-      "description": "A source for a parameter value that is not stdin, e.g. environment variables or a property within a specified config file.",
-      "properties": {
-        "type": {
-          "description": "The name of the source; it can be `$ENV` indicating the property is sourced from an environment variable OR $FILE, indicating the property is sourced from a config file defined in the global.configFiles section of the document.",
-          "type": "string",
-          "enum": ["$ENV", "$FILE"]
-        },
-        "property": {
-          "description": "The variable name within the environment or JSON path to the property in the config file.",
-          "type": "string"
-        }
-      },
-      "patternProperties": {
-        "^x-": {}
-      },
-      "required": ["type", "property"],
-      "additionalProperties": false
+      "type": "string",
+      "description": "A place to look for a parameter value when it is not provided on the command line. There are two forms, distinguished by the character that follows the leading `$`. (1) `$NAME` is an environment variable: `$` followed by a name made of ASCII letters, digits and underscores that does not start with a digit, e.g. `$OCLI_DOCS_FORMAT`. (2) `$.key.path` is a config-file property: `$` followed by one or more dot-separated keys, e.g. `$.docs.format` reads `format` within the `docs` object. Keys may contain ASCII letters, digits, hyphens and underscores; keys containing dots, array indexing, wildcards and filters are not supported. The path is resolved against each config file declared in `global.config` (after converting TOML and YAML to the JSON data model), so a path source requires `global.config` to be defined. A source that is absent (an unset or empty environment variable, or a missing key) is skipped: an environment variable that is exported but empty is treated as if it were not set, whereas a value of `0` or `false` is a value. No shell-style expansion is performed on `$NAME` (e.g. `${NAME}` is not valid). Values are coerced to the parameter `type`. For `variadic` parameters, an environment variable value is split on commas into a list; a literal comma within an item MUST be escaped as `\\,` (and a literal backslash as `\\\\`), e.g. `a,b\\,c` yields the items `a` and `b,c`. Authors should document variadic environment variables as comma-separated and comma-escaped. For `variadic` parameters, a config-file property should be an array of scalars (a lone scalar is treated as a single item). Values are never split on commas for non-variadic parameters.",
+      "pattern": "^\\$(?:[A-Za-z_][A-Za-z0-9_]*|(?:\\.[A-Za-z0-9_-]+)+)$",
+      "examples": ["$OCLI_DOCS_FORMAT", "$.docs.format", "$.cli.output-dir"]
     },
     "ExitCodeObject": {
       "type": "object",
-      "description": "The exit code returned by the CLI upon termination to report its execution status. Codes must be unique, including the defaults (OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2) for any of those statuses not declared. ",
+      "description": "An exit code the CLI can return upon termination, with the category of outcome it represents. Codes must be unique, including the defaults (OK=0, INTERNAL_CLI_ERROR=1, BAD_USER_INPUT_ERROR=2) for any of those categories not declared. Several codes may share a category; use `name` to tell them apart. A code goes by its `name`, or by its category when it has none, and these names must be unique within a list, so a category has at most one unnamed code. For the categories generated code raises itself (`OK`, `INTERNAL_CLI_ERROR` and `BAD_USER_INPUT_ERROR`), the code that goes by the category's name (unnamed, or with the category as its `name`) is the one generated code exits with; to change the code of one of them, declare it that way. A code with another `name` in those categories is only a named code for your actions to use.",
       "properties": {
         "code": {
           "type": "integer",
-          "description": "The code the CLI returns to the operating system or parent process. Zero means success; any other code indicates an error. POSIX systems keep only the low 8 bits, so values should be 0-255; this is not enforced."
+          "description": "The code the CLI returns to the operating system or parent process. Zero means success and is the only code in the `OK` category; any other code indicates an error. POSIX systems keep only the low 8 bits, so values should be 0-255; this is not enforced."
         },
-        "status": {
+        "category": {
           "type": "string",
-          "description": "The enumerated exit code categories. These help the users quickly understand the scope of the error.",
+          "description": "The category of outcome the exit code represents. These help users quickly understand the scope of the error, and tooling MAY switch on them exhaustively. The set is closed. `INTERNAL_CLI_ERROR` is the catch-all, much like HTTP's 500 Internal Server Error: use it for any error that fits none of the other categories, and use `name` to identify the specific failure.",
           "enum": [
+            "OK",
             "BAD_USER_INPUT_ERROR",
             "UNAUTHENTICATED_ERROR",
             "UNAUTHORIZED_ERROR",
+            "NOT_FOUND_ERROR",
+            "CONFLICT_ERROR",
+            "PRECONDITION_FAILED_ERROR",
+            "RESOURCE_EXHAUSTED_ERROR",
             "CANCELED_ERROR",
-            "INTERNAL_CLI_ERROR",
+            "TIMEOUT_ERROR",
+            "UNAVAILABLE_ERROR",
             "NOT_IMPLEMENTED_ERROR",
-            "OK"
+            "INTERNAL_CLI_ERROR"
           ]
+        },
+        "name": {
+          "type": "string",
+          "description": "An optional identifier for this specific exit code, in SCREAMING_SNAKE_CASE, e.g. `INVALID_CONFIG`. Code generators may use it to name constants and documentation may display it. Names must be unique within the list of exit codes they are declared in. When omitted, the code goes by the name of its category, which only one code in a category may do; for `OK`, `INTERNAL_CLI_ERROR` and `BAD_USER_INPUT_ERROR` that is the code generated code uses.",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
         },
         "summary": {
           "type": "string",
@@ -587,8 +657,44 @@
       "patternProperties": {
         "^x-": {}
       },
-      "required": ["code", "status", "summary"],
-      "additionalProperties": false
+      "required": ["code", "category", "summary"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "category": {
+                "const": "OK"
+              }
+            },
+            "required": ["category"]
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": 0
+              }
+            },
+            "required": ["code"]
+          },
+          "then": {
+            "properties": {
+              "category": {
+                "const": "OK"
+              }
+            }
+          }
+        }
+      ]
     },
     "ArgumentType": {
       "type": "string",

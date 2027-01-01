@@ -71,6 +71,35 @@ Type: \fIcount\fP
 .
 .
 .RE
+
+\fB\-\-include\fP
+.RS 4
+include related data in command output
+.br
+Repeat the flag to include more than one kind of related data, e.g.
+`--include tags --include category`. May also be set with the `PETSTORE_INCLUDE`
+environment variable.
+ 
+.PP
+Type: \fIstring\fP, variadic
+.
+.br
+Allowed values:
+.RS 4
+.br
+\fBtags\fP
+.br
+\fBcategory\fP
+.RE
+.
+.br
+Alternative sources:
+.RS 4
+.br
+env:\fI$PETSTORE_INCLUDE\fR
+.RE
+.
+.RE
 .RE
 .
 .SH CONFIG FILES
@@ -127,6 +156,8 @@ can use this option instead of passing individual flags.
 .PP
 Type: \fIstring\fP
 .
+.br
+Default: \fB\./pet.json\fR
 .RE
 .RE
 .
@@ -283,11 +314,25 @@ Type: \fIstring\fP, variadic
 .
 .
 .
-.SS petstore pet find-by-status [flags]
+.SS petstore pet find-by-status <arguments> [flags]
 Find pets by status
 .
 .
 .
+.PP
+\fBArguments:\fR
+.
+.RS 4
+\fI<limit>\fR
+.RS 4
+The most pets to return
+.PP
+Type: \fIinteger\fP
+.
+.br
+Default: \fB10\fR
+.RE
+.RE
 .
 .
 .
@@ -342,6 +387,36 @@ Type: \fIstring\fP, variadic
 .
 .
 .RE
+
+\fB\-\-page-size\fP
+.RS 4
+The number of pets per page
+.br
+Only the listed sizes are accepted. May also be set with the `PETSTORE_PAGE_SIZE`
+environment variable.
+ 
+.PP
+Type: \fIinteger\fP
+.
+.br
+Allowed values:
+.RS 4
+.br
+\fB10\fP
+.br
+\fB25\fP
+.br
+\fB50\fP
+.RE
+.
+.br
+Alternative sources:
+.RS 4
+.br
+env:\fI$PETSTORE_PAGE_SIZE\fR
+.RE
+.
+.RE
 .RE
 .
 .
@@ -365,6 +440,12 @@ The ID of the pet to retrieve
 Type: \fIinteger\fP, required
 .
 .
+.br
+Alternative sources:
+.RS 4
+.br
+env:\fI$PETSTORE_PET_ID\fR
+.RE
 .
 .RE
 .RE
@@ -461,7 +542,7 @@ Type: \fIstring\fP
 .
 .
 .
-.SS petstore pet tag <arguments>
+.SS petstore pet tag <arguments> -- <http-arguments>
 Add one or more tags to a pet
 .br
 Tag a pet with one or more labels. Everything after `--` is passed through, untouched, to the
@@ -1016,6 +1097,18 @@ The command failed
 \fB2\fP (BAD_USER_INPUT_ERROR)
 Missing or invalid input
 .
+.TP
+\fB3\fP (PET_NOT_FOUND, NOT_FOUND_ERROR)
+No pet exists with the given ID
+.
+.TP
+\fB4\fP (RATE_LIMITED, RESOURCE_EXHAUSTED_ERROR)
+The API rate limit was exceeded; retry later
+.
+.TP
+\fB65\fP (INVALID_PET_ID, BAD_USER_INPUT_ERROR)
+The pet ID must be a positive integer
+.
 .
 .SH EXAMPLES
 
@@ -1069,6 +1162,17 @@ $ petstore pet find-by-status --status available
 #   { "id": 101, "name": "Rex", "status": "available" },
 #   { "id": 102, "name": "Whiskers", "status": "available" }
 # ]
+
+.fi
+.
+.PP
+.nf
+# Find at most one available pet
+.
+$ petstore pet find-by-status 1 --status available
+# [
+#   { "id": 101, "name": "Rex", "status": "available" }
+# ]
 .fi
 .
 .PP
@@ -1076,6 +1180,15 @@ $ petstore pet find-by-status --status available
 # Find a pet by ID
 .
 $ petstore pet get --id 101
+# { "id": 101, "name": "Rex", "status": "available" }
+
+.fi
+.
+.PP
+.nf
+# Find a pet by ID given in the environment
+.
+$ PETSTORE_PET_ID=101 petstore pet get
 # { "id": 101, "name": "Rex", "status": "available" }
 .fi
 .

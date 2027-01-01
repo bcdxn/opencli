@@ -1,0 +1,217 @@
+{{/*
+Parts of a Go command's handler that cobra and urfave/cli share. Both are executed against the same
+data (the command's template data), and anything that depends on the framework is a template function
+each framework registers: flagGiven spells how it asks whether a flag was given, and flagChecks wraps
+a list of flags for goFlagValueChecks.
+*/}}
+{{define "goArgBinding"}}{{- if .HasRequiredPositionalArg}}
+			// A required positional argument must be given (a variadic one at least once), as it must in
+			// every generated CLI. Whether a passthrough argument is required is left to the action.
+{{- end}}
+{{- range .GoArgs}}{{if and .IsRequired (not .IsPassthrough)}}
+			if len(positional) <= {{.Position}} {
+				return BadUserInput("missing required argument: <{{.Name}}>", func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}{{end}}
+{{- range .GoArgs}}{{if and .IsVariadic (or .MinItems .MaxItems)}}
+{{- if gt .MinItems 1}}
+			if n := len(positional) - {{.Position}}; n > 0 && n < {{.MinItems}} {
+				return BadUserInput("argument <{{.Name}}> needs at least {{.MinItems}} value(s), got "+strconv.Itoa(n), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
+{{- if .MaxItems}}
+			if n := len(positional) - {{.Position}}; n > {{.MaxItems}} {
+				return BadUserInput("argument <{{.Name}}> accepts at most {{.MaxItems}} value(s), got "+strconv.Itoa(n), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
+{{- end}}{{end}}
+			cmdArgs := {{.ArgsTypeName}}{}
+{{- range .GoArgs}}
+{{- if .IsPassthrough}}
+			cmdArgs.{{.FieldName}} = passthrough
+{{- else if .IsVariadic}}
+			if len(positional) > {{.Position}} {
+{{- if .ParseFn}}
+				for _, text := range positional[{{.Position}}:] {
+					v, ok := {{.ParseFn}}(text)
+					if !ok {
+						return BadUserInput("invalid value for {{.FieldName}} argument: "+text+{{printf "%q" .Expected}}, func() error {
+							return a.UsageFunc({{$.SpecFuncName}}())
+						})
+					}
+{{- if .ChoiceLits}}
+					if !argIn(v, {{range $i, $c := .ChoiceLits}}{{if $i}}, {{end}}{{$c}}{{end}}) {
+						return BadUserInput("invalid value for {{.FieldName}} argument: "+text, func() error {
+							return a.UsageFunc({{$.SpecFuncName}}())
+						})
+					}
+{{- end}}
+					cmdArgs.{{.FieldName}} = append(cmdArgs.{{.FieldName}}, v)
+				}
+{{- else if .TypeName}}
+				for _, v := range positional[{{.Position}}:] {
+					item := {{.TypeName}}(v)
+					if !item.IsValid() {
+						return BadUserInput("invalid value for {{.FieldName}} argument: "+v, func() error {
+							return a.UsageFunc({{$.SpecFuncName}}())
+						})
+					}
+					cmdArgs.{{.FieldName}} = append(cmdArgs.{{.FieldName}}, item)
+				}
+{{- else}}
+				cmdArgs.{{.FieldName}} = positional[{{.Position}}:]
+{{- end}}
+			}
+{{- else}}
+			if len(positional) > {{.Position}} {
+{{- if .ParseFn}}
+				v, ok := {{.ParseFn}}(positional[{{.Position}}])
+				if !ok {
+					return BadUserInput("invalid value for {{.FieldName}} argument: "+positional[{{.Position}}]+{{printf "%q" .Expected}}, func() error {
+						return a.UsageFunc({{$.SpecFuncName}}())
+					})
+				}
+{{- if .ChoiceLits}}
+				if !argIn(v, {{range $i, $c := .ChoiceLits}}{{if $i}}, {{end}}{{$c}}{{end}}) {
+					return BadUserInput("invalid value for {{.FieldName}} argument: "+positional[{{.Position}}], func() error {
+						return a.UsageFunc({{$.SpecFuncName}}())
+					})
+				}
+{{- end}}
+				cmdArgs.{{.FieldName}} = v
+{{- else}}
+				cmdArgs.{{.FieldName}} = {{if .TypeName}}{{.TypeName}}(positional[{{.Position}}]){{else}}positional[{{.Position}}]{{end}}
+{{- end}}
+{{- if .TypeName}}
+				if !cmdArgs.{{.FieldName}}.IsValid() {
+					return BadUserInput("invalid value for {{.FieldName}} argument: "+string(cmdArgs.{{.FieldName}}), func() error {
+						return a.UsageFunc({{$.SpecFuncName}}())
+					})
+				}
+{{- end}}
+			}{{if .DefaultLit}} else {
+				cmdArgs.{{.FieldName}} = {{if .TypeName}}{{.TypeName}}({{.DefaultLit}}){{else}}{{.DefaultLit}}{{end}}
+			}{{end}}
+{{- end}}
+{{- end}}
+{{- end}}
+
+{{/* goFlagValueChecks rejects a flag value that is not one of the flag's choices: the members of a
+generated enum for a string flag, and the listed numbers or booleans for any other. */}}
+{{define "goFlagValueChecks"}}
+{{- range .Flags}}
+{{- if and .TypeName .IsVariadic}}
+			for _, v := range {{$.Var}}.{{.FieldName}} {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(v), func() error {
+						return a.UsageFunc({{$.SpecFuncName}}())
+					})
+				}
+			}
+{{- else if .TypeName}}
+			if {{$.Var}}.{{.FieldName}} != "" && !{{$.Var}}.{{.FieldName}}.IsValid() {
+				return BadUserInput("invalid value for --{{.FlagName}} flag: "+string({{$.Var}}.{{.FieldName}}), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
+{{- end}}
+{{- range .Flags}}
+{{- if and .IsVariadic (or .MinItems .MaxItems)}}
+{{- if gt .MinItems 1}}
+			if n := len({{$.Var}}.{{.FieldName}}); n > 0 && n < {{.MinItems}} {
+				return BadUserInput("flag --{{.FlagName}} needs at least {{.MinItems}} value(s), got "+strconv.Itoa(n), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
+{{- if .MaxItems}}
+			if n := len({{$.Var}}.{{.FieldName}}); n > {{.MaxItems}} {
+				return BadUserInput("flag --{{.FlagName}} accepts at most {{.MaxItems}} value(s), got "+strconv.Itoa(n), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
+{{- end}}
+{{- end}}
+{{- range .Flags}}
+{{- if .ChoiceLits}}
+			if {{flagGiven .FlagName}}{{if .AltSources}} || altSourceGiven({{altSources .AltSources}}){{end}} {
+{{- if .IsVariadic}}
+				for _, v := range {{$.Var}}.{{.FieldName}} {
+					if !argIn(v, {{range $i, $c := .ChoiceLits}}{{if $i}}, {{end}}{{$c}}{{end}}) {
+						return BadUserInput("invalid value for --{{.FlagName}} flag: "+valueText(v), func() error {
+							return a.UsageFunc({{$.SpecFuncName}}())
+						})
+					}
+				}
+{{- else}}
+				if !argIn({{$.Var}}.{{.FieldName}}, {{range $i, $c := .ChoiceLits}}{{if $i}}, {{end}}{{$c}}{{end}}) {
+					return BadUserInput("invalid value for --{{.FlagName}} flag: "+valueText({{$.Var}}.{{.FieldName}}), func() error {
+						return a.UsageFunc({{$.SpecFuncName}}())
+					})
+				}
+{{- end}}
+			}
+{{- end}}
+{{- end}}
+{{- end}}
+
+{{/* goMissingFlags reports every required flag (command and global) that was not given, at once. */}}
+{{define "goMissingFlags"}}
+{{- if anyMustBeGiven .GoFlags .GlobalFlags}}
+			// Every required flag that was not provided is reported at once.
+			var missing []missingFlag
+{{- range .GoFlags}}
+{{- if .MustBeGiven}}
+			if !{{flagGiven .FlagName}}{{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
+				missing = append(missing, missingFlag{Name: {{printf "%q" .FlagName}}, Hint: {{printf "%q" (requiredFlagHint .AltSources)}}})
+			}
+{{- end}}
+{{- end}}
+{{- range .GlobalFlags}}
+{{- if .MustBeGiven}}
+			if !{{flagGiven .FlagName}}{{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
+				missing = append(missing, missingFlag{Name: {{printf "%q" .FlagName}}, Hint: {{printf "%q" (requiredFlagHint .AltSources)}}})
+			}
+{{- end}}
+{{- end}}
+			if err := missingFlagsError(missing, func() error {
+				return a.UsageFunc({{.SpecFuncName}}())
+			}); err != nil {
+				return err
+			}
+{{- end}}
+{{- end}}
+
+{{/* goAltSourceChecks rejects a value an alternative source provides but the flag cannot hold. */}}
+{{define "goAltSourceChecks"}}
+{{- range .Flags}}
+{{- if and .AltSources (not .IsCount)}}
+			if err := checkAltSource({{flagGiven .FlagName}}, {{printf "%q" .FlagName}}, {{altKind .GoType}}, {{isSliceType .GoType}}, {{altSources .AltSources}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc({{$.SpecFuncName}}())
+				})
+			}
+{{- end}}
+{{- end}}
+{{- end}}
+
+{{/* goCmdFlagsBinding resolves the command's flags into cmdFlags and checks them. */}}
+{{define "goCmdFlagsBinding"}}
+{{- if .GoFlags}}
+{{- template "goAltSourceChecks" flagChecks .GoFlags "" .SpecFuncName}}
+			cmdFlags := {{.FlagsTypeName}}{
+{{- range .GoFlags}}
+				{{.FieldName}}: {{resolveFlagValue .}},
+{{- end}}
+			}
+{{- template "goFlagValueChecks" flagChecks .GoFlags "cmdFlags" .SpecFuncName}}
+{{- end}}
+{{- end}}

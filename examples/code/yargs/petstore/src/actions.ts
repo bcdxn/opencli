@@ -1,5 +1,6 @@
-import { ActionsInterface } from "./gencli/actions";
-import { getGlobalFlags } from "./gencli/params";
+import { ActionsInterface } from "./gencli/actions.gen";
+import { CliError, ExitCode } from "./gencli/errors.gen";
+import { getGlobalFlags } from "./gencli/params.gen";
 import {
   PetstoreListArgs,
   PetstorePetAddArgs,
@@ -7,6 +8,7 @@ import {
   PetstorePetTagArgs,
   PetstorePetUpdateArgs,
   PetstorePetUpdateFlags,
+  PetstorePetFindByStatusArgs,
   PetstorePetFindByStatusFlags,
   PetstorePetFindByTagsFlags,
   PetstorePetGetFlags,
@@ -25,9 +27,9 @@ import {
   PetstoreUserGetFlags,
   PetstoreUserUpdateFlags,
   PetstoreUserDeleteFlags,
-} from "./gencli/params";
-import { defaultHelpFn, defaultUsageFn } from "./gencli/help";
-import { CommandPrintData } from "./gencli/types";
+} from "./gencli/params.gen";
+import { defaultHelpFn, defaultUsageFn } from "./gencli/help.gen";
+import { CommandPrintData } from "./gencli/types.gen";
 
 export class Actions implements ActionsInterface {
   // printList prints a list of values as JSON on one line, e.g. `tags: ["a","b"]`. Nothing is printed
@@ -45,6 +47,10 @@ export class Actions implements ActionsInterface {
     if (verbosity >= 1) console.log(`verbosity: ${verbosity}`);
     if (verbosity >= 2) console.log("request details enabled");
     if (verbosity >= 3) console.log("request and response bodies enabled");
+
+    // The global, repeatable `--include` flag is a list of the generated PetstoreInclude enum.
+    const include = getGlobalFlags().include;
+    if (include && include.length > 0) console.log(`include: ${include.join(",")}`);
   }
 
   async PetstoreList(args: PetstoreListArgs): Promise<void> {
@@ -77,20 +83,40 @@ export class Actions implements ActionsInterface {
     this.invoked("petstore pet update");
   }
 
+  // The `limit` argument is an integer, so it arrives as a number (10 when it is left out).
   async PetstorePetFindByStatus(
+    args: PetstorePetFindByStatusArgs,
     flags: PetstorePetFindByStatusFlags,
   ): Promise<void> {
     this.invoked("petstore pet find-by-status");
+    console.log(`limit: ${args.limit}`);
   }
 
   async PetstorePetFindByTags(
     flags: PetstorePetFindByTagsFlags,
   ): Promise<void> {
     this.invoked("petstore pet find-by-tags");
+    // --page-size only accepts the integer choices 10, 25 and 50, so it is a number.
+    if (flags.pageSize !== undefined) console.log(`page-size: ${flags.pageSize}`);
   }
 
   async PetstorePetGet(flags: PetstorePetGetFlags): Promise<void> {
     this.invoked("petstore pet get");
+    // The example has no real API behind it, so a few IDs stand in for the failures a real call could
+    // hit. Each throws one of the exit codes the spec names under `global.exitCodes`.
+    const noUsage = () => {};
+    // --id is required, but it can also come from $PETSTORE_PET_ID, so its type includes `undefined`;
+    // the generated handler has already rejected a missing value by the time this runs.
+    const id = flags.id as number;
+    if (id <= 0) {
+      throw new CliError("the pet ID must be a positive integer", ExitCode.InvalidPetId, noUsage);
+    }
+    if (id === 404) {
+      throw new CliError("no pet exists with ID 404", ExitCode.PetNotFound, noUsage);
+    }
+    if (id === 429) {
+      throw new CliError("rate limit exceeded; retry later", ExitCode.RateLimited, noUsage);
+    }
   }
 
   async PetstorePetUpdateForm(
@@ -131,6 +157,7 @@ export class Actions implements ActionsInterface {
     args: PetstoreStoreOrderDeleteArgs,
   ): Promise<void> {
     this.invoked("petstore store order delete");
+    console.log(`id: ${args.id}`);
   }
 
   async PetstoreUserCreate(

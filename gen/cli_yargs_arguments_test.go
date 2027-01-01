@@ -1,7 +1,6 @@
 package gen
 
 import (
-	"regexp"
 	"strings"
 	"testing"
 
@@ -76,10 +75,8 @@ commands:
     args:
       - name: count
         type: integer
-      - name: extra
-        type: string
-        passthrough: true
-        required: true
+    passthrough:
+      name: extra
   test plain <id>:
     args:
       - name: id
@@ -91,7 +88,7 @@ commands:
 // type (a number is not NaN, a boolean is `true` or `false`) and the choices.
 func TestCLI_YargsRebindsValuesAfterDashWithOneConverter(t *testing.T) {
 	files := generateFramework2(t, yargsArgKindsSpec)
-	sum := files["gencli/cmd-test-sum.ts"] // variadic number argument
+	sum := files["gencli/cmd-test-sum.gen.ts"] // variadic number argument
 	requireContains(t, "sum", sum,
 		"const _conv_nums = (v: string): any =>",
 		"Number.isNaN(n)",
@@ -103,11 +100,11 @@ func TestCLI_YargsRebindsValuesAfterDashWithOneConverter(t *testing.T) {
 func TestCLI_YargsArgumentKinds(t *testing.T) {
 	files := generateFramework2(t, yargsArgKindsSpec)
 
-	rm := files["gencli/cmd-test-rm.ts"]
-	sum := files["gencli/cmd-test-sum.ts"]
-	run := files["gencli/cmd-test-run.ts"]
-	plain := files["gencli/cmd-test-plain.ts"]
-	params := files["gencli/params.ts"]
+	rm := files["gencli/cmd-test-rm.gen.ts"]
+	sum := files["gencli/cmd-test-sum.gen.ts"]
+	run := files["gencli/cmd-test-run.gen.ts"]
+	plain := files["gencli/cmd-test-plain.gen.ts"]
+	params := files["gencli/params.gen.ts"]
 
 	// positionals are not registered with yargs (it would register them as options too, so `--id=7`
 	// would populate one): the command string has no placeholders and the handler binds the values
@@ -146,23 +143,31 @@ func TestCLI_YargsArgumentKinds(t *testing.T) {
 	)
 }
 
-// Required-ness of variadic and passthrough arguments, minItems and maxItems are the action's to check
-// (it may fire its own usage or error helpers): beyond what yargs itself enforces through the command
-// string, the generated handler must not validate them.
-// The block that binds and converts positional values, and the checks for required ones, are not list constraints.
-var unknownArgumentCheck = regexp.MustCompile(`(?s)// Positional arguments are not registered with yargs.*?\n      }\n`)
-var requiredArgumentCheck = regexp.MustCompile(`\n?      if \([^\n]*\) \{\n        throw createBadUserInputError\("missing required argument[^\n]*\n      \}`)
-
-func TestCLI_YargsDoesNotEnforceListConstraints(t *testing.T) {
+// minItems and maxItems of a variadic argument are enforced in the generated handler, before the
+// action runs, and reported as bad user input. No bounds means no check, and a variadic argument given
+// no values is "not supplied" (only `required` demands one).
+func TestCLI_YargsEnforcesVariadicBounds(t *testing.T) {
 	files := generateFramework2(t, yargsArgKindsSpec)
-	for _, name := range []string{"gencli/cmd-test-rm.ts", "gencli/cmd-test-run.ts"} {
-		// The unknown-argument check on values no positional took is not a list constraint.
-		content := requiredArgumentCheck.ReplaceAllString(unknownArgumentCheck.ReplaceAllString(files[name], ""), "")
-		for _, banned := range []string{".length <", ".length >", "createBadUserInputError(", "minItems", "maxItems"} {
-			// the only createBadUserInputError use is the group command's "missing sub command"
-			if strings.Contains(squash(content), squash(banned)) {
-				t.Errorf("%s must not validate list arguments in the generated handler, found %q", name, banned)
-			}
+
+	rm := squash(files["gencli/cmd-test-rm.gen.ts"])
+	for _, want := range []string{
+		"if (_rest.length > 0 && _rest.length < 2) {",
+		"argument <files> needs at least 2 value(s), got ${_rest.length}",
+		"if (_rest.length > 5) {",
+		"argument <files> accepts at most 5 value(s), got ${_rest.length}",
+	} {
+		if !strings.Contains(rm, squash(want)) {
+			t.Errorf("rm: expected %q", want)
+		}
+	}
+	if strings.Index(rm, "accepts at most") > strings.Index(rm, squash("_args.files = _rest.splice(0)")) {
+		t.Error("the bounds checks must run before the values are collected")
+	}
+
+	// unbounded variadic and scalar arguments get no bounds check
+	for _, name := range []string{"gencli/cmd-test-sum.gen.ts", "gencli/cmd-test-run.gen.ts", "gencli/cmd-test-plain.gen.ts"} {
+		if strings.Contains(files[name], "value(s)") {
+			t.Errorf("%s must not check bounds it does not declare", name)
 		}
 	}
 }
@@ -204,13 +209,13 @@ commands:
           - value: light
           - value: dark
 `)
-	cmd := files["gencli/cmd-test-paint.ts"]
+	cmd := files["gencli/cmd-test-paint.gen.ts"]
 	requireContains(t, "command", cmd,
 		"TestPaintColor,", "TestPaintShades,", // the enum types are imported
 		`color: _args.color as TestPaintColor,`,
 		`shades: (_args.shades ?? []) as TestPaintShades[],`,
 	)
-	requireContains(t, "params", files["gencli/params.ts"], "color: TestPaintColor", "shades: TestPaintShades[]")
+	requireContains(t, "params", files["gencli/params.gen.ts"], "color: TestPaintColor", "shades: TestPaintShades[]")
 }
 
 func TestYargsFlagDefault_ScalarOnVariadicIsWrapped(t *testing.T) {
@@ -254,10 +259,10 @@ commands:
         choices:
           - value: false
 `)
-	params := files["gencli/params.ts"]
+	params := files["gencli/params.gen.ts"]
 	requireContains(t, "params", params, "yes: boolean;", "level: number | undefined;", "flags: boolean[];")
 	requireNotContains(t, "params", params, "enum TestFlagged", "enum TestFlaggedYes")
-	cmd := files["gencli/cmd-test-flagged.ts"]
+	cmd := files["gencli/cmd-test-flagged.gen.ts"]
 	requireContains(t, "flagged", cmd,
 		`["true"].includes(v)`,                    // a boolean choice is checked
 		`["1", "2"].some((c) => Number(c) === n)`, // a number choice is compared as a number

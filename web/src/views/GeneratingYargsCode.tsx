@@ -289,14 +289,14 @@ function GeneratingYargsCodePage() {
               `pleasantries-cli.ocs.yaml`,
               `src/`,
               `\u2514\u2500\u2500 gencli/`,
-              `    \u251c\u2500\u2500 actions.ts            ActionsInterface & command signatures`,
-              `    \u251c\u2500\u2500 cmd-pleasantries-greet.ts     Generated yargs command definitions`,
-              `    \u251c\u2500\u2500 cmd-pleasantries-farewell.ts  Generated yargs command definitions`,
-              `    \u251c\u2500\u2500 errors.ts             CLI error types & exit codes`,
-              `    \u251c\u2500\u2500 help.ts               Default help/usage rendering`,
-              `    \u251c\u2500\u2500 params.ts             Command args, flags & choice enums`,
-              `    \u251c\u2500\u2500 types.ts              Shared command metadata types`,
-              `    \u2514\u2500\u2500 run.ts                CLI entry point (run function)`,
+              `    \u251c\u2500\u2500 actions.gen.ts                    ActionsInterface & command signatures`,
+              `    \u251c\u2500\u2500 cmd-pleasantries-greet.gen.ts     Generated yargs command definitions`,
+              `    \u251c\u2500\u2500 cmd-pleasantries-farewell.gen.ts  Generated yargs command definitions`,
+              `    \u251c\u2500\u2500 errors.gen.ts                     CLI error types & exit codes`,
+              `    \u251c\u2500\u2500 help.gen.ts                       Default help/usage rendering`,
+              `    \u251c\u2500\u2500 params.gen.ts                     Command args, flags & choice enums`,
+              `    \u251c\u2500\u2500 types.gen.ts                      Shared command metadata types`,
+              `    \u2514\u2500\u2500 run.gen.ts                        CLI entry point (run function)`,
             ]}
           />
 
@@ -312,14 +312,14 @@ function GeneratingYargsCodePage() {
 
           <p>
             Let's take a look at the all-important{" "}
-            <span className="guide-inline-code">src/gencli/actions.ts</span>. It
+            <span className="guide-inline-code">src/gencli/actions.gen.ts</span>. It
             defines one method per command, plus helpers for help and usage:
           </p>
 
           <HighlightedCodeBlock
             language="ts"
             lines={[
-              `// src/gencli/actions.ts`,
+              `// src/gencli/actions.gen.ts`,
               `export interface ActionsInterface {`,
               `  PleasantriesGreet(args: PleasantriesGreetArgs, flags: PleasantriesGreetFlags): Promise<void>;`,
               `  PleasantriesFarewell(args: PleasantriesFarewellArgs, flags: PleasantriesFarewellFlags): Promise<void>;`,
@@ -332,7 +332,7 @@ function GeneratingYargsCodePage() {
           <div className="guide-callout">
             <p>
               Look at your generated{" "}
-              <span className="guide-inline-code">src/gencli/actions.ts</span>{" "}
+              <span className="guide-inline-code">src/gencli/actions.gen.ts</span>{" "}
               to see the full interface we'll need to implement.
             </p>
           </div>
@@ -356,7 +356,7 @@ function GeneratingYargsCodePage() {
           <HighlightedCodeBlock
             language="ts"
             lines={[
-              `// src/gencli/params.ts`,
+              `// src/gencli/params.gen.ts`,
               `export enum PleasantriesGreetLanguage {`,
               `  ENGLISH = "english",`,
               `  SPANISH = "spanish",`,
@@ -375,7 +375,7 @@ function GeneratingYargsCodePage() {
           <p>
             Next we can take a look at the generated command files, like{" "}
             <span className="guide-inline-code">
-              src/gencli/cmd-pleasantries-greet.ts
+              src/gencli/cmd-pleasantries-greet.gen.ts
             </span>
             . Each generated command file adapts our ActionsInterface methods,
             handling the framework specifics of parsing args and flags and
@@ -440,10 +440,10 @@ function GeneratingYargsCodePage() {
             language="ts"
             lines={[
               `// src/actions.ts`,
-              `import { ActionsInterface } from "./gencli/actions";`,
-              `import { CommandPrintData } from "./gencli/types";`,
-              `import { PleasantriesGreetArgs, PleasantriesGreetFlags, ... } from "./gencli/params";`,
-              `import { defaultHelpFn, defaultUsageFn } from "./gencli/help";`,
+              `import { ActionsInterface } from "./gencli/actions.gen";`,
+              `import { CommandPrintData } from "./gencli/types.gen";`,
+              `import { PleasantriesGreetArgs, PleasantriesGreetFlags, ... } from "./gencli/params.gen";`,
+              `import { defaultHelpFn, defaultUsageFn } from "./gencli/help.gen";`,
               ``,
               `export class Actions implements ActionsInterface {`,
               `  // ... implement each command method below`,
@@ -491,7 +491,7 @@ function GeneratingYargsCodePage() {
             <span className="guide-inline-code">global</span> flags, they're not
             passed to action methods either. Yargs has no context object, so
             codegen instead exports a pair of accessors from{" "}
-            <span className="guide-inline-code">params.ts</span>: the generated
+            <span className="guide-inline-code">params.gen.ts</span>: the generated
             handler calls{" "}
             <span className="guide-inline-code">setGlobalFlags(...)</span>{" "}
             immediately before invoking your action, and you read them with{" "}
@@ -501,7 +501,7 @@ function GeneratingYargsCodePage() {
           <HighlightedCodeBlock
             language="ts"
             lines={[
-              `import { getGlobalFlags } from "./gencli/params";`,
+              `import { getGlobalFlags } from "./gencli/params.gen";`,
               ``,
               `// inside your Actions class...`,
               `async PleasantriesGreet(args: PleasantriesGreetArgs, flags: PleasantriesGreetFlags): Promise<void> {`,
@@ -574,7 +574,7 @@ function GeneratingYargsCodePage() {
             language="ts"
             lines={[
               `#!/usr/bin/env node`,
-              `import { run } from "./gencli/run";`,
+              `import { run } from "./gencli/run.gen";`,
               `import { Actions } from "./actions";`,
               ``,
               `async function main() {`,

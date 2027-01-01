@@ -21,8 +21,7 @@ func NewCmdPetstoreStoreOrderDelete(a ActionsInterface) *cli.Command {
 			actionStarted = true
 			positional := positionalArgs(ctx, c)
 			// A required positional argument must be given (a variadic one at least once), as it must in
-			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
-			// left to the action.
+			// every generated CLI. Whether a passthrough argument is required is left to the action.
 			if len(positional) <= 0 {
 				return BadUserInput("missing required argument: <id>", func() error {
 					return a.UsageFunc(getSpecPetstoreStoreOrderDeleteCmd())
@@ -30,7 +29,13 @@ func NewCmdPetstoreStoreOrderDelete(a ActionsInterface) *cli.Command {
 			}
 			cmdArgs := PetstoreStoreOrderDeleteArgs{}
 			if len(positional) > 0 {
-				cmdArgs.Id = positional[0]
+				v, ok := parseIntegerArg(positional[0])
+				if !ok {
+					return BadUserInput("invalid value for Id argument: "+positional[0]+" (expected an integer)", func() error {
+						return a.UsageFunc(getSpecPetstoreStoreOrderDeleteCmd())
+					})
+				}
+				cmdArgs.Id = v
 			}
 			// Values beyond the declared positional arguments are not understood by the command.
 			if len(positional) > 1 {
@@ -38,9 +43,23 @@ func NewCmdPetstoreStoreOrderDelete(a ActionsInterface) *cli.Command {
 					return a.UsageFunc(getSpecPetstoreStoreOrderDeleteCmd())
 				})
 			}
-			ctx = WithGlobalFlags(ctx, GlobalFlags{
+			if err := checkAltSource(c.IsSet("include"), "include", "string", true, []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstoreStoreOrderDeleteCmd())
+				})
+			}
+			globalFlags := GlobalFlags{
 				Verbose: globalFlagVerboseCount,
-			})
+				Include: parsePetstoreIncludeSlice(resolveStringSliceFlag(c.IsSet("include"), c.StringSlice("include"), []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}})),
+			}
+			for _, v := range globalFlags.Include {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --include flag: "+string(v), func() error {
+						return a.UsageFunc(getSpecPetstoreStoreOrderDeleteCmd())
+					})
+				}
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
 			return a.PetstoreStoreOrderDelete(ctx, cmdArgs)
 		},
 	}

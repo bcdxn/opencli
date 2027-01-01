@@ -7,7 +7,8 @@ import (
 	"fmt"
 )
 
-var flagVerbose int // global flag, bound to the root command's persistent flags in Run()
+var flagVerbose int      // global flag, bound to the root command's persistent flags in Run()
+var flagInclude []string // global flag, bound to the root command's persistent flags in Run()
 // actionStarted is set by a leaf command as it begins to run, so that an error returned before that
 // point (an unknown command or flag, a value the flag cannot hold) is known to come from parsing the
 // command line, which is bad user input, and not from the action.
@@ -24,6 +25,8 @@ func Run(ctx context.Context, actions ActionsInterface) int {
 	rootCmd.Version = actions.Version()
 	// Global Flags
 	rootCmd.PersistentFlags().CountVarP(&flagVerbose, "verbose", "v", "increase output verbosity")
+	// Global Flags
+	rootCmd.PersistentFlags().StringArrayVarP(&flagInclude, "include", "", []string{}, "include related data in command output")
 
 	// Run the CLI
 	if _, err := rootCmd.ExecuteContextC(ctx); err != nil {

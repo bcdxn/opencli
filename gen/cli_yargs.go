@@ -3,8 +3,11 @@ package gen
 import (
 	"bytes"
 	"embed"
+	"encoding/json"
 	"fmt"
+	"math"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -73,6 +76,7 @@ type yargsFieldEntry struct {
 type yargsChoiceEntry struct {
 	EnumKey string // e.g. AVAILABLE
 	Value   string // e.g. "available"
+	Literal string // the TypeScript literal of the choice: "available", 3, 0.5 or true
 }
 
 // yargsCommandFileTmplData is the template data for a single generated command module file.
@@ -100,7 +104,7 @@ type yargsCommandFileTmplData struct {
 // yargsChildImport holds data for importing and registering a child command module.
 type yargsChildImport struct {
 	FuncName string // e.g. newPetstorePetCmd
-	FileName string // e.g. cmd-petstore-pet  (no extension, for import path)
+	FileName string // e.g. cmd-petstore-pet.gen  (no `.ts` extension, for import path)
 	Segment  string
 	Summary  string
 }
@@ -113,7 +117,10 @@ type yargsArgEntry struct {
 	IfaceType  string // type of the field in the command's local argv interface (an array for lists)
 	IsRequired bool
 	IsVariadic bool // collects every remaining positional value into an array
-	IsInteger  bool // the spec type is integer: TSType is number, but a fractional value is invalid
+	// MinItems / MaxItems bound the values of a variadic argument when it is given (0: no bound).
+	MinItems  int
+	MaxItems  int
+	IsInteger bool // the spec type is integer: TSType is number, but a fractional value is invalid
 	// IsPassthrough marks an argument collected after the POSIX `--` terminator. It is not part of
 	// the positional grammar; its values are read from argv["--"] as an array of strings.
 	IsPassthrough bool
@@ -129,6 +136,8 @@ type yargsFlagEntry struct {
 	TSType         string
 	IsRequired     bool
 	IsVariadic     bool
+	MinItems       int // bounds on the values of a variadic flag (0: no bound)
+	MaxItems       int
 	TypeName       string // non-empty when field uses generated enum type
 	Choices        []yargsChoiceEntry
 	Shorthand      string
@@ -137,6 +146,7 @@ type yargsFlagEntry struct {
 	Summary        string // flag summary (used for global option registration)
 	VariadicCoerce string // pre-rendered JS arrow coercing array elements for non-string variadics ("" otherwise)
 	NumberCoerce   string // pre-rendered numberCoerce(...) call rejecting non-numeric values of a scalar number/integer flag
+	IsInteger      bool   // the spec type is integer: TSType is number, but a fractional value is invalid
 	AltSources     []spec.AlternativeSource
 	IsCount        bool // `count` flag: registered with yargs' native counting (`-vvv` => 3)
 }
@@ -188,14 +198,12 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 			// used for resolver lookup in resolveFlagValue, which keys on "string"/"number".
 			flagTypeName := ""
 			var choices []yargsChoiceEntry
-			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
-				flagTypeName = binaryPascal + toPascalCase(flag.Name)
-				for _, c := range flag.Choices {
-					valStr := fmt.Sprintf("%v", c.Value)
-					choices = append(choices, yargsChoiceEntry{
-						EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
-						Value:   valStr,
-					})
+			if len(flag.Choices) > 0 {
+				// Every type's choices are registered with yargs and checked on alternative-source
+				// values; only a string flag also gets a generated enum.
+				choices = yargsChoiceEntries(flag.Choices, flag.Type)
+				if flag.Type == "string" || flag.Type == "" {
+					flagTypeName = binaryPascal + toPascalCase(flag.Name)
 				}
 			}
 
@@ -205,8 +213,11 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 				TSType:         toTSType(flag.Type, flag.Variadic),
 				IsRequired:     flag.Required,
 				IsVariadic:     flag.Variadic,
+				MinItems:       flagBound(flag, flag.MinItems),
+				MaxItems:       flagBound(flag, flag.MaxItems),
 				VariadicCoerce: yargsVariadicCoerce(flag.Type, flag.Name),
 				NumberCoerce:   yargsNumberCoerce(flag),
+				IsInteger:      flag.Type == "integer",
 				TypeName:       flagTypeName,
 				Choices:        choices,
 				Shorthand:      shorthand,
@@ -255,7 +266,7 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		ExitCodes:        exitCodes,
 		ExitCodeVals:     exitCodeVals,
 		GlobalFlags:      globalFlags,
-		SpecGlobalFlags:  specGlobalFlagEntries(doc, yargsSpecFlagEntry),
+		SpecGlobalFlags:  specGlobalFlagEntries(doc, newSpecFlagEntry),
 		ConfigJSON:       configJSON,
 		ConfigTOML:       configTOML,
 		ConfigYAML:       configYAML,
@@ -275,19 +286,19 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 		tmplPath string
 	}
 	supportFiles := []gencliFile{
-		{"gencli/actions.ts", "templates/code/yargs/gencli/actions.tmpl"},
+		{"gencli/actions.gen.ts", "templates/code/yargs/gencli/actions.tmpl"},
 		// Only emitted when at least one flag declares alternative sources, so that
 		// specs without this feature produce no extra files or imports.
 	}
 	if hasAltSources {
-		supportFiles = append(supportFiles, gencliFile{"gencli/config.ts", "templates/code/yargs/gencli/config.tmpl"})
+		supportFiles = append(supportFiles, gencliFile{"gencli/config.gen.ts", "templates/code/yargs/gencli/config.tmpl"})
 	}
 	supportFiles = append(supportFiles,
-		gencliFile{"gencli/params.ts", "templates/code/yargs/gencli/params.tmpl"},
-		gencliFile{"gencli/errors.ts", "templates/code/yargs/gencli/errors.tmpl"},
-		gencliFile{"gencli/help.ts", "templates/code/yargs/gencli/help.tmpl"},
-		gencliFile{"gencli/types.ts", "templates/code/yargs/gencli/types.tmpl"},
-		gencliFile{"gencli/run.ts", "templates/code/yargs/gencli/run.tmpl"},
+		gencliFile{"gencli/params.gen.ts", "templates/code/yargs/gencli/params.tmpl"},
+		gencliFile{"gencli/errors.gen.ts", "templates/code/yargs/gencli/errors.tmpl"},
+		gencliFile{"gencli/help.gen.ts", "templates/code/yargs/gencli/help.tmpl"},
+		gencliFile{"gencli/types.gen.ts", "templates/code/yargs/gencli/types.tmpl"},
+		gencliFile{"gencli/run.gen.ts", "templates/code/yargs/gencli/run.tmpl"},
 	)
 	for _, f := range supportFiles {
 		content, err := renderYargsTemplate(f.tmplPath, funcMap, allCmdsData)
@@ -314,7 +325,7 @@ func genCLIYargs(doc *spec.Document, opts *genCLIOptions) (map[string][]byte, er
 			}
 			// Choice-typed alt-source flags also need assertChoice to validate values
 			// resolved from $ENV/$FILE against the declared choices.
-			if f.TypeName != "" && !seen["assertChoice"] {
+			if len(f.Choices) > 0 && !seen["assertChoice"] {
 				seen["assertChoice"] = true
 				imports = append(imports, "assertChoice")
 			}
@@ -406,13 +417,7 @@ func walkYargsCmdTree(
 				if arg.Variadic {
 					fe.TSType += "[]"
 				}
-				for _, c := range arg.Choices {
-					valStr := fmt.Sprintf("%v", c.Value)
-					fe.Choices = append(fe.Choices, yargsChoiceEntry{
-						EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
-						Value:   valStr,
-					})
-				}
+				fe.Choices = yargsChoiceEntries(arg.Choices, arg.Type)
 			}
 			entry.Args = append(entry.Args, fe)
 		}
@@ -425,16 +430,13 @@ func walkYargsCmdTree(
 				Default:    flag.Default,
 				AltSources: flag.AltSources,
 			}
-			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
+			if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") {
 				fe.TypeName = methodName + toPascalCase(flag.Name)
 				fe.TSType = fe.TypeName
-				for _, c := range flag.Choices {
-					valStr := fmt.Sprintf("%v", c.Value)
-					fe.Choices = append(fe.Choices, yargsChoiceEntry{
-						EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
-						Value:   valStr,
-					})
+				if flag.Variadic {
+					fe.TSType += "[]"
 				}
+				fe.Choices = yargsChoiceEntries(flag.Choices, flag.Type)
 			}
 			entry.Flags = append(entry.Flags, fe)
 		}
@@ -457,15 +459,9 @@ func walkYargsCmdTree(
 			if yargsArgIsEnum(arg) {
 				argTypeName = methodName + toPascalCase(arg.Name)
 			}
-			for _, c := range arg.Choices {
-				valStr := fmt.Sprintf("%v", c.Value)
-				choices = append(choices, yargsChoiceEntry{
-					EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
-					Value:   valStr,
-				})
-			}
+			choices = yargsChoiceEntries(arg.Choices, arg.Type)
 		}
-		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary})
+		specArgs = append(specArgs, specArgEntry{Name: arg.Name, Summary: arg.Summary, Default: specArgDefault(arg)})
 		scalarType := toTSType(arg.Type, false)
 		yargsArgs = append(yargsArgs, yargsArgEntry{
 			FieldName:     toCamelCase(arg.Name),
@@ -475,9 +471,12 @@ func walkYargsCmdTree(
 			IsInteger:     arg.Type == "integer",
 			IsRequired:    arg.Required,
 			IsVariadic:    arg.Variadic && !arg.Passthrough,
+			MinItems:      variadicBound(arg, arg.MinItems),
+			MaxItems:      variadicBound(arg, arg.MaxItems),
 			IsPassthrough: arg.Passthrough,
 			TypeName:      argTypeName,
 			Choices:       choices,
+			Default:       yargsArgDefaultLit(arg),
 		})
 		hasPassthroughArg = hasPassthroughArg || arg.Passthrough
 		if !arg.Passthrough {
@@ -489,14 +488,10 @@ func walkYargsCmdTree(
 	for _, flag := range cmd.Flags {
 		flagTypeName := ""
 		var choices []yargsChoiceEntry
-		if len(flag.Choices) > 0 && (flag.Type == "string" || flag.Type == "") && !flag.Variadic {
-			flagTypeName = methodName + toPascalCase(flag.Name)
-			for _, c := range flag.Choices {
-				valStr := fmt.Sprintf("%v", c.Value)
-				choices = append(choices, yargsChoiceEntry{
-					EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
-					Value:   valStr,
-				})
+		if len(flag.Choices) > 0 {
+			choices = yargsChoiceEntries(flag.Choices, flag.Type)
+			if flag.Type == "string" || flag.Type == "" {
+				flagTypeName = methodName + toPascalCase(flag.Name)
 			}
 		}
 		shorthand := ""
@@ -507,15 +502,18 @@ func walkYargsCmdTree(
 			}
 			extraAliases = append(extraAliases, a)
 		}
-		specFlags = append(specFlags, yargsSpecFlagEntry(flag))
+		specFlags = append(specFlags, newSpecFlagEntry(flag))
 		yargsFlags = append(yargsFlags, yargsFlagEntry{
 			FieldName:      toCamelCase(flag.Name),
 			RawName:        flag.Name,
 			TSType:         toTSType(flag.Type, flag.Variadic),
 			IsRequired:     flag.Required,
 			IsVariadic:     flag.Variadic,
+			MinItems:       flagBound(flag, flag.MinItems),
+			MaxItems:       flagBound(flag, flag.MaxItems),
 			VariadicCoerce: yargsVariadicCoerce(flag.Type, flag.Name),
 			NumberCoerce:   yargsNumberCoerce(flag),
+			IsInteger:      flag.Type == "integer",
 			TypeName:       flagTypeName,
 			Choices:        choices,
 			Shorthand:      shorthand,
@@ -569,19 +567,6 @@ func yargsBuildChildImports(cmds []*spec.CommandItem, parentSegments []string) [
 	return imports
 }
 
-// yargsSpecFlagEntry is the spec data of a flag as emitted into the generated help.
-func yargsSpecFlagEntry(flag spec.FlagItem) specFlagEntry {
-	return specFlagEntry{
-		Name:        flag.Name,
-		Summary:     flag.Summary,
-		Aliases:     flag.Aliases,
-		Type:        flag.Type,
-		Variadic:    flag.Variadic,
-		DefaultText: helpDefaultText(flag.Default),
-		NotesText:   helpFlagNotes(flag),
-	}
-}
-
 func renderYargsTemplate(tmplPath string, funcMap template.FuncMap, data any) ([]byte, error) {
 	content, err := yargsTemplateFiles.ReadFile(tmplPath)
 	if err != nil {
@@ -610,6 +595,40 @@ func helpDefaultText(def any) string {
 	return fmt.Sprintf("(default %v)", def)
 }
 
+// yargsArgDefaultLit returns the TypeScript literal for a positional argument's default, used when it
+// is not given on the command line, or "" if it has none that applies. The codec coerces defaults to
+// string, int64, float64 or bool, but a document handed straight to the generator need not have been
+// through the codec, so every Go integer and float kind is accepted.
+func yargsArgDefaultLit(arg spec.ArgumentItem) string {
+	if !argDefaultApplies(arg) {
+		return ""
+	}
+	v := reflect.ValueOf(arg.Default)
+	switch v.Kind() {
+	case reflect.String:
+		lit, _ := json.Marshal(v.String())
+		return string(lit)
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return strconv.FormatInt(v.Int(), 10)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		return strconv.FormatUint(v.Uint(), 10)
+	case reflect.Float32, reflect.Float64:
+		f := v.Float()
+		switch {
+		case math.IsNaN(f):
+			return "NaN"
+		case math.IsInf(f, 1):
+			return "Infinity"
+		case math.IsInf(f, -1):
+			return "-Infinity"
+		}
+		return strconv.FormatFloat(f, 'f', -1, v.Type().Bits())
+	case reflect.Bool:
+		return strconv.FormatBool(v.Bool())
+	}
+	return ""
+}
+
 // helpFlagType returns the flag's type as the spec names it (string, number, integer, boolean or
 // count), which is what generated help displays in every framework.
 func helpFlagType(t string) string {
@@ -621,6 +640,9 @@ func helpFlagType(t string) string {
 
 func yargsTemplateFuncMap() template.FuncMap {
 	return template.FuncMap{
+		"hasDefault":      hasDefault,
+		"helpDefaultText": helpDefaultText,
+		"specFlagNotes":   specFlagNotes,
 		// tsHelpType is the flag type shown in generated help.
 		"tsHelpType": helpFlagType,
 		"tsString": func(s string) string {
@@ -648,6 +670,16 @@ func yargsTemplateFuncMap() template.FuncMap {
 		// alternative source. Such flags skip demandOption (a CLI-absent value may still
 		// resolve from env/config), so the handler must validate after resolution that at
 		// least one source produced a value before calling the action.
+		// boundedFlags returns the variadic flags with a bounds check to generate.
+		"boundedFlags": func(flags []yargsFlagEntry) []yargsFlagEntry {
+			var result []yargsFlagEntry
+			for _, f := range flags {
+				if f.IsVariadic && hasBounds(f.MinItems, f.MaxItems) {
+					result = append(result, f)
+				}
+			}
+			return result
+		},
 		"requiredAltFlags": func(flags []yargsFlagEntry) []yargsFlagEntry {
 			var result []yargsFlagEntry
 			for _, f := range flags {
@@ -669,9 +701,14 @@ func yargsTemplateFuncMap() template.FuncMap {
 		"usesNumberCoerce": usesNumberCoerce,
 		"altNames":         func(f yargsFlagEntry) string { return formatTSAltNames(yargsAltSourceNames(f)) },
 		"altSources":       formatTSAltSources,
-		// altKind returns the quoted checkAltSource kind for a flag's TypeScript type.
-		"altKind": func(tsType string) string {
-			return fmt.Sprintf("%q", strings.TrimSuffix(tsType, "[]"))
+		// altKind returns the quoted checkAltSource kind for a flag: its TypeScript element type, or
+		// "integer" for an integer flag, whose values must be whole numbers.
+		"altKind": func(f yargsFlagEntry) string {
+			kind := strings.TrimSuffix(f.TSType, "[]")
+			if f.IsInteger {
+				kind = "integer"
+			}
+			return fmt.Sprintf("%q", kind)
 		},
 		"resolveFlagValue": func(f yargsFlagEntry) string {
 			if len(f.AltSources) == 0 {
@@ -683,8 +720,8 @@ func yargsTemplateFuncMap() template.FuncMap {
 			}
 			names := formatTSAltNames(yargsAltSourceNames(f))
 			expr := fmt.Sprintf("%s(argv, %s, %s)", resolver, names, formatTSAltSources(f.AltSources))
-			if f.TypeName != "" {
-				expr = fmt.Sprintf("assertChoice(%q, (%s) as %s | undefined, [%s])", f.RawName, expr, f.TypeName, yargsChoicesLiteral(f.Choices))
+			if len(f.Choices) > 0 {
+				expr = fmt.Sprintf("assertChoice(%q, (%s) as %s | undefined, [%s])", f.RawName, expr, yargsFlagEnumType(f), yargsChoicesLiteral(f.Choices))
 			}
 			return expr
 		},
@@ -697,9 +734,21 @@ func yargsTemplateFuncMap() template.FuncMap {
 // without alternative sources produce byte-identical output.
 func plainYargsFlagExpr(f yargsFlagEntry) string {
 	if f.TypeName != "" {
-		return fmt.Sprintf("argv.%s as %s", f.FieldName, f.TypeName)
+		return fmt.Sprintf("argv.%s as %s", f.FieldName, yargsFlagEnumType(f))
 	}
 	return fmt.Sprintf("argv.%s as %s", f.FieldName, f.TSType)
+}
+
+// yargsFlagEnumType is the TypeScript type of a choice-constrained flag's value: its generated enum, or
+// an array of it for a variadic flag. A flag without an enum (a number or boolean one) keeps its type.
+func yargsFlagEnumType(f yargsFlagEntry) string {
+	if f.TypeName == "" {
+		return f.TSType
+	}
+	if f.IsVariadic {
+		return f.TypeName + "[]"
+	}
+	return f.TypeName
 }
 
 // yargsChoicesLiteral renders a flag's allowed choices as a TypeScript string array
@@ -806,18 +855,20 @@ func yargsCommandFuncName(segments []string) string {
 	return "new" + strings.Join(parts, "") + "Cmd"
 }
 
-// yargsCommandFileName returns the stem of the output file (no extension).
-// ["petstore","pet","add"] -> "cmd-petstore-pet-add"
+// yargsCommandFileName returns the module name of a command's generated file: the output file without
+// its `.ts` extension, which is also its import path. Like every generated Go file ends in `.gen.go`,
+// every generated TypeScript file ends in `.gen.ts`.
+// ["petstore","pet","add"] -> "cmd-petstore-pet-add.gen"
 func yargsCommandFileName(segments []string) string {
 	lower := make([]string, len(segments))
 	for i, s := range segments {
 		lower[i] = strings.ToLower(s)
 	}
-	return "cmd-" + strings.Join(lower, "-")
+	return "cmd-" + strings.Join(lower, "-") + ".gen"
 }
 
 // yargsCommandOutPath returns the relative output path for a command module.
-// ["petstore","pet","add"] -> "gencli/cmd-petstore-pet-add.ts"
+// ["petstore","pet","add"] -> "gencli/cmd-petstore-pet-add.gen.ts"
 func yargsCommandOutPath(segments []string) string {
 	return "gencli/" + yargsCommandFileName(segments) + ".ts"
 }
@@ -981,4 +1032,32 @@ func yargsDefaultVal(val any) string {
 	default:
 		return ""
 	}
+}
+
+// yargsChoiceEntries returns the members of a choice list: one per choice, keyed by its canonical
+// text in SCREAMING_SNAKE_CASE (used when the choices become an enum) and with its TypeScript literal,
+// a quoted string for a string choice and a plain number or boolean otherwise.
+func yargsChoiceEntries(choices []spec.Choice, typ string) []yargsChoiceEntry {
+	var entries []yargsChoiceEntry
+	for _, c := range choices {
+		valStr := spec.ScalarString(c.Value)
+		lit := strconv.Quote(valStr)
+		if typ == "integer" || typ == "number" || typ == "boolean" {
+			lit = valStr
+		}
+		entries = append(entries, yargsChoiceEntry{
+			EnumKey: strings.ToUpper(strings.ReplaceAll(toGoPackageName(valStr), "-", "_")),
+			Value:   valStr,
+			Literal: lit,
+		})
+	}
+	return entries
+}
+
+// variadicBound returns an item bound for a variadic, non-passthrough argument and 0 for any other.
+func variadicBound(arg spec.ArgumentItem, n int) int {
+	if arg.Variadic && !arg.Passthrough {
+		return n
+	}
+	return 0
 }

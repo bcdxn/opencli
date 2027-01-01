@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/bcdxn/opencli/spec"
 	"petstorecli/internal/gencli"
@@ -49,6 +50,15 @@ func (a Actions) invoked(ctx context.Context, command string) {
 	if verbosity >= 3 {
 		fmt.Fprintln(out, "request and response bodies enabled")
 	}
+
+	// The global, repeatable `--include` flag has a generated []PetstoreInclude type.
+	if include := gencli.GlobalFlagsFromContext(ctx).Include; len(include) > 0 {
+		values := make([]string, 0, len(include))
+		for _, v := range include {
+			values = append(values, string(v))
+		}
+		fmt.Fprintf(out, "include: %s\n", strings.Join(values, ","))
+	}
 }
 
 func (a Actions) PetstoreList(ctx context.Context, args gencli.PetstoreListArgs) error {
@@ -81,20 +91,40 @@ func (a Actions) PetstorePetUpdate(ctx context.Context, args gencli.PetstorePetU
 	return nil
 }
 
-func (a Actions) PetstorePetFindByStatus(ctx context.Context, flags gencli.PetstorePetFindByStatusFlags) error {
+// The `limit` argument is an integer, so it arrives as an int64 (10 when it is left out).
+func (a Actions) PetstorePetFindByStatus(ctx context.Context, args gencli.PetstorePetFindByStatusArgs, flags gencli.PetstorePetFindByStatusFlags) error {
 	a.invoked(ctx, "petstore pet find-by-status")
+	fmt.Fprintf(a.IOS.Out(), "limit: %d\n", args.Limit)
 	return nil
 }
 
 func (a Actions) PetstorePetFindByTags(ctx context.Context, flags gencli.PetstorePetFindByTagsFlags) error {
 	a.invoked(ctx, "petstore pet find-by-tags")
+	// --page-size only accepts the integer choices 10, 25 and 50, so it is an int64 (0 when not given).
+	if flags.PageSize != 0 {
+		fmt.Fprintf(a.IOS.Out(), "page-size: %d\n", flags.PageSize)
+	}
 	return nil
 }
 
 func (a Actions) PetstorePetGet(ctx context.Context, flags gencli.PetstorePetGetFlags) error {
 	a.invoked(ctx, "petstore pet get")
+	// The example has no real API behind it, so a few IDs stand in for the failures a real call could
+	// hit. Each returns one of the exit codes the spec names under `global.exitCodes`.
+	switch {
+	case flags.Id <= 0:
+		return &gencli.CLIError{Code: gencli.ExitCodeInvalidPetId, Message: "the pet ID must be a positive integer", UsageFunc: noUsage}
+	case flags.Id == 404:
+		return &gencli.CLIError{Code: gencli.ExitCodePetNotFound, Message: "no pet exists with ID 404", UsageFunc: noUsage}
+	case flags.Id == 429:
+		return &gencli.CLIError{Code: gencli.ExitCodeRateLimited, Message: "rate limit exceeded; retry later", UsageFunc: noUsage}
+	}
 	return nil
 }
+
+// noUsage is the usage function for errors that print no usage: the command line was fine, so the
+// usage would not help.
+func noUsage() error { return nil }
 
 func (a Actions) PetstorePetUpdateForm(ctx context.Context, flags gencli.PetstorePetUpdateFormFlags) error {
 	a.invoked(ctx, "petstore pet update-form")
@@ -126,8 +156,10 @@ func (a Actions) PetstoreStoreOrderGet(ctx context.Context, flags gencli.Petstor
 	return nil
 }
 
+// The `id` argument is an integer, so it arrives as an int64 and is printed as a number.
 func (a Actions) PetstoreStoreOrderDelete(ctx context.Context, args gencli.PetstoreStoreOrderDeleteArgs) error {
 	a.invoked(ctx, "petstore store order delete")
+	fmt.Fprintf(a.IOS.Out(), "id: %d\n", args.Id)
 	return nil
 }
 

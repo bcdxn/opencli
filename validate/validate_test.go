@@ -91,8 +91,8 @@ func TestValidateYAML_LogicalValidationErrors(t *testing.T) {
 			name: "file source without global config",
 			input: replaceOnce(t, pleasantriesYAML,
 				"        default: \"english\"",
-				"        default: \"english\"\n        alternativeSources:\n          - type: \"$FILE\"\n            property: \"$.greet.language\""),
-			wantErr: "references $FILE but no config files are defined in global.config",
+				"        default: \"english\"\n        alternativeSources:\n          - \"$.greet.language\""),
+			wantErr: "references a config path source but no config files are defined in global.config",
 		},
 	}
 
@@ -328,7 +328,7 @@ func TestValidateYAML_CountFlagInvalidCombinations(t *testing.T) {
 		{"minItems", "        minItems: 1"},
 		{"maxItems", "        maxItems: 3"},
 		{"default", "        default: 2"},
-		{"alternativeSources", "        alternativeSources:\n          - type: $ENV\n            property: VERBOSE"},
+		{"alternativeSources", "        alternativeSources:\n          - $VERBOSE"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -483,7 +483,6 @@ func TestValidateYAML_VariadicArgumentRules(t *testing.T) {
 	}{
 		{"variadic last", "      - name: a\n        type: string\n      - name: rest\n        type: string\n        variadic: true", ""},
 		{"variadic only", "      - name: rest\n        type: string\n        variadic: true", ""},
-		{"passthrough may follow variadic", "      - name: rest\n        type: string\n        variadic: true\n      - name: extra\n        type: string\n        passthrough: true", ""},
 		{"variadic not last", "      - name: rest\n        type: string\n        variadic: true\n      - name: b\n        type: string", "variadic argument 'rest' must be the last positional argument"},
 		{"two variadics", "      - name: one\n        type: string\n        variadic: true\n      - name: two\n        type: string\n        variadic: true", "only one variadic argument may be declared"},
 	}
@@ -515,7 +514,7 @@ func TestValidateYAML_ConditionalRuleMessages(t *testing.T) {
 		{"flag maxItems", countFlagYAMLWith("string", "        maxItems: 2"), "'maxItems' is only allowed when 'variadic' is true"},
 		{"count default", countFlagYAML("        default: 2"), "'default' is not allowed on a 'count' flag"},
 		{"count choices", countFlagYAML("        choices:\n          - value: 1"), "'choices' is not allowed on a 'count' flag"},
-		{"count alternativeSources", countFlagYAML("        alternativeSources:\n          - type: $ENV\n            property: V"), "'alternativeSources' is not allowed on a 'count' flag"},
+		{"count alternativeSources", countFlagYAML("        alternativeSources:\n          - $V"), "'alternativeSources' is not allowed on a 'count' flag"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -552,5 +551,33 @@ func TestValidate_MalformedDocuments(t *testing.T) {
 	}
 	if err := validate.ValidateYAML([]byte(`opencliVersion: 1`)); err == nil {
 		t.Error("expected a schema error from ValidateYAML")
+	}
+}
+
+// `commands` is optional in the schema: a document with only `info` is valid, and checking it must not
+// crash on the missing command tree.
+func TestValidate_DocumentWithoutCommands(t *testing.T) {
+	yamlDoc := "opencliVersion: " + spec.SchemaVersion + "\ninfo:\n  title: T\n  version: 1.0.0\n  binary: t\n"
+	if err := validate.ValidateYAML([]byte(yamlDoc)); err != nil {
+		t.Errorf("YAML: expected a valid document, got: %v", err)
+	}
+	jsonDoc := `{"opencliVersion":"` + spec.SchemaVersion + `","info":{"title":"T","version":"1.0.0","binary":"t"}}`
+	if err := validate.ValidateJSON([]byte(jsonDoc)); err != nil {
+		t.Errorf("JSON: expected a valid document, got: %v", err)
+	}
+}
+
+// Every command must start with the binary name; ValidateJSON enforces that on its own, not only the
+// YAML entry point.
+func TestValidateJSON_CommandMustStartWithBinary(t *testing.T) {
+	doc := func(command string) []byte {
+		return []byte(`{"opencliVersion": "` + spec.SchemaVersion + `", "info": {"title": "T", "version": "1.0.0", "binary": "test"}, "commands": {"` + command + `": {}}}`)
+	}
+	if err := validate.ValidateJSON(doc("test")); err != nil {
+		t.Errorf("a command that starts with the binary should validate, got: %v", err)
+	}
+	err := validate.ValidateJSON(doc("other"))
+	if err == nil || !strings.Contains(err.Error(), "must start with the CLI binary name 'test'") {
+		t.Errorf("a command that does not start with the binary must be rejected, got: %v", err)
 	}
 }

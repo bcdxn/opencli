@@ -6,6 +6,8 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/bcdxn/opencli/codec"
@@ -278,5 +280,261 @@ func TestUnmarshalArgumentKinds(t *testing.T) {
 				t.Errorf("unexpected passthrough arg: %+v", passthrough)
 			}
 		})
+	}
+}
+
+// A missing `type` on a flag or an argument becomes string, and an argument's default is coerced to
+// its declared type the way a flag's is.
+func TestUnmarshalYAML_TypeDefaultsAndArgumentDefaults(t *testing.T) {
+	doc, err := codec.UnmarshalYAML([]byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: T
+  version: 1.0.0
+  binary: t
+global:
+  flags:
+    - name: verbose
+      type: count
+    - name: region
+      default: eu
+commands:
+  t run [flags]:
+    args:
+      - name: path
+        default: ./x.json
+      - name: count
+        type: integer
+        default: 5
+      - name: ratio
+        type: number
+        default: 2
+      - name: force
+        type: boolean
+        default: true
+      - name: id
+      - name: rest
+        variadic: true
+    flags:
+      - name: output
+      - name: level
+        default: 3
+`))
+	if err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	if got := doc.Global.Flags[0].Type; got != spec.TypeCount {
+		t.Errorf("count flag type = %q, want it untouched", got)
+	}
+	if f := doc.Global.Flags[1]; f.Type != spec.TypeString || f.Default != "eu" {
+		t.Errorf("global flag without a type = %+v, want type string", f)
+	}
+	var cmd *spec.CommandItem
+	for _, c := range doc.Commands.Commands {
+		if c.Segment == "run" {
+			cmd = c
+		}
+	}
+	if cmd == nil {
+		t.Fatal("command `t run` not found")
+	}
+	wantArgs := []struct {
+		typ string
+		def any
+	}{
+		{spec.TypeString, "./x.json"},
+		{spec.TypeInteger, int64(5)},
+		{spec.TypeNumber, float64(2)},
+		{spec.TypeBoolean, true},
+		{spec.TypeString, nil},
+		{spec.TypeString, nil},
+	}
+	for i, want := range wantArgs {
+		if got := cmd.Args[i]; got.Type != want.typ || got.Default != want.def {
+			t.Errorf("arg %q = type %q default %#v, want type %q default %#v", got.Name, got.Type, got.Default, want.typ, want.def)
+		}
+	}
+	if f := cmd.Flags[0]; f.Type != spec.TypeString {
+		t.Errorf("flag without a type = %q, want string", f.Type)
+	}
+	if f := cmd.Flags[1]; f.Type != spec.TypeString || f.Default != "3" {
+		t.Errorf("flag without a type but with a default = type %q default %#v, want type string default \"3\"", f.Type, f.Default)
+	}
+}
+
+func TestUnmarshalYAML_InvalidArgumentDefaultIsAnError(t *testing.T) {
+	_, err := codec.UnmarshalYAML([]byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: T
+  version: 1.0.0
+  binary: t
+commands:
+  t run:
+    args:
+      - name: count
+        type: integer
+        default: many
+`))
+	if err == nil || !strings.Contains(err.Error(), `argument "count"`) {
+		t.Fatalf("expected an error naming the argument, got: %v", err)
+	}
+}
+
+// A command's `passthrough` is the command's last argument in the decoded document (flagged as a
+// passthrough) and is written back as the command's `passthrough` declaration, not as an argument.
+func TestPassthroughRoundTrip(t *testing.T) {
+	const src = `opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: T
+  version: 1.0.0
+  binary: t
+commands:
+  t run <files> -- <arguments>:
+    args:
+      - name: files
+        variadic: true
+    passthrough:
+      name: extra
+      summary: forwarded
+      description: all of it
+`
+	doc, err := codec.UnmarshalYAML([]byte(src))
+	if err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	var run *spec.CommandItem
+	for _, c := range doc.Commands.Commands {
+		if c.Segment == "run" {
+			run = c
+		}
+	}
+	if run == nil || len(run.Args) != 2 {
+		t.Fatalf("expected `t run` with two arguments, got %+v", run)
+	}
+	if run.Args[0].Passthrough || !run.Args[1].Passthrough {
+		t.Fatalf("expected the passthrough to be the last argument, got %+v", run.Args)
+	}
+	want := spec.ArgumentItem{Name: "extra", Type: spec.TypeString, Summary: "forwarded", Description: "all of it", Passthrough: true}
+	if !reflect.DeepEqual(run.Args[1], want) {
+		t.Errorf("passthrough argument = %+v, want %+v", run.Args[1], want)
+	}
+	if !run.VisiblePassthroughArgs || len(run.PassthroughArgsModifiers) != 2 || run.PassthroughArgsModifiers[1] != "<extra>" {
+		t.Errorf("expected the passthrough to be visible with modifiers `-- <extra>`, got %v (visible: %v)", run.PassthroughArgsModifiers, run.VisiblePassthroughArgs)
+	}
+
+	for name, marshal := range map[string]func(*spec.Document) ([]byte, error){"yaml": codec.MarshalYAML, "json": codec.MarshalJSON} {
+		out, err := marshal(doc)
+		if err != nil {
+			t.Fatalf("%s: marshal failed: %v", name, err)
+		}
+		text := string(out)
+		if strings.Contains(text, `passthrough: true`) || strings.Contains(text, `"passthrough":true`) {
+			t.Errorf("%s: the passthrough must not be written as an argument property:\n%s", name, text)
+		}
+		var again *spec.Document
+		if name == "yaml" {
+			again, err = codec.UnmarshalYAML(out)
+		} else {
+			again, err = codec.UnmarshalJSON(out)
+		}
+		if err != nil {
+			t.Fatalf("%s: unmarshalling the marshalled document failed: %v\n%s", name, err, text)
+		}
+		var run2 *spec.CommandItem
+		for _, c := range again.Commands.Commands {
+			if c.Segment == "run" {
+				run2 = c
+			}
+		}
+		if run2 == nil || len(run2.Args) != 2 || !reflect.DeepEqual(run2.Args[1], want) {
+			t.Errorf("%s: round trip lost the passthrough: %+v", name, run2)
+		}
+	}
+}
+
+// A default that cannot be represented as the declared type is a decode error that names the flag.
+func TestUnmarshalYAML_InvalidFlagDefaults(t *testing.T) {
+	for name, tt := range map[string]struct{ flag, wantErr string }{
+		"string list element":  {"type: string\n        variadic: true\n        default: [a, {b: c}]", "non-string element"},
+		"string scalar":        {"type: string\n        default: {b: c}", "non-string default"},
+		"integer list element": {"type: integer\n        variadic: true\n        default: [1, x]", "non-integer element"},
+		"integer scalar":       {"type: integer\n        default: x", "invalid integer default"},
+		"number list element":  {"type: number\n        variadic: true\n        default: [1.5, x]", "non-numeric element"},
+		"number scalar":        {"type: number\n        default: x", "invalid number default"},
+		"boolean list element": {"type: boolean\n        variadic: true\n        default: [true, x]", "non-boolean element"},
+		"boolean scalar":       {"type: boolean\n        default: x", "invalid boolean default"},
+	} {
+		_, err := codec.UnmarshalYAML([]byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: T
+  version: 1.0.0
+  binary: t
+commands:
+  t run [flags]:
+    flags:
+      - name: level
+        ` + tt.flag + `
+`))
+		if err == nil || !strings.Contains(err.Error(), tt.wantErr) || !strings.Contains(err.Error(), `flag "level"`) {
+			t.Errorf("%s: expected an error mentioning flag \"level\" and %q, got: %v", name, tt.wantErr, err)
+		}
+	}
+}
+
+// Default coercion accepts the lists and scalars decoders produce for every type.
+func TestUnmarshalYAML_FlagDefaultLists(t *testing.T) {
+	doc, err := codec.UnmarshalYAML([]byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: T
+  version: 1.0.0
+  binary: t
+commands:
+  t run [flags]:
+    flags:
+      - {name: names, type: string, variadic: true, default: [a, b]}
+      - {name: ids, type: integer, variadic: true, default: [1, 2]}
+      - {name: ratios, type: number, variadic: true, default: [1.5, 2]}
+      - {name: switches, type: boolean, variadic: true, default: [true, false]}
+`))
+	if err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	var run *spec.CommandItem
+	for _, c := range doc.Commands.Commands {
+		if c.Segment == "run" {
+			run = c
+		}
+	}
+	want := []any{[]string{"a", "b"}, []int64{1, 2}, []float64{1.5, 2}, []bool{true, false}}
+	for i, w := range want {
+		if !reflect.DeepEqual(run.Flags[i].Default, w) {
+			t.Errorf("flag %q default = %#v, want %#v", run.Flags[i].Name, run.Flags[i].Default, w)
+		}
+	}
+}
+
+// Hidden arguments do not make a command's arguments visible; the passthrough is tracked separately.
+func TestUnmarshalYAML_HiddenArgumentsAreNotVisible(t *testing.T) {
+	doc, err := codec.UnmarshalYAML([]byte(`opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: T
+  version: 1.0.0
+  binary: t
+commands:
+  t run:
+    args:
+      - name: secret
+        hidden: true
+`))
+	if err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	var run *spec.CommandItem
+	for _, c := range doc.Commands.Commands {
+		if c.Segment == "run" {
+			run = c
+		}
+	}
+	if run.VisibleArgs || run.VisiblePassthroughArgs || len(run.ArgsModifiers) != 0 {
+		t.Errorf("a hidden argument must not be visible: %+v", run)
 	}
 }

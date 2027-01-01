@@ -52,13 +52,13 @@ install:
 global:
   exitCodes:
     - code: 0
-      status: "OK"
+      category: "OK"
       summary: "The command was successful"
     - code: 1
-      status: "INTERNAL_CLI_ERROR"
+      category: "INTERNAL_CLI_ERROR"
       summary: "The command failed"
     - code: 2
-      status: "BAD_USER_INPUT_ERROR"
+      category: "BAD_USER_INPUT_ERROR"
       summary: "Missing or invalid input"
   config:
     yaml: ~/.ocli/config.yaml
@@ -107,8 +107,6 @@ commands:
 
   ocli gen {command} [flags]:
     summary: "Collection of commands used to generate code/docs from an OpenCLI Spec document"
-    aliases:
-      - "gen"
     kind: group
 
   ocli gen docs [flags]:
@@ -138,10 +136,8 @@ commands:
           - value: "man"
             description: "[Man Page](https://en.wikipedia.org/wiki/Man_page) using standard groff"
         alternativeSources:
-          - type: "$ENV"
-            property: "OCLI_DOCS_FORMAT"
-          - type: "$FILE"
-            property: "$.docs.format"
+          - "$OCLI_DOCS_FORMAT"
+          - "$.docs.format"
       - name: out
         aliases: ["o"]
         summary: "The path to the directory where the generated docs will be written"
@@ -195,10 +191,8 @@ commands:
           # - value: "oclif"
           #   description: "[oclif](https://oclif.io) is a popular CLI framework written in Typescript"
         alternativeSources:
-          - type: "$ENV"
-            property: "OCLI_CLI_FRAMEWORK"
-          - type: "$FILE"
-            property: "$.cli.framework"
+          - "$OCLI_CLI_FRAMEWORK"
+          - "$.cli.framework"
       - name: "strict"
         summary: "(Yargs Only) Reject unknown flags and unknown subcommands"
         type: "boolean"

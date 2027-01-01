@@ -90,6 +90,19 @@ func loadConfig() {
 }
 
 {{- if .HasFileAltSource}}
+// bracketPath rewrites a dotted config path such as `$.cli.output-dir` into bracket notation
+// (`$['cli']['output-dir']`). RFC 9535 only allows letters, digits and underscores in dotted
+// member names, but the spec allows hyphens in keys, so the dotted form cannot be parsed as-is.
+func bracketPath(expr string) string {
+	keys := strings.Split(strings.TrimPrefix(expr, "$."), ".")
+	var b strings.Builder
+	b.WriteString("$")
+	for _, k := range keys {
+		b.WriteString("['" + k + "']")
+	}
+	return b.String()
+}
+
 // resolveJSONPath resolves a JSONPath expression against the global config using
 // the ohler55/ojg JSONPath implementation. It returns the value at the path, or nil
 // if the path does not match (or no config was loaded).
@@ -97,7 +110,7 @@ func resolveJSONPath(expr string) any {
 	if globalConfig == nil {
 		return nil
 	}
-	p, err := jp.ParseString(expr)
+	p, err := jp.ParseString(bracketPath(expr))
 	if err != nil {
 		return nil
 	}
@@ -193,8 +206,37 @@ func altSourceGiven(sources []AltSource) bool {
 	return false
 }
 
+// splitEscapedCommas splits an environment variable value into the items of a variadic flag. Items
+// are separated by commas; a literal comma within an item is escaped as `\,` and a literal
+// backslash as `\\`. Any other backslash is kept as written. Items are trimmed and empty items are
+// dropped.
+func splitEscapedCommas(value string) []string {
+	var items []string
+	var cur strings.Builder
+	flush := func() {
+		if trimmed := strings.TrimSpace(cur.String()); trimmed != "" {
+			items = append(items, trimmed)
+		}
+		cur.Reset()
+	}
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		switch {
+		case c == '\\' && i+1 < len(value) && (value[i+1] == ',' || value[i+1] == '\\'):
+			i++
+			cur.WriteByte(value[i])
+		case c == ',':
+			flush()
+		default:
+			cur.WriteByte(c)
+		}
+	}
+	flush()
+	return items
+}
+
 // altSourceItems returns the raw element values from a single alternative source for
-// a variadic flag. $ENV sources are comma-separated; $FILE sources are arrays (a
+// a variadic flag. $ENV sources are comma-separated (commas escaped as `\,`); $FILE sources are arrays (a
 // single value is treated as a one-element list).
 func altSourceItems(src AltSource) []any {
 	switch src.Type {
@@ -203,12 +245,10 @@ func altSourceItems(src AltSource) []any {
 		if variable == "" {
 			return nil
 		}
-		parts := strings.Split(variable, ",")
+		parts := splitEscapedCommas(variable)
 		items := make([]any, 0, len(parts))
 		for _, p := range parts {
-			if trimmed := strings.TrimSpace(p); trimmed != "" {
-				items = append(items, trimmed)
-			}
+			items = append(items, p)
 		}
 		return items
 {{- if .HasFileAltSource}}

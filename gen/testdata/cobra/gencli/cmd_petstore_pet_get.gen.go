@@ -23,20 +23,38 @@ func NewCmdPetstorePetGet(a ActionsInterface) *cobra.Command {
 			}
 			// Every required flag that was not provided is reported at once.
 			var missing []missingFlag
-			if !c.Flags().Changed("id") {
-				missing = append(missing, missingFlag{Name: "id", Hint: ""})
+			if !c.Flags().Changed("id") && !altSourceGiven([]AltSource{{Type: "$ENV", Property: "PETSTORE_PET_ID"}}) {
+				missing = append(missing, missingFlag{Name: "id", Hint: "or set $PETSTORE_PET_ID"})
 			}
 			if err := missingFlagsError(missing, func() error {
 				return a.UsageFunc(getSpecPetstorePetGetCmd())
 			}); err != nil {
 				return err
 			}
+			if err := checkAltSource(c.Flags().Changed("id"), "id", "integer", false, []AltSource{{Type: "$ENV", Property: "PETSTORE_PET_ID"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstorePetGetCmd())
+				})
+			}
 			cmdFlags := PetstorePetGetFlags{
-				Id: flagId,
+				Id: resolveInt64Flag(c.Flags(), "id", []AltSource{{Type: "$ENV", Property: "PETSTORE_PET_ID"}}),
 			}
 			ctx := c.Context()
+			if err := checkAltSource(c.Flags().Changed("include"), "include", "string", true, []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstorePetGetCmd())
+				})
+			}
 			globalFlags := GlobalFlags{
 				Verbose: flagVerbose,
+				Include: parsePetstoreIncludeSlice(resolveStringSliceFlag(c.Flags(), "include", []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}})),
+			}
+			for _, v := range globalFlags.Include {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --include flag: "+string(v), func() error {
+						return a.UsageFunc(getSpecPetstorePetGetCmd())
+					})
+				}
 			}
 			ctx = WithGlobalFlags(ctx, globalFlags)
 			return a.PetstorePetGet(ctx, cmdFlags)
@@ -69,11 +87,12 @@ func getSpecPetstorePetGetCmd() *spec.CommandItem {
 		},
 		Flags: []spec.FlagItem{
 			{
-				Name:     "id",
-				Summary:  "The ID of the pet to retrieve",
-				Type:     "integer",
-				Variadic: false,
-				Required: true,
+				Name:       "id",
+				Summary:    "The ID of the pet to retrieve",
+				Type:       "integer",
+				Variadic:   false,
+				Required:   true,
+				AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "PETSTORE_PET_ID"}},
 			},
 		},
 	}

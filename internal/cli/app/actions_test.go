@@ -546,7 +546,7 @@ func TestOcliGenCliYargs(t *testing.T) {
 	for _, e := range entries {
 		fileNames[e.Name()] = true
 	}
-	for _, expected := range []string{"run.ts", "actions.ts", "params.ts", "errors.ts", "help.ts", "types.ts"} {
+	for _, expected := range []string{"run.gen.ts", "actions.gen.ts", "params.gen.ts", "errors.gen.ts", "help.gen.ts", "types.gen.ts"} {
 		if !fileNames[expected] {
 			t.Errorf("expected generated file %s to exist in output directory", expected)
 		}
@@ -915,7 +915,7 @@ func TestOcliGenCliStrictFlag(t *testing.T) {
 				t.Fatalf("unexpected error: %v", err)
 			}
 
-			run, err := os.ReadFile(filepath.Join(outDir, "gencli", "run.ts"))
+			run, err := os.ReadFile(filepath.Join(outDir, "gencli", "run.gen.ts"))
 			if err != nil {
 				t.Fatalf("expected gencli/run.ts to be generated: %v", err)
 			}
@@ -954,5 +954,46 @@ func TestRunReportsAllMissingRequiredFlags(t *testing.T) {
 	code, out = run("gen", "cli", "--out", t.TempDir(), "spec.ocs.yaml")
 	if code != gencli.ExitCodeBadUserInputErr || !strings.Contains(out, "--framework is required (or set $OCLI_CLI_FRAMEWORK") {
 		t.Errorf("expected only --framework to be reported with exit code %d, got %d (output: %q)", gencli.ExitCodeBadUserInputErr, code, out)
+	}
+}
+
+// A valid document with a warning still passes the check, even with --fail-on-err, and the warning is
+// printed; a document without one prints none.
+func TestOcliCheckWarnsOnRequiredFlagWithDefault(t *testing.T) {
+	const withWarning = `opencliVersion: ` + spec.SchemaVersion + `
+info:
+  title: Test CLI
+  binary: test
+  version: 1.0.0
+commands:
+  test run:
+    flags:
+      - name: port
+        type: integer
+        required: true
+        default: 8080
+`
+	run := func(t *testing.T, doc string) string {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "spec.yaml")
+		if err := os.WriteFile(path, []byte(doc), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		ios, _, output, _ := gencli.TestIOS()
+		err := Actions{IOS: ios}.OcliCheck(t.Context(), gencli.OcliCheckArgs{PathToSpec: path}, gencli.OcliCheckFlags{FailOnErr: true})
+		if err != nil {
+			t.Fatalf("warnings must not fail the check, got: %v", err)
+		}
+		return output.String()
+	}
+
+	out := run(t, withWarning)
+	for _, want := range []string{"✓ Document is valid", "⚠ 1 warning(s):", "flag 'port' is required but also has a default"} {
+		if !contains(out, want) {
+			t.Errorf("expected %q in output, got: %s", want, out)
+		}
+	}
+	if out := run(t, validSpecYAML); contains(out, "warning") {
+		t.Errorf("a clean document must print no warnings, got: %s", out)
 	}
 }

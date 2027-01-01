@@ -24,6 +24,8 @@ package gen
 import (
 	"errors"
 	"fmt"
+	"reflect"
+	"strings"
 
 	"github.com/bcdxn/opencli/spec"
 )
@@ -130,4 +132,19 @@ func genDocs(data docsTmplData) ([]byte, error) {
 	}
 
 	return []byte{}, fmt.Errorf("unsupported documentation format: %s", data.Opts.Format)
+}
+
+// docDefault renders a flag or argument default for the generated docs: a scalar in the canonical
+// text of spec.ScalarString (so 1000000 is never shown as 1e+06) and a list as its elements in
+// square brackets separated by spaces, e.g. [a b].
+func docDefault(def any) string {
+	rv := reflect.ValueOf(def)
+	if rv.Kind() != reflect.Slice {
+		return spec.ScalarString(def)
+	}
+	parts := make([]string, rv.Len())
+	for i := range parts {
+		parts[i] = spec.ScalarString(rv.Index(i).Interface())
+	}
+	return "[" + strings.Join(parts, " ") + "]"
 }

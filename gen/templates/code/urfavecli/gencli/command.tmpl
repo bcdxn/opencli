@@ -3,7 +3,7 @@ package {{.PackageName}}
 
 import (
 	"context"
-{{- if or .IsGroup (not .HasVariadicPositional)}}
+{{- if or .IsGroup (not .HasVariadicPositional) .HasVariadicBounds (anyFlagBounds .GoFlags .GlobalFlags)}}
 	"strconv"
 {{- end}}
 	"github.com/bcdxn/opencli/spec"
@@ -14,7 +14,7 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- if .IsRoot}}
 	setupUrfaveHelpPrinter()
 {{- end}}
-{{- range .UrfaveFlags}}
+{{- range .GoFlags}}
 {{- if .IsCount}}
 	var {{.CountVar}} int // incremented once per occurrence of --{{.FlagName}}
 {{- end}}
@@ -49,7 +49,7 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- else}}
 		Action: func(ctx context.Context, c *cli.Command) error {
 			actionStarted = true
-{{- if .UrfaveArgs}}
+{{- if .GoArgs}}
 {{- if .HasPassthroughArg}}
 			// Arguments after the `--` terminator are passthrough arguments; the rest are positional.
 			positional, passthrough := splitAtDash(ctx, c)
@@ -59,55 +59,11 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- else}}
 			positional := positionalArgs(ctx, c)
 {{- end}}
-{{- if .HasRequiredPositionalArg}}
-			// A required positional argument must be given (a variadic one at least once), as it must in
-			// every generated CLI. Whether `minItems`, `maxItems` or a passthrough argument is required is
-			// left to the action.
-{{- end}}
-{{- range .UrfaveArgs}}{{if and .IsRequired (not .IsPassthrough)}}
-			if len(positional) <= {{.Position}} {
-				return BadUserInput("missing required argument: <{{.Name}}>", func() error {
-					return a.UsageFunc({{$.SpecFuncName}}())
-				})
-			}
-{{- end}}{{end}}
-			cmdArgs := {{.ArgsTypeName}}{}
-{{- range .UrfaveArgs}}
-{{- if .IsPassthrough}}
-			cmdArgs.{{.FieldName}} = passthrough
-{{- else if .IsVariadic}}
-			if len(positional) > {{.Position}} {
-{{- if .TypeName}}
-				for _, v := range positional[{{.Position}}:] {
-					item := {{.TypeName}}(v)
-					if !item.IsValid() {
-						return BadUserInput("invalid value for {{.FieldName}} argument: "+v, func() error {
-							return a.UsageFunc({{$.SpecFuncName}}())
-						})
-					}
-					cmdArgs.{{.FieldName}} = append(cmdArgs.{{.FieldName}}, item)
-				}
-{{- else}}
-				cmdArgs.{{.FieldName}} = positional[{{.Position}}:]
-{{- end}}
-			}
-{{- else}}
-			if len(positional) > {{.Position}} {
-				cmdArgs.{{.FieldName}} = {{if .TypeName}}{{.TypeName}}(positional[{{.Position}}]){{else}}positional[{{.Position}}]{{end}}
-{{- if .TypeName}}
-				if !cmdArgs.{{.FieldName}}.IsValid() {
-					return BadUserInput("invalid value for {{.FieldName}} argument: "+string(cmdArgs.{{.FieldName}}), func() error {
-						return a.UsageFunc({{$.SpecFuncName}}())
-					})
-				}
-{{- end}}
-			}
-{{- end}}
-{{- end}}
+{{- template "goArgBinding" .}}
 {{- end}}
 {{- if not .HasVariadicPositional}}
 			// Values beyond the declared positional arguments are not understood by the command.
-{{- if not .UrfaveArgs}}
+{{- if not .GoArgs}}
 			positional := positionalArgs(ctx, c)
 {{- end}}
 			if len(positional) > {{.MaxPositional}} {
@@ -116,86 +72,16 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 				})
 			}
 {{- end}}
-{{- if anyMustBeGiven .UrfaveFlags .GlobalFlags}}
-			// Every required flag that was not provided is reported at once.
-			var missing []missingFlag
-{{- range .UrfaveFlags}}
-{{- if .MustBeGiven}}
-			if !c.IsSet({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
-				missing = append(missing, missingFlag{Name: {{printf "%q" .FlagName}}, Hint: {{printf "%q" (requiredFlagHint .AltSources)}}})
-			}
-{{- end}}
-{{- end}}
-{{- range .GlobalFlags}}
-{{- if .MustBeGiven}}
-			if !c.IsSet({{printf "%q" .FlagName}}){{if .AltSources}} && !altSourceGiven({{altSources .AltSources}}){{end}} {
-				missing = append(missing, missingFlag{Name: {{printf "%q" .FlagName}}, Hint: {{printf "%q" (requiredFlagHint .AltSources)}}})
-			}
-{{- end}}
-{{- end}}
-			if err := missingFlagsError(missing, func() error {
-				return a.UsageFunc({{.SpecFuncName}}())
-			}); err != nil {
-				return err
-			}
-{{- end}}
-{{- if .UrfaveFlags}}
-{{- range .UrfaveFlags}}
-{{- if and .AltSources (not .IsCount)}}
-			if err := checkAltSource(c.IsSet({{printf "%q" .FlagName}}), {{printf "%q" .FlagName}}, {{altKind .GoType}}, {{isSliceType .GoType}}, {{altSources .AltSources}}); err != nil {
-				return BadUserInput(err.Error(), func() error {
-					return a.UsageFunc({{$.SpecFuncName}}())
-				})
-			}
-{{- end}}
-{{- end}}
-			cmdFlags := {{.FlagsTypeName}}{
-{{- range .UrfaveFlags}}
-				{{.FieldName}}: {{resolveFlagValue .}},
-{{- end}}
-			}
-{{- range .UrfaveFlags}}
-{{- if and .TypeName .IsVariadic}}
-			for _, v := range cmdFlags.{{.FieldName}} {
-				if !v.IsValid() {
-					return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(v), func() error {
-						return a.UsageFunc({{$.SpecFuncName}}())
-					})
-				}
-			}
-{{- else if .TypeName}}
-			if cmdFlags.{{.FieldName}} != "" && !cmdFlags.{{.FieldName}}.IsValid() {
-				return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(cmdFlags.{{.FieldName}}), func() error {
-					return a.UsageFunc({{$.SpecFuncName}}())
-				})
-			}
-{{- end}}
-{{- end}}
-{{- end}}
-{{- range .GlobalFlags}}
-{{- if and .AltSources (not .IsCount)}}
-			if err := checkAltSource(c.IsSet({{printf "%q" .FlagName}}), {{printf "%q" .FlagName}}, {{altKind .GoType}}, {{isSliceType .GoType}}, {{altSources .AltSources}}); err != nil {
-				return BadUserInput(err.Error(), func() error {
-					return a.UsageFunc({{$.SpecFuncName}}())
-				})
-			}
-{{- end}}
-{{- end}}
+{{- template "goMissingFlags" .}}
+{{- template "goCmdFlagsBinding" .}}
+{{- template "goAltSourceChecks" flagChecks .GlobalFlags "" .SpecFuncName}}
 {{- if and .GlobalFlags (hoistGlobals .GlobalFlags)}}
 			globalFlags := GlobalFlags{
 {{- range .GlobalFlags}}
 				{{.FieldName}}: {{resolveFlagValue .}},
 {{- end}}
 			}
-{{- range .GlobalFlags}}
-{{- if .TypeName}}
-			if globalFlags.{{.FieldName}} != "" && !globalFlags.{{.FieldName}}.IsValid() {
-				return BadUserInput("invalid value for --{{.FlagName}} flag: "+string(globalFlags.{{.FieldName}}), func() error {
-					return a.UsageFunc({{$.SpecFuncName}}())
-				})
-			}
-{{- end}}
-{{- end}}
+{{- template "goFlagValueChecks" flagChecks .GlobalFlags "globalFlags" .SpecFuncName}}
 			ctx = WithGlobalFlags(ctx, globalFlags)
 {{- else if .GlobalFlags}}
 			ctx = WithGlobalFlags(ctx, GlobalFlags{
@@ -204,7 +90,7 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- end}}
 			})
 {{- end}}
-			return a.{{.MethodName}}(ctx, {{if and .UrfaveArgs .UrfaveFlags}}cmdArgs, cmdFlags{{else if .UrfaveArgs}}cmdArgs{{else if .UrfaveFlags}}cmdFlags{{end}})
+			return a.{{.MethodName}}(ctx, {{if and .GoArgs .GoFlags}}cmdArgs, cmdFlags{{else if .GoArgs}}cmdArgs{{else if .GoFlags}}cmdFlags{{end}})
 		},
 {{- end}}
 	}
@@ -214,7 +100,7 @@ func {{.FuncName}}(a ActionsInterface) *cli.Command {
 {{- range .ChildImports}}
 	cmd.Commands = append(cmd.Commands, {{.FuncName}}(a))
 {{- end}}
-{{- range .UrfaveFlags}}
+{{- range .GoFlags}}
 	cmd.Flags = append(cmd.Flags, &{{.UrfaveFlag}}{
 		Name:  {{goString .FlagName}},
 {{- if .Aliases}}
@@ -265,7 +151,7 @@ func {{.SpecFuncName}}() *spec.CommandItem {
 {{- if .SpecArgs}}
 		Args: []spec.ArgumentItem{
 {{- range .SpecArgs}}
-			{Name: {{goString .Name}}, Summary: {{goString .Summary}}},
+			{Name: {{goString .Name}}, Summary: {{goString .Summary}}{{if hasDefault .Default}}, Default: {{goDefaultLiteral .Default}}{{end}}},
 {{- end}}
 		},
 {{- end}}
@@ -280,8 +166,8 @@ func {{.SpecFuncName}}() *spec.CommandItem {
 {{- if .Aliases}}
 				Aliases: []string{ {{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{goString $a}}{{end}} },
 {{- end}}
-{{- if .HasDefault}}
-				Default: {{.Default}},
+{{- if hasDefault .Default}}
+				Default: {{specFlagDefault .}},
 {{- end}}
 {{- if .Required}}
 				Required: true,

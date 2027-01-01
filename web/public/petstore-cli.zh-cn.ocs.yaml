@@ -39,14 +39,26 @@ install:
 global:
   exitCodes:
     - code: 0
-      status: OK
+      category: OK
       summary: 命令执行成功
     - code: 1
-      status: INTERNAL_CLI_ERROR
+      category: INTERNAL_CLI_ERROR
       summary: 命令执行失败
     - code: 2
-      status: BAD_USER_INPUT_ERROR
+      category: BAD_USER_INPUT_ERROR
       summary: 输入缺失或无效
+    - code: 3
+      category: NOT_FOUND_ERROR
+      name: PET_NOT_FOUND
+      summary: 不存在具有给定 ID 的宠物
+    - code: 4
+      category: RESOURCE_EXHAUSTED_ERROR
+      name: RATE_LIMITED
+      summary: 已超出 API 速率限制；请稍后重试
+    - code: 65
+      category: BAD_USER_INPUT_ERROR
+      name: INVALID_PET_ID
+      summary: 宠物 ID 必须是正整数
   config:
     json: ~/.petstore/config.json
     toml: ~/.petstore/config.toml
@@ -71,14 +83,13 @@ commands:
       使用 JSON 请求体或显式参数在商店中创建新宠物。
     args:
     - name: path-to-req-body
-      type: string
       summary: 包含新宠物请求体的 JSON 文件路径
       description: |
         一个 JSON 格式文件，包含用于新增宠物请求的完整 POST 请求体。
         使用 PetStore API 在商店中新增宠物时可直接使用。完整 schema 可见
         [这里](https://petstore3.swagger.io/api/v3/openapi.json#/components/schemas/PetPet)。
         你可以使用该参数替代逐个传递 flag。
-      required: false
+      default: ./pet.json
     flags:
     - name: name
       aliases:
@@ -330,19 +341,15 @@ commands:
       summary: 用户名
       required: false
       alternativeSources:
-      - type: $ENV
-        property: PETSTORE_USER
-      - type: $FILE
-        property: $.auth.user
+      - "$PETSTORE_USER"
+      - "$.auth.user"
     - name: password
       type: string
       summary: 用户密码
       required: false
       alternativeSources:
-      - type: $ENV
-        property: PETSTORE_PASS
-      - type: $FILE
-        property: $.auth.pass
+      - "$PETSTORE_PASS"
+      - "$.auth.pass"
 
   petstore user logout:
     summary: 退出当前用户登录

@@ -77,7 +77,7 @@ _{{.Doc.Info.Summary}}_
 
 ## Exit Codes
 {{range .Doc.Global.ExitCodes}}
-- `{{.Code}}` `{{.Status}}` - {{.Summary}}
+- `{{.Code}}` `{{if .Name}}{{.Name}}` (`{{.Category}}`){{else}}{{.Category}}`{{end}} - {{.Summary}}
 {{- if .Description}}
   - {{.Description}}
 {{- end}}
@@ -96,7 +96,7 @@ _{{.Doc.Info.Summary}}_
 {{.Summary}}{{end}}
 {{if .Description}}
 {{.Description}}{{end}}
-`{{.Type}}`{{if .Choices}} `enum`{{end}}{{if ne .Default nil}} `default:{{.Default}}`{{end}}{{ if .Variadic}} `variadic`{{end}}{{if .Required}} `required`{{end}}
+`{{.Type}}`{{if .Choices}} `enum`{{end}}{{if ne .Default nil}} `default:{{docDefault .Default}}`{{end}}{{ if .Variadic}} `variadic`{{end}}{{if .Required}} `required`{{end}}
 
 {{- if .Choices}}
 
@@ -156,7 +156,7 @@ _{{.Doc.Info.Summary}}_
 
 {{.Description}}{{end}}
 
-`{{if .Type}}{{.Type}}{{else}}string{{end}}`{{if .Choices}} `enum`{{end}}{{if ne .Default nil}} `default:{{.Default}}`{{end}}{{ if .Variadic}} `variadic`{{end}}
+`{{if .Type}}{{.Type}}{{else}}string{{end}}`{{if .Choices}} `enum`{{end}}{{if ne .Default nil}} `default:{{docDefault .Default}}`{{end}}{{ if .Variadic}} `variadic`{{end}}
 
 
 {{- if .Choices}}
@@ -180,7 +180,7 @@ _{{.Doc.Info.Summary}}_
 {{.Summary}}{{end}}
 {{if .Description}}
 {{.Description}}{{end}}
-`{{.Type}}`{{if .Choices}} `enum`{{end}}{{if ne .Default nil}} `default:{{.Default}}`{{end}}{{ if .Variadic}} `variadic`{{end}}{{if .Required}} `required`{{end}}
+`{{.Type}}`{{if .Choices}} `enum`{{end}}{{if ne .Default nil}} `default:{{docDefault .Default}}`{{end}}{{ if .Variadic}} `variadic`{{end}}{{if .Required}} `required`{{end}}
 
 {{- if .Choices}}
 
@@ -213,7 +213,7 @@ _{{.Doc.Info.Summary}}_
 
 #### Exit Codes
 {{range .ExitCodes}}
-- `{{.Code}}` `{{.Status}}` - {{.Summary}}
+- `{{.Code}}` `{{if .Name}}{{.Name}}` (`{{.Category}}`){{else}}{{.Category}}`{{end}} - {{.Summary}}
 {{- if .Description}}
   - {{.Description}}
 {{- end}}

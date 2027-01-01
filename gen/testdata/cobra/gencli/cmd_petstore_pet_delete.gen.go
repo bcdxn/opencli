@@ -37,8 +37,21 @@ func NewCmdPetstorePetDelete(a ActionsInterface) *cobra.Command {
 				ApiKey: flagApiKey,
 			}
 			ctx := c.Context()
+			if err := checkAltSource(c.Flags().Changed("include"), "include", "string", true, []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstorePetDeleteCmd())
+				})
+			}
 			globalFlags := GlobalFlags{
 				Verbose: flagVerbose,
+				Include: parsePetstoreIncludeSlice(resolveStringSliceFlag(c.Flags(), "include", []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}})),
+			}
+			for _, v := range globalFlags.Include {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --include flag: "+string(v), func() error {
+						return a.UsageFunc(getSpecPetstorePetDeleteCmd())
+					})
+				}
 			}
 			ctx = WithGlobalFlags(ctx, globalFlags)
 			return a.PetstorePetDelete(ctx, cmdFlags)

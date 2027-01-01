@@ -10,26 +10,25 @@ import (
 type specArgEntry struct {
 	Name    string
 	Summary string
+	// Default is the argument's default value, or nil when it has none that applies. Each framework's
+	// template renders it as it needs: a Go literal for the embedded spec of cobra and urfave/cli,
+	// or help text for yargs.
+	Default any
 }
 
 // specFlagEntry holds the minimal spec data for a flag (used in getSpec*Cmd()).
 type specFlagEntry struct {
-	Name       string
-	Summary    string
-	Aliases    []string
-	Type       string
-	Variadic   bool
-	Default    string
-	HasDefault bool
+	Name     string
+	Summary  string
+	Aliases  []string
+	Type     string
+	Variadic bool
+	// Default is the flag's default value, or nil when it has none. Each framework's template renders
+	// it as it needs: a Go literal for the embedded spec of cobra and urfave/cli, or help text for yargs.
+	Default any
 	// Required and AltSources are what help reports about where the flag's value must or can come from.
 	Required   bool
 	AltSources []spec.AlternativeSource
-	// DefaultText is the default as generated help shows it, e.g.: (default "rex"); empty if none.
-	// Only the yargs generator fills it in; the Go CLIs format the default at runtime.
-	DefaultText string
-	// NotesText is the flag's required / alternative-source note as yargs help shows it (see
-	// helpFlagNotes); empty if there is nothing to note. Only the yargs generator fills it in.
-	NotesText string
 }
 
 // commandFileCoreTmplData is the shared template data used across framework command files.

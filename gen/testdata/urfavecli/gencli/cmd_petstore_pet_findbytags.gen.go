@@ -26,12 +26,39 @@ func NewCmdPetstorePetFindByTags(a ActionsInterface) *cli.Command {
 					return a.UsageFunc(getSpecPetstorePetFindByTagsCmd())
 				})
 			}
-			cmdFlags := PetstorePetFindByTagsFlags{
-				Tags: c.StringSlice("tags"),
+			if err := checkAltSource(c.IsSet("page-size"), "page-size", "integer", false, []AltSource{{Type: "$ENV", Property: "PETSTORE_PAGE_SIZE"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstorePetFindByTagsCmd())
+				})
 			}
-			ctx = WithGlobalFlags(ctx, GlobalFlags{
+			cmdFlags := PetstorePetFindByTagsFlags{
+				Tags:     c.StringSlice("tags"),
+				PageSize: resolveInt64Flag(c.IsSet("page-size"), c.Int64("page-size"), []AltSource{{Type: "$ENV", Property: "PETSTORE_PAGE_SIZE"}}),
+			}
+			if c.IsSet("page-size") || altSourceGiven([]AltSource{{Type: "$ENV", Property: "PETSTORE_PAGE_SIZE"}}) {
+				if !argIn(cmdFlags.PageSize, 10, 25, 50) {
+					return BadUserInput("invalid value for --page-size flag: "+valueText(cmdFlags.PageSize), func() error {
+						return a.UsageFunc(getSpecPetstorePetFindByTagsCmd())
+					})
+				}
+			}
+			if err := checkAltSource(c.IsSet("include"), "include", "string", true, []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}}); err != nil {
+				return BadUserInput(err.Error(), func() error {
+					return a.UsageFunc(getSpecPetstorePetFindByTagsCmd())
+				})
+			}
+			globalFlags := GlobalFlags{
 				Verbose: globalFlagVerboseCount,
-			})
+				Include: parsePetstoreIncludeSlice(resolveStringSliceFlag(c.IsSet("include"), c.StringSlice("include"), []AltSource{{Type: "$ENV", Property: "PETSTORE_INCLUDE"}})),
+			}
+			for _, v := range globalFlags.Include {
+				if !v.IsValid() {
+					return BadUserInput("invalid value for --include flag: "+string(v), func() error {
+						return a.UsageFunc(getSpecPetstorePetFindByTagsCmd())
+					})
+				}
+			}
+			ctx = WithGlobalFlags(ctx, globalFlags)
 			return a.PetstorePetFindByTags(ctx, cmdFlags)
 		},
 	}
@@ -39,6 +66,11 @@ func NewCmdPetstorePetFindByTags(a ActionsInterface) *cli.Command {
 		Name:  "tags",
 		Value: []string{},
 		Usage: "The tags to filter pets by",
+	})
+	cmd.Flags = append(cmd.Flags, &cli.Int64Flag{
+		Name:  "page-size",
+		Value: 0,
+		Usage: "The number of pets per page",
 	})
 
 	return cmd
@@ -62,6 +94,13 @@ func getSpecPetstorePetFindByTagsCmd() *spec.CommandItem {
 				Summary:  "The tags to filter pets by",
 				Type:     "string",
 				Variadic: true,
+			},
+			{
+				Name:       "page-size",
+				Summary:    "The number of pets per page",
+				Type:       "integer",
+				Variadic:   false,
+				AltSources: []spec.AlternativeSource{{Type: "$ENV", Property: "PETSTORE_PAGE_SIZE"}},
 			},
 		},
 	}
